@@ -74,7 +74,7 @@ html[dir=rtl] .lang{right:auto;left:14px}
         <b>1.</b> <span id="s1">Open the RLS app on your phone and scan this QR</span><br>
         <b>2.</b> <span id="s2">It opens straight on your own Teacher Files folder</span><br>
         <b>3.</b> <span id="s3">Send files from WhatsApp or the app — they land in your folder on this PC</span>
-      <div class="msg" id="qrTip">Tip (Chrome): open <b>https://rls.hooda-darknesss.workers.dev</b> on the phone → menu ⋮ → <b>Add to Home screen</b> → install. Then every scan opens the installed app itself — not a browser tab.</div>
+      <div class="msg" id="qrTip">Tip (Chrome): open <b>https://mahmoudgomaa001.github.io</b> on the phone → menu ⋮ → <b>Add to Home screen</b> → install. Then every scan opens the installed app itself — not a browser tab.</div>
       </div>
       <a id="pcOpen" href="#" style="text-decoration:none;margin-top:12px;display:inline-block;background:rgba(59,130,246,.13);border:1px solid rgba(59,130,246,.4);color:#c3cbde;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:600">Open the PC copy</a>
     </div>
@@ -2407,7 +2407,7 @@ var qrcode = function() {
       warn:'This PC address is localhost — phones cannot use it. Type the PC IP in Settings.',
       noBridge:'Cannot reach the bridge on this PC — is it running? Open Settings to set the IP.',
       follow:'✓ Connected: {n} — opening the same folder on this PC…',
-      qrTip:'Tip (Chrome): open <b>https://rls.hooda-darknesss.workers.dev</b> on the phone → menu ⋮ → Add to Home screen → install. Then every scan opens the installed app itself — not a browser tab.' },
+      qrTip:'Tip (Chrome): open <b>https://mahmoudgomaa001.github.io</b> on the phone → menu ⋮ → Add to Home screen → install. Then every scan opens the installed app itself — not a browser tab.' },
     ar: { ttl:'ربط الهاتف', sub:'امسح بتطبيق RLS — تدخل تلقائيًا',
       s1:'افتح تطبيق RLS على هاتفك وامسح هذا الرمز',
       s2:'يفتح مباشرة على مجلد ملفات المعلم الخاص بك',
@@ -2419,9 +2419,9 @@ var qrcode = function() {
       warn:'عنوان الجهاز localhost — الهواتف لا تستطيع استخدامه. اكتب IP الجهاز في الإعدادات.',
       noBridge:'لا يمكن الوصول للجسر على هذا الجهاز — هل هو يعمل؟ افتح الإعدادات وضع الـ IP.',
       follow:'✓ تم الاتصال: {n} — جارٍ فتح نفس المجلد على هذا الجهاز…',
-      qrTip:'نصيحة (كروم): افتح <b>https://rls.hooda-darknesss.workers.dev</b> على الهاتف ← القائمة ⋮ ← إضافة إلى الشاشة الرئيسية ← تثبيت. عندها كل مسح للرمز يفتح التطبيق المثبَّت نفسه — لا المتصفح.' }
+      qrTip:'نصيحة (كروم): افتح <b>https://mahmoudgomaa001.github.io</b> على الهاتف ← القائمة ⋮ ← إضافة إلى الشاشة الرئيسية ← تثبيت. عندها كل مسح للرمز يفتح التطبيق المثبَّت نفسه — لا المتصفح.' }
   };
-  var DEF_PWA = 'https://rls.hooda-darknesss.workers.dev';
+  var DEF_PWA = 'https://mahmoudgomaa001.github.io';
   var DEF_TOKEN = 'RLS-MUIB-2026';
   var $ = function(id){ return document.getElementById(id); };
   function t(k){ return T[LANG][k] || T.en[k] || k; }
@@ -2441,7 +2441,7 @@ var qrcode = function() {
   }
   function qrLink(){
     /* back to the RLS worker (https) — the phone installs the PWA from
-       https://rls.hooda-darknesss.workers.dev, so scans land in the installed
+       https://mahmoudgomaa001.github.io, so scans land in the installed
        Chrome app. #srv still carries the PC address + token to the app. */
     return pwaBase() + '/#srv=' + encodeURIComponent(SERVER) + '&tk=' + encodeURIComponent(($('tk').value || DEF_TOKEN).trim());
   }

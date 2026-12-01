@@ -1505,7 +1505,7 @@ $('codeGo').addEventListener('click', resolveOta);
 $('codeEntry').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); resolveOta(); } });
 
 /* ── QR login — three accepted formats, all land in the paired Teacher Files folder:
-   1) path (new QR):  https://rls.hooda-darknesss.workers.dev/192.168.1.220_YKMLOL
+   1) path (new QR):  https://mahmoudgomaa001.github.io/192.168.1.220_YKMLOL
    2) hash (older QRs): /#tf=CODE&nt=NONCE&srv=http://192.168.1.220:8080
    3) PC follow link from pair.html: /#srv=...&tk=...&tn=NAME&tp=SUB/PATH
       (the PC browser that showed the QR redirects itself here, into the same
