@@ -1,0 +1,4134 @@
+/* ============================================================
+ * RLS Uploader — PWA app logic (Cloudflare Pages)
+ * Uploads files into the SAME Drive structure as the RLS GAS app:
+ *   Root/Grade/Subject[/subfolder]         (school files)
+ *   Root/GradeL/Subject[/subfolder]        (language branch)
+ *   Root/Print Request/<name>              (print requests)
+ * Talks to Google Apps Script (doPost JSON API) + Drive resumable
+ * uploads directly from the browser (chunked, resumable, retried).
+ * ============================================================ */
+
+'use strict';
+
+let GAS_URL = 'https://script.google.com/macros/s/AKfycbxzKydDsUXY3rpNPCQZ7bLOlHTP8PVLGoSwWFMGuwRGqiiahCQsDDu1RZj98vUm_Yo62w/exec';
+/* ── LAN (PC bridge) destinations: TeacherFiles + SchoolFiles ─────────── */
+const GAS_URL_DEFAULT = GAS_URL;
+const LS_GASURL  = 'rls_pwa_gasurl_v1';
+const LS_SERVERS = 'rls_pwa_servers_v1';
+const LS_TOKEN   = 'rls_pwa_token_v1';
+const LS_ACTSRV  = 'rls_pwa_actsrv_v1';
+const DEFAULT_TOKEN = 'RLS-MUIB-2026';
+const LS_OTA = 'rls-ota-codes';
+const SRV_DEF_TF = 'teacherfiles';
+const SRV_DEF_SF = 'schoolfiles';
+function defaultServers() {
+  if (location.protocol !== 'https:' && location.origin.indexOf('http') === 0 && location.port) {
+    return [{ name: 'This PC', url: location.origin, teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF }];
+  }
+  return [{ name: 'School PC', url: 'http://rls.local:8080', teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF }];
+}
+function loadServers() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_SERVERS) || 'null');
+    if (Array.isArray(v) && v.length) {
+      return v.filter((s) => s && s.url)
+        .map((s) => ({
+          name: String(s.name || 'PC').slice(0, 30),
+          url: String(s.url).replace(/\/+$/, ''),
+          teacherFolder: String(s.teacherFolder || SRV_DEF_TF).replace(/[\\/:*?"<>|]/g, '').trim() || SRV_DEF_TF,
+          schoolFolder: String(s.schoolFolder || SRV_DEF_SF).replace(/[\\/:*?"<>|]/g, '').trim() || SRV_DEF_SF
+        }));
+    }
+  } catch (e) {}
+  return defaultServers();
+}
+function folderForServer(url, root) {
+  const s = SERVERS.find((x) => x.url === url) || SERVERS.find((x) => x.url === ACTIVE_SERVER) || {};
+  const v = root === 'school' ? s.schoolFolder : s.teacherFolder;
+  return (v || '').replace(/[\\/:*?"<>|]/g, '').trim() || (root === 'school' ? SRV_DEF_SF : SRV_DEF_TF);
+}
+function saveServers(arr) { try { localStorage.setItem(LS_SERVERS, JSON.stringify(arr.slice(0, 8))); } catch (e) {} }
+let SERVERS = loadServers();
+let ACTIVE_SERVER = (function () {
+  try {
+    const v = localStorage.getItem(LS_ACTSRV);
+    if (v && SERVERS.some((s) => s.url === v)) return v;
+  } catch (e) {}
+  return SERVERS[0] ? SERVERS[0].url : '';
+})();
+function loadToken() { try { return localStorage.getItem(LS_TOKEN) || DEFAULT_TOKEN; } catch (e) { return DEFAULT_TOKEN; } }
+function saveToken(v) { try { localStorage.setItem(LS_TOKEN, v || DEFAULT_TOKEN); } catch (e) {} }
+let TOKEN = loadToken();
+function loadGasUrl() {
+  try {
+    const v = localStorage.getItem(LS_GASURL);
+    return (v && /^https:\/\/script\.google\.com\//.test(v)) ? v : GAS_URL_DEFAULT;
+  } catch (e) { return GAS_URL_DEFAULT; }
+}
+function saveGasUrl(v) { try { localStorage.setItem(LS_GASURL, v || ''); } catch (e) {} }
+function loadTeacher() {
+  try { return localStorage.getItem(LS_TEACHER) || localStorage.getItem(LS_PRINTER) || ''; } catch (e) { return ''; }
+}
+function saveTeacher(v) {
+  try { localStorage.setItem(LS_TEACHER, v); localStorage.setItem(LS_PRINTER, v); } catch (e) {}
+}
+function activeServer() {
+  return SERVERS.find((s) => s.url === ACTIVE_SERVER) || SERVERS[0] || { name: '?', url: '' };
+}
+
+
+const CHUNK_SIZE      = 5 * 1024 * 1024;   // 5 MB per chunk
+const MAX_RETRY       = 4;
+const FALLBACK_MAX    = 15 * 1024 * 1024;  // base64 fallback for files up to 15 MB
+const EXAMPLE_FILENAME = 'myfile.pdf';
+const DEFAULT_SUBFOLDERS = ['Homework', 'Exams', 'Quizzes', 'Notes', 'Projects'];
+const RECENT_MAX = 8;
+
+const LS_LASTPICK   = 'rls_pwa_lastpick_v1';
+const LS_RECENT     = 'rls_pwa_recent_v1';
+const LS_SUBFOLDERS = 'rls_pwa_subfolders_v1';
+const LS_SUFFIX     = 'rls_pwa_suffix_v1';
+const LS_LANG       = 'rls_pwa_lang_v1';
+const LS_THEME      = 'rls_pwa_theme_v1';
+const LS_MODE       = 'rls_pwa_mode_v1';
+const LS_PRINTER    = 'rls_pwa_printer_v1';
+const LS_BANNERS    = 'rls_pwa_banners_v1';
+const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
+const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
+const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
+const APP_VERSION   = '2.0.0';
+const LS_PORTAL     = 'rls_pwa_portal_v1';
+const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
+function portalUrl() {
+  try {
+    const v = localStorage.getItem(LS_PORTAL);
+    if (v && /^https:\/\/script\.google\.com\//.test(v)) return v;
+  } catch (e) {}
+  return PORTAL_URL_DEFAULT;
+}
+/* Convert a Drive "view" URL to a direct download URL. */
+function driveDlUrl(u) {
+  const s = String(u || '');
+  try {
+    const m = s.match(/\/file\/d\/([^/?#]+)/) || s.match(/[?&]id=([^&]+)/);
+    if (m) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(m[1]);
+  } catch (e) {}
+  return s;
+}
+/* Real download — the browser saves the file even inside the PWA.
+   same-origin (PC bridge)  -> anchor download forces a real save
+   Drive link               -> uc?export=download responds as attachment  */
+function downloadFile(url, filename) {
+  try {
+    const a = document.createElement('a');
+    a.href = driveDlUrl(url);
+    if (filename) { try { a.download = filename; } catch (e) {} }
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { try { a.remove(); } catch (e) {} }, 4000);
+  } catch (e) {
+    window.open(driveDlUrl(url), '_blank');
+  }
+}
+function openPortal() {
+  const u = portalUrl();
+  const win = window.open(u, '_blank');
+  if (!win) location.href = u;
+}
+document.addEventListener('click', (e) => {
+  const p = e.target.closest && e.target.closest('#portalBtn');
+  if (p) { e.preventDefault(); openPortal(); return; }
+  const b = e.target.closest && e.target.closest('.tree-file .dlbtn');
+  if (b) {
+    const row = b.closest('.tree-file');
+    const u = row && (row.getAttribute('data-href') || row.getAttribute('href'));
+    if (u) {
+      e.preventDefault(); e.stopPropagation();
+      const nm = row.querySelector('.fname');
+      downloadFile(u, nm ? nm.textContent : '');
+    }
+    return;                                  /* local rows: no data-href -> anchor download runs */
+  }
+}, true);
+function sortPref() { try { return localStorage.getItem(LS_SORT) === 'asc' ? 'asc' : 'desc'; } catch (e) { return 'desc'; } }
+function sortTs(arr, getTs) {
+  const p = sortPref() === 'asc' ? 1 : -1;
+  return arr.slice().sort((a, b) => ((getTs(a) || 0) - (getTs(b) || 0)) * p ||
+    String(a.name || '').localeCompare(String(b.name || '')) * p);
+}
+function fmtTs(ts) {
+  if (!ts) return '';
+  try {
+    const d = new Date(ts);
+    return d.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' }) +
+      ' ' + d.toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return ''; }
+}
+function renderAllLists() {
+  if (MODE === 'tfiles') { refreshBrowse(true); return; }
+  if (MODE === 'print') {
+    const nm = sanitizePrinterName($('printerName').value);
+    if (nm && printFilesCache[nm]) renderPrintList(nm, printFilesCache[nm], 'cached');
+    return;
+  }
+  const g = $('grade').value;
+  if (g && gradeFileCache[g]) renderExistingList(gradeFileCache[g], 'cached');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.sortbtn');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  try { localStorage.setItem(LS_SORT, sortPref() === 'asc' ? 'desc' : 'asc'); } catch (err) {}
+  renderAllLists();
+});
+function restoreSections() {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_SECTIONS) || 'null');
+    if (!s) return;
+    if (s.e === false) $('existingSection').removeAttribute('open');
+    if (s.b === false) $('browseSection').removeAttribute('open');
+    if (s.p === false) $('printFilesSection').removeAttribute('open');
+  } catch (e) {}
+}
+restoreSections();
+setTimeout(restoreSections, 400);           /* Chrome re-opens <details> after reload — re-assert */
+window.addEventListener('pageshow', restoreSections);
+function saveSections() {
+  try {
+    localStorage.setItem(LS_SECTIONS, JSON.stringify({
+      e: $('existingSection').open, b: $('browseSection').open, p: $('printFilesSection').open
+    }));
+  } catch (e) {}
+}
+['existingSection', 'browseSection', 'printFilesSection'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('toggle', saveSections);
+});
+/* stall watchdog: abort uploads with no progress for 45s so they can be retried/removed */
+setInterval(() => {
+  const now = Date.now();
+  files.forEach((f) => {
+    if (f.status === 'up' && f.lastSpeedTime && now - f.lastSpeedTime > 45000) {
+      f.lastSpeedTime = 0;
+      try { if (f.xhr && f.xhr.readyState !== 4) f.xhr.abort(); } catch (e) {}
+    }
+  });
+}, 10000);
+function updateVerLine() {
+  const el = document.getElementById('verLine');
+  if (!el) return;
+  const d = (typeof CFG !== 'undefined' && CFG && CFG.version) ? String(CFG.version) : '?';
+  el.textContent = t('verLineTxt', { v: APP_VERSION, d: d });
+}
+
+const QUEUE_DB_NAME = 'rls-queue-db';
+const QUEUE_STORE   = 'pendingFiles';
+
+/* share-target DB (same names as previous PWA version → pending shares survive updates) */
+const SHARE_DB_NAME = 'watodrive-share-db';
+const SHARE_STORE   = 'pending-files';
+
+/* ───────── i18n ───────── */
+const T = {
+  en: {
+    appTitle: 'RLS Uploader',
+    appSub: 'Send files to the school Drive folders',
+    quickPicks: 'Quick picks',
+    clearAll: 'Clear all',
+    clearAllConfirm: 'Clear all quick picks?',
+    step1: '1 · Choose where to upload',
+    step2: '2 · Add your files',
+    step3: 'Tap "Start Upload" below',
+    grade: 'Grade',
+    subject: 'Subject',
+    subfolder: 'Sub-folder (optional)',
+    subfolderHint: 'Leave blank to upload to the subject folder directly.',
+    type: 'Where should it go?',
+    notes: 'Notes (optional)',
+    notesPlaceholder: 'Any note for the teacher',
+    optChoose: '— Please choose —',
+    optLevel: 'Level only',
+    optLanguage: 'Language only',
+    optBoth: 'Both Level & Language',
+    recommended: 'Recommended',
+    subjectRoot: '— Subject root —',
+    addNew: 'Add new…',
+    newSubfolderPrompt: 'New sub-folder name:',
+    destHdr: 'Upload destination — saved for next time',
+    fullPathLbl: 'Full file path',
+    fullPathPending: 'Choose a destination above to see the full path.',
+    autoTagTitle: 'Auto-tag filenames',
+    autoTagDesc: 'Adds a location code so files are easy to spot on Drive.',
+    autoTagPreview: 'Preview:',
+    dropTitle: 'Tap here to add your files',
+    dropDesc: 'or drag & drop · any size · any type',
+    startUpload: 'Start Upload',
+    startUploadN: 'Start Upload ({n})',
+    cancelAll: '✕ Cancel All Uploads',
+    cancelAllConfirm: 'Cancel all uploads and remove pending files?',
+    filesHere: 'Files already here',
+    loadingFiles: 'loading…',
+    badgeLive: 'live',
+    badgeCached: 'cached',
+    noFilesYet: 'No files here yet — be the first to upload!',
+    filesIn: '{s} in {g}',
+    filesInCount: '{s} in {g} ({n})',
+    level: 'Level',
+    language: 'Language',
+    waiting: 'Waiting',
+    uploadingSt: 'Uploading',
+    uploaded: '✓ Uploaded',
+    failed: 'Failed',
+    cancelled: '✕ Cancelled',
+    alreadyThere: '✓ Already on Drive',
+    configError: 'Could not reach the school server: {e}',
+    gradeRequired: 'Please pick a grade first',
+    subjectRequired: 'Please pick a subject first',
+    typeRequired: 'Please choose where it should go (Level / Language / Both)',
+    printNameRequired: 'Please enter your name first',
+    uploadingTo: 'Uploading to: {paths}',
+    uploadSuccess: '{n} file(s) uploaded successfully',
+    uploadPartial: '{n} ok, {m} failed',
+    uploadCancelled: 'Uploads cancelled',
+    failedOne: '{n} — {e}',
+    subjectRecommended: '{s} is usually uploaded to both Level and Language. You can change this below if needed.',
+    subjectMustPick: 'Please choose where to upload {s} below (Level / Language / Both).',
+    subjectName_ar: 'Arabic',
+    subjectName_en: 'English',
+    subjectName_fr: 'French',
+    subjectName_ma: 'Math',
+    subjectName_qu: 'Quran',
+    subjectName_re: 'Religion',
+    subjectName_sc: 'Science',
+    subjectName_ic: 'ICT',
+    subjectName_ss: 'Social Studies',
+    pickFirst: 'Pick a destination first',
+    willGoTo: 'Will go to',
+    modeSubDrive: 'Google Drive · internet',
+    modeSubPc: 'PC · school Wi-Fi',
+    restoredN: 'Restored {n} pending file(s) — tap Start Upload to send them.',
+    sharedReceived: 'Received {n} shared file(s)! Pick a destination above, then tap Start Upload.',
+    shareFailed: 'Sorry — the shared file(s) could not be received. Please open the app and add them manually.',
+    iosBanner: 'iPhone / iPad: iOS cannot show this app in the share sheet. Open RLS Upload and use "Add files" — it works with Photos, Files and everything else.',
+    modeSchool: 'School Data',
+    modePrint: 'Print',
+    modeTfiles: 'Teacher Files',
+    modeSfiles: 'School Files',
+    tfilesFolderLabel: 'Teacher Files',
+    sfilesFolderLabel: 'School Files (PC)',
+    lblServer: 'Send to PC / server',
+    serverHint: 'Pick which PC on the school Wi-Fi gets the files — edit the list in Settings.',
+    browseTitle: 'Files on the PC',
+    scopeMine: 'My folder',
+    otaHint: 'Your key — type it on any device in Teacher Files to open your folder',
+    codePlaceholder: 'Enter a code (e.g. K7QM2P)',
+    codeGo: 'Open',
+    codeOk: 'Opened folder: {n}',
+    codeBad: 'Code not found on this PC',
+    otaCopied: 'Code copied',
+    scopeSchool: 'School files',
+    noServer: 'No PC server configured — add one in Settings.',
+    srvDown: 'PC not reachable — the file is queued and will send automatically when the PC is back on the Wi-Fi.',
+    srvDownHttp: 'From this online (https) app, phones block direct sends to http:// PCs. Your file is queued. On school Wi-Fi: open the PC app (button below), or allow "Insecure content" for this site (Chrome → ⋮ → Site settings) — queued files then send by themselves.',
+    openServerApp: 'Open PC app',
+    queuedShort: 'queued',
+    browseEmpty: 'Nothing here yet.',
+    browseErr: 'Could not reach the PC.',
+    pairBtn: 'Pair a phone', pairBtnT: 'Open the QR pairing screen on this PC',
+    srvSwitched: 'PC address not reachable — switched to This PC. Send again.',
+    sentBefore: 'sent before',
+    selOne: 'Select', bulkN: '{n} selected',
+    selMove: 'Move to…', selDelete: 'Delete to _trash',
+    delConfirm: 'Move {n} file(s) to the _trash folder? (recoverable)',
+    movedN: 'Moved {n} file(s)', delN: 'Deleted {n} file(s) → _trash',
+    moveTitle: 'Move {n} file(s) — choose a folder', moveHereBtn: 'Move here',
+    noSubFolders: 'No subfolders here',
+    searchPh: 'Search in this folder and its subfolders…',
+    searching: 'Searching…', noResults: 'No matching files',
+    resultsN: '{n} file(s) found',
+    setSrvHd: 'PCs / servers on the school Wi-Fi',
+    srvAddLbl: 'Add PC / server',
+    srvNote: 'Phones reach these over the school Wi-Fi — use the address the bridge prints when it starts, e.g. <b>http://192.168.1.50:8080</b>. The PC must run <b>Start-RLS-Bridge.bat</b>. Opening the app from a PC (http://…:8080) adds that PC automatically.',
+    setNameHd: 'Your name (Teacher Files & Print)',
+    setNameNote: 'Teacher Files uploads go into your own folder with this name. Saved on this phone only.',
+    setTokHd: 'PC bridge token',
+    setTokNote: 'Must match the token written at the top of bridge.ps1 on the PC.',
+    setGasHd: 'School Data — Apps Script URL (advanced)',
+    setGasNote: 'Used for School Data and Print (Drive). Only change it if you deploy a new Apps Script.',
+    setSaveLbl: 'Save settings',
+    setCancelLbl: 'Close',
+    setSaved: 'Settings saved ✓',
+    teacherRequired: 'Please enter your name first',
+    printFolderLabel: 'Print',
+    printHelloBack: 'Welcome back, {n}',
+    printHelloNew: 'What should we call you?',
+    printNamePlaceholder: 'Your name',
+    printNameHint: 'Saved in this browser — you only type it once.',
+    printPathLbl: 'Will save to:',
+    printPathPlaceholder: '(your name)',
+    printDropTitle: 'Tap to add files to print',
+    printDropDesc: 'or drag & drop · any size · any type',
+    printFilesHere: "Files in {n}'s folder",
+    printFilesIn: "Files in {n}'s folder ({c})",
+    noPrintFiles: 'Nothing here yet — upload something!',
+    switchModeConfirm: 'Switch modes? Your current file queue will be cleared.',
+    switchWhileUploading: 'Please wait for uploads to finish or cancel them first.',
+    step2Print: 'Add files to print',
+    step3Print: 'Tap "Start Upload" below',
+    cancelOne: 'Cancel',
+    removeOne: '✕',
+    pickFiles: 'Choose files',
+    wizDest: 'Destination',
+    clearDone: 'Clear finished',
+    /* v2.9 */
+    pcNotThere: 'The PC ({u}) is not answering. Check that the bridge window is open on the PC, then try again.',
+    stallErr: 'Upload stalled — the PC stopped responding. Everything was reset; please try again.',
+    diagEmpty: 'Nothing logged yet — actions will appear here.',
+    diagCopied: 'Log copied',
+    diagTitle: 'Diagnostics log',
+    diagCopy: 'Copy',
+    diagClear: 'Clear',
+    diagNote: 'Every step is recorded here: server checks, uploads, moves, errors. If something "doesn\'t work", copy this log and read the last lines.',
+    newFolder: 'New folder',
+    dlBtn: 'Download',
+    nfPh: 'Folder name',
+    nfCreated: 'Folder created',
+    nfExists: 'A folder with this name already exists (or it was rejected)',
+    nfAskName: 'Type a folder name first',
+    dlStarting: 'Downloading {n} file(s)… check your Downloads folder',
+    dlTooMany: 'Select up to 12 files to download at once',
+    instApp: 'Install app',
+    instA2hs: 'Install: use your browser menu → "Add to Home screen".',
+    nothingDone: 'Nothing to clear',
+    srvTestLbl: 'Test the PCs',
+    gasTestLbl: 'Test Drive',
+    srvColNm: 'Name',
+    srvColUrl: 'Address',
+    srvColFld: 'Folders',
+    srvTesting: 'Testing…',
+    srvTestOk: '{n} — bridge {v}, folders ready',
+    srvTestPart: '{n} — reachable, folder missing (teacher: {t} · school: {s})',
+    srvTestFail: '{n} — not reachable (bridge running?)',
+    srvTestBad: '{n} — wrong token',
+    gasTesting: 'Testing Drive…',
+    gasTestOk: 'Drive connected — "{n}" · {c} grades',
+    gasTestFail: 'Drive not reachable — check the Apps Script URL',
+    gasTestNeedsUpdate: 'Server reachable, but the Code.gs there is outdated — paste the new gas/Code.gs and deploy a new version.',
+    linksNeedUpdate: 'File links appear after you update Code.gs on the server (gas/Code.gs in the kit) — until then names and sizes still show.',
+    dlFile: 'Download',
+    sortNew: 'Newest first',
+    sortOld: 'Oldest first',
+    verLineTxt: 'RLS Uploader v{v} — Drive script v{d}',
+    rlsLocalHint: 'Tip: the PC bridge also answers at http://rls.local:8080 — see the guide (rls.local section).',
+    portalLbl: 'School Portal',
+    portalSub: 'Teachers portal — opens in your browser',
+    qrLogin: 'QR login — connecting…',
+    nameHint: 'Use Firstname Lastname — e.g. Ahmed Ali',
+    nameTwoWords: 'Please use your full name: Firstname Lastname (two words)',
+    retryFailed: 'Retry failed',
+    retryOne: 'Retry',
+    resumeAsk: '{n} file(s) from last time are still pending. Upload them now?',
+    resumeYes: 'Upload now',
+    resumeNo: 'Not now',
+    resumeKept: 'Kept in the list — tap Start Upload whenever you are ready.',
+    dupInQueue: '{n} file(s) are already in the list. Add them again?',
+    dupDone: '{n} file(s) were already uploaded before. Add them again?',
+    pairFbMsg: 'This browser cannot reach the school PC directly (mixed-content block). Open the school copy of the app — you stay logged in.',
+    pairFbBtn: 'Open the school copy →',
+    fbTrying: 'retrying another way…',
+    fbDone: '✓ Uploaded (fallback method)',
+    gasNoDoPost: 'The school server is missing the upload API (doPost). Open Apps Script → paste the new Code.gs → Save → Deploy → Manage deployments → New version → Deploy.',
+    gasHtml: 'Unexpected response from Apps Script. Please re-deploy the latest Code.gs as a new version.',
+    netOffline: 'You appear to be offline. Check your connection and try again.',
+    ftNote: 'This app uploads into the same Drive folders as',
+    gasLink: 'the RLS web app',
+    langToggle: 'ع',
+    sessionExpired: 'Upload session expired — restarting upload of {n}.',
+    unknownErr: 'Something went wrong: {e}'
+  },
+  ar: {
+    appTitle: 'RLS Uploader',
+    appSub: 'أرسل الملفات إلى مجلدات المدرسة',
+    quickPicks: 'اختيارات سريعة',
+    clearAll: 'مسح الكل',
+    clearAllConfirm: 'مسح كل الاختيارات السريعة؟',
+    step1: '1 · اختر مكان الرفع',
+    step2: '2 · أضف ملفاتك',
+    step3: 'اضغط "ابدأ الرفع" بالأسفل',
+    grade: 'الصف',
+    subject: 'المادة',
+    subfolder: 'مجلد فرعي (اختياري)',
+    subfolderHint: 'اتركه فارغًا للرفع إلى مجلد المادة مباشرة.',
+    type: 'أين يتم الرفع؟',
+    notes: 'ملاحظات (اختياري)',
+    notesPlaceholder: 'أي ملاحظة للمعلم',
+    optChoose: '— الرجاء الاختيار —',
+    optLevel: 'المستوى فقط',
+    optLanguage: 'اللغات فقط',
+    optBoth: 'المستوى واللغات',
+    recommended: 'موصى به',
+    subjectRoot: '— المجلد الرئيسي —',
+    addNew: 'إضافة جديد…',
+    newSubfolderPrompt: 'اسم المجلد الفرعي الجديد:',
+    destHdr: 'مكان الرفع — محفوظ للمرة القادمة',
+    fullPathLbl: 'مسار الملف الكامل',
+    fullPathPending: 'اختر الوجهة بالأعلى لرؤية المسار الكامل.',
+    autoTagTitle: 'إضافة وسم للملفات',
+    autoTagDesc: 'يضيف رمز الموقع حتى يسهل التمييز على Drive.',
+    autoTagPreview: 'معاينة:',
+    dropTitle: 'اضغط هنا لإضافة ملفاتك',
+    dropDesc: 'أو اسحب وأفلت · أي حجم · أي نوع',
+    startUpload: 'ابدأ الرفع',
+    startUploadN: 'ابدأ الرفع ({n})',
+    cancelAll: '✕ إلغاء الكل',
+    cancelAllConfirm: 'إلغاء كل عمليات الرفع ومسح الملفات المعلقة؟',
+    filesHere: 'الملفات الموجودة',
+    loadingFiles: 'جارٍ التحميل…',
+    badgeLive: 'مباشر',
+    badgeCached: 'محفوظ',
+    noFilesYet: 'لا توجد ملفات بعد — كن أول من يرفع!',
+    filesIn: '{s} في {g}',
+    filesInCount: '{s} في {g} ({n})',
+    level: 'المستوى',
+    language: 'اللغات',
+    waiting: 'في الانتظار',
+    uploadingSt: 'جارٍ الرفع',
+    pickFiles: 'اختر الملفات',
+    wizDest: 'الوجهة',
+    clearDone: 'مسح المكتمل',
+    /* v2.9 */
+    pcNotThere: 'الجهاز ({u}) لا يستجيب. تأكد أن نافذة الجسر مفتوحة على الجهاز ثم حاول مرة أخرى.',
+    stallErr: 'توقف الإرسال — الجهاز لم يعد يستجيب. تمت إعادة التهيئة؛ حاول مرة أخرى.',
+    diagEmpty: 'لا يوجد سجل بعد — ستظهر الإجراءات هنا.',
+    diagCopied: 'تم نسخ السجل',
+    diagTitle: 'سجل التشخيص',
+    diagCopy: 'نسخ',
+    diagClear: 'مسح',
+    diagNote: 'يُسجَّل هنا كل خطوة: فحص الأجهزة، الإرسال، النقل، الأخطاء. إذا لم يعمل شيء "من الأصل" فانسخ هذا السجل واقرأ آخر الأسطر.',
+    newFolder: 'مجلد جديد',
+    dlBtn: 'تنزيل',
+    nfPh: 'اسم المجلد',
+    nfCreated: 'تم إنشاء المجلد',
+    nfExists: 'يوجد بالفعل مجلد بهذا الاسم (أو تم الرفض)',
+    nfAskName: 'اكتب اسم المجلد أولًا',
+    dlStarting: 'جارٍ تنزيل {n} ملف/ملفات… تحقق من مجلد التنزيلات',
+    dlTooMany: 'حدد 12 ملفًا كحد أقصى للتنزيل دفعة واحدة',
+    instApp: 'تثبيت التطبيق',
+    instA2hs: 'التثبيت: من قائمة المتصفح ← "إضافة إلى الشاشة الرئيسية".',
+    nothingDone: 'لا يوجد ما يُمسح',
+    srvTestLbl: 'اختبار الأجهزة',
+    gasTestLbl: 'اختبار درايف',
+    srvColNm: 'الاسم',
+    srvColUrl: 'العنوان',
+    srvColFld: 'المجلدات',
+    srvTesting: 'جارٍ الاختبار…',
+    srvTestOk: '{n} — البريدج {v}، المجلدات جاهزة',
+    srvTestPart: '{n} — متصل لكن مجلد ناقص (المعلم: {t} · المدرسة: {s})',
+    srvTestFail: '{n} — غير متاح (هل البريدج شغّال؟)',
+    srvTestBad: '{n} — رمز خاطئ',
+    gasTesting: 'جارٍ اختبار درايف…',
+    gasTestOk: 'درايف متصل — "{n}" · {c} صفوف',
+    gasTestFail: 'درايف غير متاح — تحقق من رابط Apps Script',
+    gasTestNeedsUpdate: 'السيرفر متصل لكن Code.gs فيه قديم — الصق ملف gas/Code.gs الجديد ثم اعمل Deploy بنسخة جديدة.',
+    linksNeedUpdate: 'روابط الملفات تظهر بعد تحديث Code.gs على السيرفر (ملف gas/Code.gs في الحزمة) — حتى ذلك الوقت تظهر الأسماء والأحجام فقط.',
+    dlFile: 'تنزيل',
+    sortNew: 'الأحدث أولاً',
+    sortOld: 'الأقدم أولاً',
+    verLineTxt: 'RLS Uploader إصدار {v} — سكربت الدرايف إصدار {d}',
+    rlsLocalHint: 'ملاحظة: الجهاز يستجيب أيضًا على العنوان http://rls.local:8080 — الشرح في قسم rls.local داخل الدليل.',
+    portalLbl: 'بوابة المدرسة',
+    portalSub: 'بوابة المعلمين — تفتح في المتصفح',
+    qrLogin: 'دخول بالرمز — جارٍ الاتصال…',
+    nameHint: 'اكتب الاسم واللقب — مثال: أحمد علي',
+    nameTwoWords: 'من فضلك اكتب الاسم الكامل: الاسم واللقب (كلمتين)',
+    retryFailed: 'إعادة المحاولة للفاشل',
+    retryOne: 'إعادة',
+    resumeAsk: 'لديك {n} ملف معلق من المرة السابقة. هل تريد رفعها الآن؟',
+    resumeYes: 'ارفع الآن',
+    resumeNo: 'لاحقًا',
+    resumeKept: 'بقيت في القائمة — اضغط "ابدأ الرفع" وقتما تريد.',
+    dupInQueue: '{n} ملف موجودة بالفعل في القائمة. هل تريد إضافتها مرة أخرى؟',
+    dupDone: '{n} ملف تم رفعها سابقًا. هل تريد إضافتها مرة أخرى؟',
+    pairFbMsg: 'هذا المتصفح لا يستطيع الوصول لجهاز المدرسة مباشرة. افتح نسخة التطبيق من جهاز المدرسة — ستبقى مسجلًا في مجلدك.',
+    pairFbBtn: 'افتح نسخة المدرسة ←',
+    uploaded: '✓ تم الرفع',
+    failed: 'فشل',
+    cancelled: '✕ ملغى',
+    alreadyThere: '✓ موجود مسبقًا',
+    configError: 'تعذر الوصول لسيرفر المدرسة: {e}',
+    gradeRequired: 'الرجاء اختيار الصف أولاً',
+    subjectRequired: 'الرجاء اختيار المادة أولاً',
+    typeRequired: 'الرجاء اختيار مكان الرفع (المستوى / اللغات / كلاهما)',
+    printNameRequired: 'الرجاء إدخال اسمك أولاً',
+    uploadingTo: 'رفع إلى: {paths}',
+    uploadSuccess: 'تم رفع {n} ملف بنجاح',
+    uploadPartial: '{n} نجح، {m} فشل',
+    uploadCancelled: 'تم إلغاء الرفع',
+    failedOne: '{n} — {e}',
+    subjectRecommended: '{s} عادةً يُرفع للمستوى واللغات. يمكنك تغييره بالأسفل.',
+    subjectMustPick: 'الرجاء اختيار مكان رفع {s} بالأسفل (المستوى / اللغات / كلاهما).',
+    subjectName_ar: 'العربية',
+    subjectName_en: 'الإنجليزية',
+    subjectName_fr: 'الفرنسية',
+    subjectName_ma: 'الرياضيات',
+    subjectName_qu: 'القرآن',
+    subjectName_re: 'التربية الدينية',
+    subjectName_sc: 'العلوم',
+    subjectName_ic: 'الحاسوب',
+    subjectName_ss: 'الدراسات الاجتماعية',
+    pickFirst: 'اختر الوجهة أولاً',
+    willGoTo: 'سيتم الرفع إلى',
+    modeSubDrive: 'جوجل درايف · إنترنت',
+    modeSubPc: 'الجهاز · شبكة المدرسة',
+    restoredN: 'تم استرجاع {n} ملف — اضغط "ابدأ الرفع" لإرسالها.',
+    sharedReceived: 'تم استلام {n} ملف من المشاركة! اختر الوجهة بالأعلى ثم اضغط "ابدأ الرفع".',
+    shareFailed: 'عذرًا — لم يتم استلام الملفات المشتركة. افتح التطبيق وأضفها يدويًا.',
+    iosBanner: 'آيفون / آيباد: نظام iOS لا يسمح بظهور التطبيق في قائمة المشاركة. افتح RLS Upload واستخدم زر "إضافة ملفات" — يعمل مع الصور والملفات وكل شيء.',
+    modeSchool: 'بيانات المدرسة',
+    modePrint: 'طباعة',
+    modeTfiles: 'ملفات المعلم',
+    modeSfiles: 'ملفات المدرسة',
+    tfilesFolderLabel: 'ملفات المعلمين',
+    sfilesFolderLabel: 'ملفات المدرسة (PC)',
+    lblServer: 'إرسال إلى جهاز / سيرفر',
+    serverHint: 'اختر الجهاز على شبكة المدرسة الذي يستلم الملفات — عدّل القائمة من الإعدادات.',
+    browseTitle: 'الملفات على الجهاز',
+    scopeMine: 'مجلدي',
+    otaHint: 'مفتاحك — اكتبه على أي جهاز في تبويب ملفات المعلم لفتح مجلدك',
+    codePlaceholder: 'أدخل المفتاح (مثل K7QM2P)',
+    codeGo: 'فتح',
+    codeOk: 'تم فتح مجلد: {n}',
+    codeBad: 'المفتاح غير موجود على هذا الجهاز',
+    otaCopied: 'تم نسخ المفتاح',
+    scopeSchool: 'ملفات المدرسة',
+    noServer: 'لا يوجد جهاز محفوظ — أضف واحدًا من الإعدادات.',
+    srvDown: 'الجهاز غير متصل — تم حفظ الملف في قائمة الانتظار وسيُرسل تلقائيًا عند عودة الاتصال.',
+    srvDownHttp: 'من تطبيق الإنترنت (https) يمنع الهاتف الإرسال المباشر لأجهزة http://. تم حفظ الملف في قائمة الانتظار. على شبكة المدرسة: افتح تطبيق الجهاز (الزر بالأسفل)، أو اسمح بـ "Insecure content" لهذا الموقع (كروم → ⋮ → إعدادات الموقع) وسيتم الإرسال تلقائيًا.',
+    openServerApp: 'فتح تطبيق الجهاز',
+    queuedShort: 'مؤجل',
+    browseEmpty: 'لا توجد ملفات بعد.',
+    browseErr: 'تعذر الوصول إلى الجهاز.',
+    pairBtn: 'اقتران هاتف', pairBtnT: 'افتح شاشة رمز QR للاقتران على هذا الجهاز',
+    srvSwitched: 'عنوان الجهاز غير متاح — تم التحويل إلى هذا الجهاز. أعد الإرسال.',
+    sentBefore: 'أُرسلت من قبل',
+    selOne: 'تحديد', bulkN: 'تم تحديد {n}',
+    selMove: 'نقل إلى…', selDelete: 'حذف إلى _trash',
+    delConfirm: 'نقل {n} ملف إلى مجلد _trash؟ (قابل للاستعادة)',
+    movedN: 'تم نقل {n} ملف', delN: 'تم حذف {n} ملف → _trash',
+    moveTitle: 'نقل {n} ملف — اختر مجلدًا', moveHereBtn: 'نقل إلى هنا',
+    noSubFolders: 'لا توجد مجلدات فرعية هنا',
+    searchPh: 'ابحث في هذا المجلد ومجلداته الفرعية…',
+    searching: 'جارٍ البحث…', noResults: 'لا توجد ملفات مطابقة',
+    resultsN: 'تم العثور على {n} ملف',
+    setSrvHd: 'الأجهزة / السيرفرات على شبكة المدرسة',
+    srvAddLbl: 'إضافة جهاز / سيرفر',
+    srvNote: 'تصل الهواتف إلى هذه الأجهزة عبر شبكة المدرسة — استخدم العنوان الذي يظهر عند تشغيل البرنامج على الجهاز مثل <b>http://192.168.1.50:8080</b>. يجب تشغيل <b>Start-RLS-Bridge.bat</b> على الجهاز. فتح التطبيق من جهاز (http://…:8080) يضيفه تلقائيًا.',
+    setNameHd: 'اسمك (ملفات المعلم والطباعة)',
+    setNameNote: 'ملفات Teacher Files تُحفظ في مجلدك الخاص بهذا الاسم. محفوظة على هاتفك فقط.',
+    setTokHd: 'رمز الاتصال بالجهاز',
+    setTokNote: 'يجب أن يطابق الرمز المكتوب في أعلى bridge.ps1 على الجهاز.',
+    setGasHd: 'بيانات المدرسة — رابط Apps Script (متقدم)',
+    setGasNote: 'يُستخدم لبيانات المدرسة والطباعة (Drive). غيّره فقط إذا نشرت Apps Script جديدًا.',
+    setSaveLbl: 'حفظ الإعدادات',
+    setCancelLbl: 'إغلاق',
+    setSaved: 'تم حفظ الإعدادات ✓',
+    teacherRequired: 'الرجاء إدخال اسمك أولاً',
+    printFolderLabel: 'الطباعة',
+    printHelloBack: 'أهلاً بعودتك، {n}',
+    printHelloNew: 'بماذا نناديك؟',
+    printNamePlaceholder: 'اسمك',
+    printNameHint: 'محفوظ في هذا المتصفح — تكتبه مرة واحدة فقط.',
+    printPathLbl: 'سيتم الحفظ في:',
+    printPathPlaceholder: '(اسمك)',
+    printDropTitle: 'اضغط لإضافة ملفات للطباعة',
+    printDropDesc: 'أو اسحب وأفلت · أي حجم · أي نوع',
+    printFilesHere: 'ملفات {n}',
+    printFilesIn: 'ملفات {n} ({c})',
+    noPrintFiles: 'لا توجد ملفات بعد — ابدأ بالرفع!',
+    switchModeConfirm: 'تغيير الوضع؟ سيتم مسح قائمة الملفات الحالية.',
+    switchWhileUploading: 'الرجاء الانتظار حتى ينتهي الرفع أو إلغاؤه أولاً.',
+    step2Print: 'أضف ملفات للطباعة',
+    step3Print: 'اضغط "ابدأ الرفع" بالأسفل',
+    cancelOne: 'إلغاء',
+    removeOne: '✕',
+    fbTrying: 'جارٍ المحاولة بطريقة أخرى…',
+    fbDone: '✓ تم الرفع (طريقة بديلة)',
+    gasNoDoPost: 'سيرفر المدرسة لا يزال ينقصه واجهة الرفع (doPost). افتح Apps Script ← الصق ملف Code.gs الجديد ← حفظ ← Deploy ← Manage deployments ← New version ← Deploy.',
+    gasHtml: 'استجابة غير متوقعة من Apps Script. الرجاء نشر أحدث نسخة من Code.gs كإصدار جديد.',
+    netOffline: 'يبدو أنك غير متصل بالإنترنت. تحقق من الاتصال وحاول مرة أخرى.',
+    ftNote: 'هذا التطبيق يرفع إلى نفس مجلدات Drive مثل',
+    gasLink: 'تطبيق RLS على الويب',
+    langToggle: 'EN',
+    sessionExpired: 'انتهت جلسة الرفع — إعادة رفع {n}.',
+    unknownErr: 'حدث خطأ ما: {e}'
+  }
+};
+
+const SUBJECT_KEY = {
+  'Arabic': 'ar', 'English': 'en', 'French': 'fr', 'Math': 'ma',
+  'Quran': 'qu', 'Religion': 're', 'Science': 'sc', 'ICT': 'ic',
+  'Social_Studies': 'ss'
+};
+function subjTKey(subj) {
+  const k = SUBJECT_KEY[subj];
+  return k ? ('subjectName_' + k) : null;
+}
+
+/* ───────── state ───────── */
+let LANG = 'en';
+let THEME = 'dark';
+let MODE = 'school';
+let CFG = null;
+let files = [];            // queue entries
+let uploading = false;
+let cancelAllRequested = false;
+
+const gradeFileCache = {};
+const gradeInFlight = {};
+let printFilesCache = {};
+let printInFlight = null;
+
+/* ───────── helpers ───────── */
+const $ = (id) => document.getElementById(id);
+const t = (key, vars) => {
+  let s = (T[LANG] && T[LANG][key]) || T.en[key] || key;
+  if (vars) Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(vars[k]); });
+  return s;
+};
+const subjectLabel = (name) => {
+  const k = subjTKey(name);
+  return k ? t(k) : name;
+};
+const fmtSize = (b) => b < 1024 ? b + ' B'
+  : b < 1048576 ? (b / 1024).toFixed(1) + ' KB'
+  : b < 1073741824 ? (b / 1048576).toFixed(2) + ' MB'
+  : (b / 1073741824).toFixed(2) + ' GB';
+const fmtSpeed = (bps) => bps > 1048576 ? (bps / 1048576).toFixed(1) + ' MB/s'
+  : bps > 1024 ? (bps / 1024).toFixed(0) + ' KB/s'
+  : Math.round(bps) + ' B/s';
+const getExt = (n) => ((n.split('.').pop() || 'bin').toLowerCase().slice(0, 4));
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sanitizePrinterName = (name) => String(name || '').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 60);
+/* person name: trim, single spaces, capitalise Latin words (Ahmed Ali) */
+const normPersonName = (name) => {
+  const s = sanitizePrinterName(name).replace(/\s+/g, ' ').trim();
+  return s.split(' ').map((wd) => (/^[a-z\u00e0-\u024f]/.test(wd) ? wd.charAt(0).toUpperCase() + wd.slice(1) : wd)).join(' ');
+};
+/* rule: Firstname Lastname (at least two words) */
+const nameOk = (name) => { const s = sanitizePrinterName(name); return !!s && s.replace(/\s+/g, ' ').trim().split(' ').length >= 2; };
+
+function toast(msg, type) {
+  const c = $('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || '');
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity .3s';
+    setTimeout(() => el.remove(), 300);
+  }, 5000);
+}
+
+function applySuffixToName(name, suffix) {
+  if (!suffix) return name;
+  const dot = name.lastIndexOf('.');
+  if (dot > 0) return name.slice(0, dot) + '-' + suffix + name.slice(dot);
+  return name + '-' + suffix;
+}
+
+function subjectCode(subj) {
+  if (CFG && CFG.subjectCodes && CFG.subjectCodes[subj]) return CFG.subjectCodes[subj];
+  return String(subj).toLowerCase().slice(0, 2);
+}
+function computeSuffix() {
+  const grade = $('grade').value;
+  const subj = $('subject').value;
+  if ((MODE !== 'school' && MODE !== 'sfiles') || !grade || !subj) return '';
+  return grade + '-' + subjectCode(subj);
+}
+function isSuffixOn() { return $('autoSuffix').checked; }
+
+/* ───────── theme / lang / mode ───────── */
+function applyTheme() {
+  document.body.classList.toggle('theme-light', THEME === 'light');
+  $('themeBtn').innerHTML = ico(THEME === 'light' ? 'moon' : 'sun');
+  try { localStorage.setItem(LS_THEME, THEME); } catch (e) {}
+}
+function loadTheme() {
+  try {
+    const v = localStorage.getItem(LS_THEME);
+    if (v === 'light' || v === 'dark') THEME = v;
+  } catch (e) {}
+  applyTheme();
+}
+$('themeBtn').addEventListener('click', () => {
+  THEME = THEME === 'light' ? 'dark' : 'light';
+  applyTheme();
+});
+
+function loadLang() {
+  try {
+    const v = localStorage.getItem(LS_LANG);
+    if (v === 'ar' || v === 'en') LANG = v;
+  } catch (e) {}
+  document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.lang = LANG;
+}
+$('langBtn').addEventListener('click', () => {
+  LANG = LANG === 'ar' ? 'en' : 'ar';
+  document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.lang = LANG;
+  try { localStorage.setItem(LS_LANG, LANG); } catch (e) {}
+  applyStaticTranslations();
+  if (CFG) {
+    autoSetTypeForSubject({ keepSel: true });
+    refreshSubjects(true);
+    buildSubfolderOptions(currentSubfolder());
+    updateDestination();
+    renderRecent();
+    renderList();
+    applyMode();
+    const grade = $('grade').value;
+    if (MODE === 'school' && grade && gradeFileCache[grade]) {
+      renderExistingList(gradeFileCache[grade], 'cached');
+    }
+    if (MODE === 'print') refreshPrintFiles(false);
+    if (MODE === 'tfiles') refreshBrowse(false);
+  }
+  renderServerChips();
+  refreshLanBanner();
+});
+
+function applyStaticTranslations() {
+  $('hTitle').innerHTML = '<span class="logo-mark"><svg class="ic"><use href="#i-upload"/></svg></span>' + t('appTitle');
+  $('otaHint').textContent = t('otaHint');
+  $('codeEntry').placeholder = t('codePlaceholder');
+  { const nh = document.getElementById('nameHint'); if (nh) nh.textContent = t('nameHint'); }
+  $('codeGo').textContent = t('codeGo');
+  $('pickBtn').innerHTML = ico('upload') + '<span>' + t('pickFiles') + '</span>';
+  { const pb = document.getElementById('pairBtn'); if (pb) pb.title = t('pairBtnT');
+    const pl = document.getElementById('pairBtnLbl'); if (pl) pl.textContent = t('pairBtn'); }
+  { const si = document.getElementById('browseSearch'); if (si) si.placeholder = t('searchPh');
+    const bmL = document.getElementById('bulkMoveLbl'); if (bmL) bmL.textContent = t('selMove');
+    const bdL = document.getElementById('bulkDelLbl'); if (bdL) bdL.textContent = t('selDelete');
+    const bdl = document.getElementById('bulkDlLbl'); if (bdl) bdl.textContent = t('dlBtn');
+    const nfb = document.getElementById('nfBtnLbl'); if (nfb) nfb.textContent = t('newFolder');
+    const nfn = document.getElementById('nfName'); if (nfn) nfn.placeholder = t('nfPh'); }
+  { const dt = document.getElementById('diagTitle'); if (dt) dt.textContent = t('diagTitle');
+    const dc = document.getElementById('diagCopyLbl'); if (dc) dc.textContent = t('diagCopy');
+    const dcl = document.getElementById('diagClearLbl'); if (dcl) dcl.textContent = t('diagClear');
+    const dn = document.getElementById('diagNote'); if (dn) dn.textContent = t('diagNote'); }
+  { const ip = document.getElementById('installPillLbl'); if (ip) ip.textContent = t('instApp'); }
+  $('modeSubSchool').textContent = t('modeSubDrive');
+  $('modeSubPrint').textContent = t('modeSubDrive');
+  $('modeSubTfiles').textContent = t('modeSubPc');
+  $('modeSubSfiles').textContent = t('modeSubPc');
+  renderChipGroups();
+  $('wizDestLbl').textContent = t('wizDest');
+  $('clearDoneLbl').textContent = t('clearDone');
+  { const rlb = document.getElementById('retryAllLbl'); if (rlb) rlb.textContent = t('retryFailed'); }
+  $('srvTestLbl').textContent = t('srvTestLbl');
+  $('gasTestLbl').textContent = t('gasTestLbl');
+  $('srvColNm').textContent = t('srvColNm');
+  $('srvColUrl').textContent = t('srvColUrl');
+  $('srvColFld').textContent = t('srvColFld');
+  $('hSub').textContent = t('appSub');
+  { const el = document.getElementById('portalLbl'); if (el) el.textContent = t('portalLbl');
+    const es = document.getElementById('portalSub'); if (es) es.textContent = t('portalSub'); }
+  $('quickPicksLbl').textContent = t('quickPicks');
+  $('clearRecentBtn').innerHTML = ico('trash') + ' ' + t('clearAll');
+  $('step1Lbl').textContent = t('step1');
+  $('lblGrade').textContent = t('grade');
+  $('lblSubject').textContent = t('subject');
+  $('lblSubfolder').textContent = t('subfolder');
+  $('subfolderHint').textContent = t('subfolderHint');
+  $('lblType').textContent = t('type');
+  $('lblNotes').textContent = t('notes');
+  $('notes').placeholder = t('notesPlaceholder');
+  $('optChoose').textContent = t('optChoose');
+  $('optLevel').textContent = t('optLevel');
+  $('optLanguage').textContent = t('optLanguage');
+  $('destHdrText').textContent = t('destHdr');
+  $('fullPathLbl').textContent = t('fullPathLbl');
+  $('autoTagTitle').textContent = t('autoTagTitle');
+  $('autoTagDesc').textContent = t('autoTagDesc');
+  $('autoTagPreview').textContent = t('autoTagPreview');
+  $('existingSummary').textContent = t('filesHere');
+  $('langBtn').textContent = t('langToggle');
+  $('modeSchoolLbl').textContent = t('modeSchool');
+  $('modePrintLbl').textContent = t('modePrint');
+  $('modeTfilesLbl').textContent = t('modeTfiles');
+  $('modeSfilesLbl').textContent = t('modeSfiles');
+  $('lblServer').textContent = t('lblServer');
+  $('serverHint').textContent = t('serverHint');
+  $('browseSummary').textContent = t('browseTitle');
+  $('scopeMine').innerHTML = ico('user') + ' ' + t('scopeMine');
+  $('scopeSchool').innerHTML = ico('folder') + ' ' + t('scopeSchool');
+  $('setSrvHd').textContent = t('setSrvHd');
+  $('srvAddLbl').textContent = t('srvAddLbl');
+  $('srvNote').innerHTML = t('srvNote');
+  $('setNameHd').textContent = t('setNameHd');
+  $('setName').placeholder = t('printNamePlaceholder');
+  $('setNameNote').textContent = t('setNameNote');
+  $('setTokHd').textContent = t('setTokHd');
+  $('setTokNote').textContent = t('setTokNote');
+  $('setGasHd').textContent = t('setGasHd');
+  $('setGasNote').textContent = t('setGasNote');
+  $('setSaveLbl').textContent = t('setSaveLbl');
+  $('setCancelLbl').textContent = t('setCancelLbl');
+  $('printerName').placeholder = t('printNamePlaceholder');
+  $('ncHint').textContent = t('printNameHint');
+  $('uploadBtn').textContent = uploading ? t('uploadingSt') : uploadBtnLabel();
+  $('cancelAllBtn').textContent = t('cancelAll');
+  $('ftNote').textContent = t('ftNote');
+  $('gasLink').textContent = t('gasLink');
+  updateNameUI();
+  updatePathPreview();
+}
+
+/* ───────── mode ───────── */
+function loadMode() {
+  try {
+    let v = localStorage.getItem(LS_MODE);
+    if (v === 'printings') v = 'print';   // old stored name
+    if (v === 'school' || v === 'print' || v === 'tfiles' || v === 'sfiles') MODE = v;
+  } catch (e) {}
+}
+function saveMode() { try { localStorage.setItem(LS_MODE, MODE); } catch (e) {} }
+
+function applyMode() {
+  if (MODE !== 'tfiles') showOta(null);
+  const schoolUi = (MODE === 'school' || MODE === 'sfiles');
+  const nameUi = (MODE === 'print' || MODE === 'tfiles');
+  $('schoolView').classList.toggle('hidden', !schoolUi);
+  $('printView').classList.toggle('hidden', !nameUi);
+  document.querySelectorAll('.mode-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === MODE);
+  });
+
+  if (MODE === 'school') {
+    if (CFG) $('folderName').innerHTML = ico('cloud') + CFG.folderName;
+    $('existingSection').style.display = (CFG && CFG.showExisting) ? 'block' : 'none';
+    $('dropIco').innerHTML = ico('book');
+    $('dropTitle').textContent = t('dropTitle');
+    $('dropDesc').textContent = t('dropDesc');
+    $('step2Lbl').textContent = t('step2');
+    $('step3Lbl').textContent = t('step3');
+    refreshExisting(false);
+  } else if (MODE === 'sfiles') {
+    $('folderName').innerHTML = ico('folder') + t('sfilesFolderLabel');
+    $('existingSection').style.display = 'none';
+    $('dropIco').innerHTML = ico('folder');
+    $('dropTitle').textContent = t('dropTitle');
+    $('dropDesc').textContent = t('dropDesc');
+    $('step2Lbl').textContent = t('step2');
+    $('step3Lbl').textContent = t('step3');
+  } else if (MODE === 'print') {
+    $('folderName').innerHTML = ico('printer') + t('printFolderLabel');
+    $('dropIco').innerHTML = ico('printer');
+    $('dropTitle').textContent = t('printDropTitle');
+    $('dropDesc').textContent = t('printDropDesc');
+    $('step2Lbl').textContent = t('step2Print');
+    $('step3Lbl').textContent = t('step3Print');
+    refreshPrintFiles(false);
+  } else if (MODE === 'tfiles') {
+    $('folderName').innerHTML = ico('user') + t('tfilesFolderLabel');
+    $('dropIco').innerHTML = ico('user');
+    $('dropTitle').textContent = t('printDropTitle');
+    $('dropDesc').textContent = t('printDropDesc');
+    $('step2Lbl').textContent = t('step2Print');
+    $('step3Lbl').textContent = t('step3Print');
+    $('printFilesSection').style.display = 'none';
+    refreshBrowse(false);
+    issueOta();
+  }
+
+  $('serverGroup').style.display = (MODE === 'tfiles' || MODE === 'sfiles') ? 'flex' : 'none';
+  $('browseSection').style.display = (MODE === 'tfiles') ? 'block' : 'none';
+
+  updatePathPreview();
+  updateDestination();
+  updateUploadBtn();
+  renderList();
+}
+
+function trySwitchMode(newMode) {
+  if (newMode === MODE) { closeSettings(); return; }
+  if (uploading) { toast(t('switchWhileUploading'), 'er'); return; }
+  MODE = newMode;
+  saveMode();
+  closeSettings();
+  applyMode();
+  updateDestination();
+  refreshLanBanner();
+}
+document.querySelectorAll('.mode-btn').forEach((btn) => {
+  btn.addEventListener('click', () => trySwitchMode(btn.dataset.mode));
+});
+
+/* ───────── GAS communication ───────── */
+async function gasGet(params) {
+  const url = GAS_URL + (GAS_URL.includes('?') ? '&' : '?') + params + '&_ts=' + Date.now();
+  let res;
+  try {
+    res = await fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' });
+  } catch (e) {
+    throw new Error(!navigator.onLine ? t('netOffline') : ('HTTP GET failed: ' + e.message));
+  }
+  const txt = await res.text();
+  let data = null;
+  try { data = JSON.parse(txt); } catch (e) {}
+  if (!data) {
+    if (txt.includes('doPost')) throw new Error(t('gasNoDoPost'));
+    if (txt.indexOf('<') === 0) throw new Error(t('gasHtml'));
+    throw new Error('HTTP ' + res.status);
+  }
+  return data;
+}
+
+async function gasPost(payload) {
+  let res;
+  try {
+    res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      redirect: 'follow'
+    });
+  } catch (e) {
+    /* "Failed to fetch" on POST while GET works usually means the deployed
+     * script still has no doPost (GAS answers with a CORS-less HTML error
+     * page, which the browser hides as a network error). Give actionable hint. */
+    if (!navigator.onLine) throw new Error(t('netOffline'));
+    let doPostHint = false;
+    try {
+      const probe = await fetch(GAS_URL + '?action=config&_ts=' + Date.now(), { cache: 'no-store' });
+      if (probe.ok) doPostHint = true;
+    } catch (e2) { /* GET also fails → plain network problem */ }
+    throw new Error(doPostHint ? t('gasNoDoPost') : ('HTTP POST failed: ' + e.message));
+  }
+  const txt = await res.text();
+  let data = null;
+  try { data = JSON.parse(txt); } catch (e) {}
+  if (!data) {
+    if (txt.includes('doPost')) throw new Error(t('gasNoDoPost'));
+    if (txt.indexOf('<') === 0) throw new Error(t('gasHtml'));
+    throw new Error('HTTP ' + res.status);
+  }
+  return data;
+}
+
+/* ───────── config & dropdowns ───────── */
+function currentSubfolder() {
+  const v = $('subfolder').value;
+  if (!v || v === '__custom__') return '';
+  return v;
+}
+
+function loadCustomSubfolders() {
+  try { return JSON.parse(localStorage.getItem(LS_SUBFOLDERS)) || []; } catch (e) { return []; }
+}
+function saveCustomSubfolders(arr) {
+  try { localStorage.setItem(LS_SUBFOLDERS, JSON.stringify(arr.slice(0, 20))); } catch (e) {}
+}
+function buildSubfolderOptions(selectedValue) {
+  const customs = loadCustomSubfolders();
+  const all = [...DEFAULT_SUBFOLDERS, ...customs];
+  const unique = [...new Set(all)];
+  const sel = $('subfolder');
+  sel.innerHTML = '<option value="">' + t('subjectRoot') + '</option>';
+  unique.forEach((name) => {
+    const o = document.createElement('option');
+    o.value = name; o.textContent = name;
+    sel.appendChild(o);
+  });
+  const customOpt = document.createElement('option');
+  customOpt.value = '__custom__';
+  customOpt.textContent = t('addNew');
+  sel.appendChild(customOpt);
+  sel.value = (selectedValue && unique.includes(selectedValue)) ? selectedValue : '';
+  renderChipGroups();
+}
+
+function refreshSubjects(preserveType) {
+  const grade = $('grade').value;
+  const g = (CFG.grades || []).find((x) => x.id === grade);
+  const subjects = g ? g.subjects : [];
+  const currentSubj = $('subject').value;
+  const sSel = $('subject');
+  sSel.innerHTML = '';
+  subjects.forEach((s) => {
+    const o = document.createElement('option');
+    o.value = s;
+    o.textContent = subjectLabel(s);
+    sSel.appendChild(o);
+  });
+  if (subjects.includes(currentSubj)) {
+    sSel.value = currentSubj;
+  } else if (subjects.length) {
+    sSel.value = subjects[0];
+  }
+  renderChipGroups();
+  if (!preserveType) autoSetTypeForSubject();
+}
+
+function isBothSubject(subj) {
+  return (CFG && CFG.bothSubjects) ? CFG.bothSubjects.includes(subj) : false;
+}
+
+function autoSetTypeForSubject(opts) {
+  opts = opts || {};
+  const subj = $('subject').value;
+  const hint = $('subjectHint');
+  const typeSel = $('type');
+  const bothOpt = typeSel.querySelector('option[value="both"]');
+
+  if (isBothSubject(subj)) {
+    if (bothOpt) bothOpt.textContent = t('optBoth') + '  ⭐ ' + t('recommended');
+    typeSel.value = 'both';
+    typeSel.classList.remove('warn');
+    hint.style.display = 'flex';
+    $('subjectHintText').textContent = t('subjectRecommended', { s: subjectLabel(subj) });
+  } else {
+    if (bothOpt) bothOpt.textContent = t('optBoth');
+    if (opts.keepSel && typeSel.value) {
+      hint.style.display = 'none';
+    } else {
+      typeSel.value = '';
+      hint.style.display = 'flex';
+      $('subjectHintText').textContent = t('subjectMustPick', { s: subjectLabel(subj) });
+    }
+  }
+}
+
+/* ───────── destination card ───────── */
+function flashDestination() {
+  const card = $('destinationCard');
+  card.classList.add('flash');
+  setTimeout(() => card.classList.remove('flash'), 900);
+}
+
+function updateDestination() {
+  const card = $('destinationCard');
+  if (MODE === 'print') {
+    card.classList.remove('warn');
+    const nm = sanitizePrinterName($('printerName').value) || t('printPathPlaceholder');
+    $('destMain').textContent = t('printFolderLabel') + ' · ' + nm;
+    $('fullPathLines').innerHTML =
+      '<div class="fp-line"><span class="fp-ico">' + ico('file') + '</span><span class="fp-path">' +
+      escapeHtml(t('printFolderLabel')) + '<span class="fp-sep"> / </span><span class="fp-file">' +
+      escapeHtml(sanitizePrinterName($('printerName').value) || EXAMPLE_FILENAME) +
+      '</span></span></div>';
+    saveLastPick();
+    return;
+  }
+
+  if (MODE === 'tfiles') {
+    const nm = sanitizePrinterName($('printerName').value);
+    const srv = activeServer();
+    if (!nm) {
+      card.classList.add('warn');
+      $('destMain').textContent = t('tfilesFolderLabel') + ' · ' + t('printPathPlaceholder');
+      $('fullPathLines').innerHTML = '<div class="fp-empty">' + t('fullPathPending') + '</div>';
+    } else {
+      card.classList.remove('warn');
+      $('destMain').textContent = t('tfilesFolderLabel') + ' · ' + nm + (srv && srv.url ? ' · ' + srv.name : '');
+      const host = srv && srv.url ? hostOf(srv.url) : 'PC';
+      const fn = (isSuffixOn() && computeSuffix()) ? applySuffixToName(EXAMPLE_FILENAME, computeSuffix()) : EXAMPLE_FILENAME;
+      const tfold = folderForServer(srv && srv.url, 'teacher');
+      $('fullPathLines').innerHTML =
+        '<div class="fp-line"><span class="fp-ico">' + ico('file') + '</span><span class="fp-path">\\\\' +
+        escapeHtml(host) + '<span class="fp-sep">\\</span>' + escapeHtml(tfold) + '<span class="fp-sep">\\</span><span class="fp-file">' +
+        escapeHtml(nm) + '</span><span class="fp-sep">\\</span>' +
+        escapeHtml(fn) + '</span></div>';
+    }
+    return;
+  }
+
+  const grade = $('grade').value || '?';
+  const subj = $('subject').value || '?';
+  const type = $('type').value || '';
+  const sub = currentSubfolder();
+  const subjL = subjectLabel(subj);
+  const suffix = computeSuffix();
+  const autoTag = isSuffixOn();
+  const exampleOut = autoTag && suffix ? applySuffixToName(EXAMPLE_FILENAME, suffix) : EXAMPLE_FILENAME;
+  const typeSel = $('type');
+  const isLocal = (MODE === 'sfiles');
+  const srv = activeServer();
+  const host = srv && srv.url ? hostOf(srv.url) : 'PC';
+  const sfold = folderForServer(srv && srv.url, 'school');
+  const prefix = isLocal ? '\\\\' + host + '<span class="fp-sep">\\</span>' + escapeHtml(sfold) + '<span class="fp-sep">\\</span>' : '';
+  const joiner = isLocal ? '\\' : ' / ';
+  const mkPath = (g) => [g, subj].concat(sub ? [sub] : []).join(isLocal ? '\\' : ' / ');
+
+  if (!type) {
+    card.classList.add('warn');
+    typeSel.classList.add('warn');
+    const pkT = document.getElementById('pickType'); if (pkT) pkT.classList.add('warn');
+    $('destMain').textContent = grade + ' · ' + subjL + ' · ' + t('pickFirst');
+    $('fullPathLines').innerHTML = '<div class="fp-empty">' + t('fullPathPending') + '</div>';
+  } else {
+    card.classList.remove('warn');
+    typeSel.classList.remove('warn');
+    const pkT = document.getElementById('pickType'); if (pkT) pkT.classList.remove('warn');
+    const typeLabel = type === 'both' ? t('optBoth') : type === 'level' ? t('optLevel') : t('optLanguage');
+    const subLabel = sub ? ' · ' + sub : '';
+    $('destMain').textContent = grade + ' · ' + subjL + subLabel + ' · ' + typeLabel + (isLocal ? ' · PC' : '');
+
+    const lines = [];
+    if (type === 'level' || type === 'both') lines.push(mkPath(grade));
+    if (type === 'language' || type === 'both') lines.push(mkPath(grade + 'L'));
+    $('fullPathLines').innerHTML = lines.map((folder) =>
+      '<div class="fp-line"><span class="fp-ico">' + ico('file') + '</span><span class="fp-path">' + prefix +
+      escapeHtml(folder) + '<span class="fp-sep">' + joiner + '</span><span class="fp-file">' +
+      escapeHtml(exampleOut) + '</span></span></div>'
+    ).join('');
+  }
+
+  $('suffixExample').textContent = EXAMPLE_FILENAME + ' → ' + exampleOut;
+  saveLastPick();
+}
+
+/* ───────── last pick & recent ───────── */
+function saveLastPick() {
+  if (MODE !== 'school' && MODE !== 'sfiles') return;
+  const p = {
+    grade: $('grade').value,
+    subject: $('subject').value,
+    type: $('type').value,
+    subfolder: currentSubfolder()
+  };
+  try { localStorage.setItem(LS_LASTPICK, JSON.stringify(p)); } catch (e) {}
+}
+function loadLastPick() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_LASTPICK));
+    if (v && v.grade && v.subject) return v;
+  } catch (e) {}
+  return null;
+}
+function loadRecent() {
+  try { return JSON.parse(localStorage.getItem(LS_RECENT)) || []; } catch (e) { return []; }
+}
+function saveRecent(arr) {
+  try { localStorage.setItem(LS_RECENT, JSON.stringify(arr.slice(0, RECENT_MAX))); } catch (e) {}
+}
+function addRecentChoice(grade, subject, type) {
+  if (!grade || !subject || !type) return;
+  let arr = loadRecent();
+  arr = arr.filter((x) => !(x.grade === grade && x.subject === subject && x.type === type));
+  arr.unshift({ grade, subject, type, ts: Date.now() });
+  saveRecent(arr.slice(0, RECENT_MAX));
+  renderRecent();
+}
+function removeRecentChoice(idx) {
+  const arr = loadRecent();
+  arr.splice(idx, 1);
+  saveRecent(arr);
+  renderRecent();
+}
+function renderRecent() {
+  const arr = loadRecent();
+  const box = $('recentBox');
+  if (!arr.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const typeLabel = (ty) => ty === 'both' ? t('optBoth').split(' ')[0] : ty === 'level' ? t('level') : t('language');
+  $('recentChips').innerHTML = arr.map((c, i) =>
+    '<button class="chip" data-i="' + i + '">' +
+    '<span class="lbl2">' + escapeHtml(c.grade) + ' · ' + escapeHtml(subjectLabel(c.subject)) + '</span>' +
+    '<span class="ty">' + typeLabel(c.type) + '</span>' +
+    '<span class="chip-x" data-del="' + i + '">✕</span>' +
+    '</button>'
+  ).join('');
+  $('recentChips').querySelectorAll('.chip').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      if (e.target.classList.contains('chip-x')) return;
+      const c = loadRecent()[parseInt(btn.dataset.i, 10)];
+      if (c) applyChoice(c);
+    });
+  });
+  $('recentChips').querySelectorAll('.chip-x').forEach((x) => {
+    x.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeRecentChoice(parseInt(x.dataset.del, 10));
+    });
+  });
+}
+function applyChoice(c) {
+  $('grade').value = c.grade;
+  refreshSubjects(true);
+  $('subject').value = c.subject;
+  if (isBothSubject(c.subject)) $('type').value = 'both';
+  else if (c.type) $('type').value = c.type;
+  else $('type').value = '';
+  autoSetTypeForSubject({ keepSel: true });
+  buildSubfolderOptions(c.subfolder || '');
+  updateDestination();
+  refreshExisting(false);
+  saveLastPick();
+  flashDestination();
+}
+
+/* ───────── printer name (print mode) ───────── */
+function loadPrinterName() {
+  try { return localStorage.getItem(LS_PRINTER) || ''; } catch (e) { return ''; }
+}
+function savePrinterName(v) {
+  try { localStorage.setItem(LS_PRINTER, v); } catch (e) {}
+}
+function updateNameUI() {
+  const raw = $('printerName').value;
+  const clean = normPersonName(raw);
+  const initial = clean ? clean.charAt(0) : '?';
+  $('ncAvatar').textContent = initial;
+  $('ncAvatar').style.opacity = clean ? '1' : '.55';
+  $('printHello').textContent = clean ? t('printHelloBack', { n: clean }) : t('printHelloNew');
+  $('printerName').classList.toggle('warn', raw.length > 0 && (!clean || !nameOk(raw)));
+  const nh = document.getElementById('nameHint');
+  if (nh) nh.style.display = (raw.length > 0 && !nameOk(raw)) ? 'flex' : 'none';
+}
+function updatePathPreview() {
+  const clean = sanitizePrinterName($('printerName').value);
+  const folder = (MODE === 'tfiles') ? t('tfilesFolderLabel') : t('printFolderLabel');
+  if (clean) {
+    $('ncPath').innerHTML = escapeHtml(folder) + '<span class="fp-sep"> / </span><span class="pp-name">' +
+      escapeHtml(clean) + '</span><span class="fp-sep"> / </span><span class="pp-name">' + escapeHtml(EXAMPLE_FILENAME) + '</span>';
+  } else {
+    $('ncPath').innerHTML = escapeHtml(folder) + '<span class="fp-sep"> / </span><span class="pp-placeholder">' +
+      escapeHtml(t('printPathPlaceholder')) + '</span><span class="fp-sep"> / </span><span class="pp-placeholder">' + escapeHtml(EXAMPLE_FILENAME) + '</span>';
+  }
+}
+let nameDebounceTimer = null;
+$('printerName').addEventListener('input', () => {
+  updateNameUI();
+  updateDestination();
+  const clean = sanitizePrinterName($('printerName').value);
+  savePrinterName(clean);
+  if (nameDebounceTimer) clearTimeout(nameDebounceTimer);
+  if (!clean) { $('printFilesSection').style.display = 'none'; showOta(null); return; }
+  nameDebounceTimer = setTimeout(() => { if (MODE === 'tfiles') { refreshBrowse(false); issueOta(); } else refreshPrintFiles(false); }, 700);
+});
+$('printerName').addEventListener('blur', () => {
+  const clean = normPersonName($('printerName').value);
+  if ($('printerName').value !== clean) $('printerName').value = clean;
+  if (clean && !nameOk(clean)) toast(t('nameTwoWords'), 'er');
+  savePrinterName(clean);
+  updateNameUI();
+  updateDestination();
+  if (nameDebounceTimer) clearTimeout(nameDebounceTimer);
+  if (MODE === 'tfiles') { refreshBrowse(true); issueOta(); } else refreshPrintFiles(false);
+});
+
+/* ───────── dropdown change handlers ───────── */
+$('grade').addEventListener('change', () => {
+  refreshSubjects();
+  updateDestination();
+  refreshExisting(false);
+  flashDestination();
+});
+$('type').addEventListener('change', () => {
+  updateDestination();
+  refreshExisting(false);
+  flashDestination();
+});
+$('subject').addEventListener('change', () => {
+  autoSetTypeForSubject();
+  updateDestination();
+  refreshExisting(false);
+  flashDestination();
+});
+$('subfolder').addEventListener('change', () => {
+  if ($('subfolder').value === '__custom__') {
+    const raw = prompt(t('newSubfolderPrompt'));
+    if (raw && raw.trim()) {
+      const clean = raw.trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 50);
+      const customs = loadCustomSubfolders();
+      if (!customs.includes(clean) && !DEFAULT_SUBFOLDERS.includes(clean)) {
+        customs.unshift(clean);
+        saveCustomSubfolders(customs);
+      }
+      buildSubfolderOptions(clean);
+    } else {
+      $('subfolder').value = '';
+    }
+  }
+  updateDestination();
+  flashDestination();
+});
+$('autoSuffix').addEventListener('change', () => {
+  try { localStorage.setItem(LS_SUFFIX, $('autoSuffix').checked ? '1' : '0'); } catch (e) {}
+  updateDestination();
+  renderList();
+});
+function loadSuffixPref() {
+  try {
+    const v = localStorage.getItem(LS_SUFFIX);
+    if (v !== null) $('autoSuffix').checked = (v === '1');
+  } catch (e) {}
+}
+$('clearRecentBtn').addEventListener('click', () => {
+  if (!loadRecent().length) return;
+  if (confirm(t('clearAllConfirm'))) {
+    try { localStorage.removeItem(LS_RECENT); } catch (e) {}
+    renderRecent();
+  }
+});
+$('existingRefresh').addEventListener('click', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  const g = $('grade').value;
+  if (g) delete gradeFileCache[g];
+  refreshExisting(true);
+});
+$('printFilesRefresh').addEventListener('click', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  const nm = sanitizePrinterName($('printerName').value);
+  if (nm) delete printFilesCache[nm];
+  refreshPrintFiles(true);
+});
+
+/* ───────── context ───────── */
+function getContext() {
+  if (MODE === 'print') {
+    return { dest: 'print', mode: 'printings', printerName: normPersonName($('printerName').value) };
+  }
+  if (MODE === 'tfiles') {
+    const srv = activeServer();
+    return {
+      dest: 'tfiles', mode: 'tfiles',
+      printerName: normPersonName($('printerName').value),
+      server: srv ? srv.url : '', serverName: srv ? srv.name : '', root: 'teacher'
+    };
+  }
+  if (MODE === 'sfiles') {
+    const srv = activeServer();
+    return {
+      dest: 'sfiles', mode: 'sfiles',
+      grade: $('grade').value, subject: $('subject').value, type: $('type').value,
+      subfolder: currentSubfolder(), notes: $('notes').value.trim(),
+      suffix: isSuffixOn() ? computeSuffix() : '',
+      server: srv ? srv.url : '', serverName: srv ? srv.name : '', root: 'school'
+    };
+  }
+  return {
+    dest: 'school', mode: 'school',
+    grade: $('grade').value, subject: $('subject').value, type: $('type').value,
+    subfolder: currentSubfolder(), notes: $('notes').value.trim(),
+    suffix: isSuffixOn() ? computeSuffix() : ''
+  };
+}
+function removeEntry(entry) {
+  /* drop the persisted queue record too — otherwise the file comes back
+     as "pending" on the next visit and uploads a second time */
+  if (entry.qid) {
+    removedQids.add(entry.qid);
+    try { idbDel(entry.qid); } catch (e) {}
+  }
+  const i = files.indexOf(entry);
+  if (i >= 0) {
+    files.splice(i, 1);
+    renderList();
+    updateUploadBtn();
+  }
+}
+/* qids explicitly removed this session — restorePending must never resurrect them */
+const removedQids = new Set();
+/* ── OTA key: short code bound to your Teacher Files folder on this PC ── */
+function otaMap() {
+  try { return JSON.parse(localStorage.getItem(LS_OTA) || '{}'); } catch (e) { return {}; }
+}
+function otaSave(m) {
+  try { localStorage.setItem(LS_OTA, JSON.stringify(m)); } catch (e) {}
+}
+function otaKey() {
+  return browseBase() + '|' + sanitizePrinterName($('printerName').value);
+}
+function showOta(code) {
+  const chip = $('otaChip');
+  if (!chip) return;
+  if (MODE !== 'tfiles' || !code) { chip.style.display = 'none'; return; }
+  $('otaCode').textContent = code;
+  $('otaHint').textContent = t('otaHint');
+  chip.style.display = 'flex';
+}
+async function issueOta() {
+  const nm = sanitizePrinterName($('printerName').value);
+  const base = browseBase();
+  if (MODE !== 'tfiles' || !nm || !base) { showOta(null); return; }
+  const m = otaMap();
+  const hit = m[otaKey()];
+  if (hit && hit.code) { showOta(hit.code); return; }
+  try {
+    const r = await fetch(base + '/code?token=' + encodeURIComponent(TOKEN) +
+      '&name=' + encodeURIComponent(nm) + '&_ts=' + Date.now());
+    const j = await r.json();
+    if (j && j.ok && j.code) {
+      m[otaKey()] = { code: j.code, name: nm };
+      otaSave(m);
+      showOta(j.code);
+    } else { showOta(null); }
+  } catch (e) { showOta(null); }
+}
+async function resolveOta() {
+  const base = browseBase();
+  const code = ($('codeEntry').value || '').trim().toUpperCase();
+  if (!code) return;
+  if (!base) { toast(t('srvDownHttp'), 'er'); return; }
+  try {
+    const nn = window.__pairNonce || '';
+    const r = await fetch(base + '/resolve?token=' + encodeURIComponent(TOKEN) +
+      '&code=' + encodeURIComponent(code) +
+      (nn ? '&nonce=' + encodeURIComponent(nn) : '') + '&_ts=' + Date.now());
+    const j = await r.json();
+    if (j && j.ok && j.name) {
+      $('printerName').value = j.name;
+      savePrinterName(j.name);
+      updateNameUI();
+      updateDestination();
+      browseRoot = 'teacher';
+      browsePath = '';
+      $('scopeMine').classList.add('on');
+      $('scopeSchool').classList.remove('on');
+      $('codeEntry').value = '';
+      issueOta();
+      await refreshBrowse(true);
+      toast(t('codeOk', { n: j.name }), 'ok');
+    } else {
+      toast(t('codeBad'), 'er');
+    }
+  } catch (e) { toast(t('codeBad'), 'er'); }
+}
+$('codeGo').addEventListener('click', resolveOta);
+$('codeEntry').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); resolveOta(); } });
+
+/* ── QR login — three accepted formats, all land in the paired Teacher Files folder:
+   1) path (new QR):  https://mahmoudgomaa001.github.io/El-Rashid-Notifications/192.168.1.220_YKMLOL
+   2) hash (older QRs): /#tf=CODE&nt=NONCE&srv=http://192.168.1.220:8080
+   3) PC follow link from pair.html: /#srv=...&tk=...&tn=NAME&tp=SUB/PATH
+      (the PC browser that showed the QR redirects itself here, into the same
+       folder the phone opened after scanning)                             ── */
+/* bare "192.168.1.220" or "192.168.1.220:8080" or full http://… -> http://host:8080 (always http, default port 8080) */
+function normalizeServer(v) {
+  v = String(v || '').trim().replace(/\/+$/, '');
+  if (!v) return '';
+  v = v.replace(/^https?:\/\//i, '');
+  if (!/:\d{2,5}$/.test(v)) v += ':8080';
+  return 'http://' + v;
+}
+function pairToApp(code, base, nonce, token) {
+  code = String(code || '').toUpperCase();
+  window.__pairNonce = String(nonce || '').toUpperCase();
+  /* clean the URL so a refresh does not re-run the pairing */
+  try { history.replaceState(null, '', '/'); } catch (e) {}
+  base = normalizeServer(base);
+  if (token) { TOKEN = token; saveToken(token); }
+  if (!base && location.protocol === 'http:' && location.port) base = location.origin;
+  if (base && !SERVERS.some((s) => s.url === base)) {
+    SERVERS.unshift({ name: 'School PC', url: base, teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF });
+    SERVERS = SERVERS.slice(0, 8);
+    saveServers(SERVERS);
+  }
+  if (base) {
+    ACTIVE_SERVER = base;
+    try { localStorage.setItem(LS_ACTSRV, ACTIVE_SERVER); } catch (e) {}
+  }
+  const crossHttp = location.protocol === 'https:' && base && base.indexOf('http://') === 0;
+  MODE = 'tfiles';
+  saveMode();
+  setTimeout(async () => {
+    try {
+      /* PC "follow" link (tn/tp from pair.html): put this browser in the same
+         teacher folder the phone opened after scanning the QR */
+      const pt = window.__pairTeacher || null;
+      if (pt && pt.name) {
+        $('printerName').value = sanitizePrinterName(pt.name);
+        savePrinterName(pt.name);
+        window.__pairTeacher = null;
+      }
+      applyMode();
+      renderServerChips();
+      /* https app -> http PC: test it. Works if the browser allows it; otherwise offer the school copy */
+      if (crossHttp) {
+        let reach = false;
+        try { const r = await fetchTimeout(base + '/health?token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now(), 3500); reach = !!(r && r.ok); } catch (e) {}
+        if (!reach) { showPairFallback(base, code, token); toast(t('qrLogin'), 'ok'); return; }
+      }
+      toast(t('qrLogin'), 'ok');
+      if (code) {                       /* old QR with a teacher code */
+        $('codeEntry').value = code;
+        await resolveOta();
+      } else {                          /* new QR: server + token only -> use THIS phone's teacher key */
+        browseRoot = 'teacher';
+        browsePath = (pt && pt.path) ? String(pt.path).replace(/^\/+|\/+$/g, '') : '';
+        $('scopeMine').classList.add('on');
+        $('scopeSchool').classList.remove('on');
+        updateNameUI();
+        updateDestination();
+        issueOta();
+        await refreshBrowse(true);
+      }
+    } catch (e) {}
+  }, 650);
+}
+function handlePairPath() {
+  /* /192.168.1.220_YKMLOL  ·  /rls.local_ABC123  ·  /192.168.1.220:8080_XYZ789 */
+  const seg = decodeURIComponent(location.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '');
+  const m = seg.match(/^([0-9A-Za-z.\-]+(?::\d{2,5})?)_([A-Za-z0-9]{4,12})$/);
+  if (!m) return false;
+  pairToApp(m[2], 'http://' + m[1], '');
+  return true;
+}
+function handlePairHash() {
+  const hsh = location.hash || '';
+  if (!hsh || hsh.length < 6) return false;
+  const get = (k) => { const m = hsh.match(new RegExp('[#&?]' + k + '=([^&]+)')); return m ? decodeURIComponent(m[1]) : ''; };
+  const sv = get('srv');
+  const tk = get('tk');
+  const code = (get('tf') || get('pair')).toUpperCase();
+  /* tn/tp: PC "follow" link from pair.html — land on the same teacher folder the phone opened */
+  const tn = get('tn');
+  const tp = get('tp');
+  if (!sv && !code && !tn) return false;
+  pairToApp(code, sv, get('nt'), tk);
+  if (tn) window.__pairTeacher = { name: tn, path: tp || '' };
+  return true;
+}
+/* one-tap hop to the school copy when the https app cannot touch the LAN PC */
+function showPairFallback(base, code, token) {
+  if (document.getElementById('pairFb')) return;
+  const d = document.createElement('div');
+  d.id = 'pairFb';
+  d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:60;' +
+    'background:var(--card);border:1px solid rgba(59,130,246,.55);border-radius:16px;padding:14px;' +
+    'box-shadow:0 12px 34px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto';
+  const msg = document.createElement('div');
+  msg.style.cssText = 'font-size:13.5px;color:var(--t1);line-height:1.55';
+  msg.textContent = t('pairFbMsg');
+  const b = document.createElement('a');
+  b.href = base + '/#srv=' + encodeURIComponent(base) +
+    (token ? '&tk=' + encodeURIComponent(token) : '') +
+    (code ? '&tf=' + encodeURIComponent(code) : '') +
+    (window.__pairNonce ? '&nt=' + encodeURIComponent(window.__pairNonce) : '');
+  b.style.cssText = 'display:flex;align-items:center;justify-content:center;background:var(--bl);color:#fff;' +
+    'border-radius:12px;padding:13px;font-weight:700;font-size:15px;text-decoration:none';
+  b.textContent = t('pairFbBtn');
+  d.appendChild(msg);
+  d.appendChild(b);
+  document.body.appendChild(d);
+}
+$('otaCopy').addEventListener('click', () => {
+  const v = $('otaCode').textContent;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(v).then(() => toast(t('otaCopied'), 'ok')).catch(() => {});
+  }
+});
+/* ── files header (retry failed / clear finished) + pick button ── */
+function updateWiz() {
+  const anyErr = files.some((f) => f.status === 'err');
+  const done = files.some((f) => f.status === 'ok' || f.status === 'err' || f.status === 'cancelled');
+  const hd = $('filesHd');
+  if (hd) hd.style.display = done ? 'flex' : 'none';
+  const rb = document.getElementById('retryAllBtn');
+  if (rb) rb.style.display = anyErr ? 'inline-flex' : 'none';
+}
+$('pickBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('fileInput').click();
+});
+$('clearDoneBtn').addEventListener('click', async () => {
+  const done = files.filter((f) => f.status === 'ok' || f.status === 'err' || f.status === 'cancelled');
+  if (!done.length) { toast(t('nothingDone'), 'er'); return; }
+  for (const f of done) {
+    if (f.qid) { try { await idbDel(f.qid); } catch (e) {} }
+    const i = files.indexOf(f);
+    if (i >= 0) files.splice(i, 1);
+  }
+  renderList();
+});
+/* ── settings: test PCs / test Drive ── */
+async function fetchTimeout(url, ms) {
+  const ac = new AbortController();
+  const tm = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, { cache: 'no-store', signal: ac.signal }); }
+  finally { clearTimeout(tm); }
+}
+$('srvTestBtn').addEventListener('click', async () => {
+  const out = $('srvTestOut');
+  out.style.display = 'block';
+  out.textContent = t('srvTesting');
+  const lines = [];
+  for (const sv of SERVERS) {
+    if (!sv.url) { lines.push((sv.name || '?') + ' — ' + t('noServer')); continue; }
+    try {
+      const r = await fetchTimeout(sv.url.replace(/\/+$/, '') + '/health?token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now(), 4000);
+      let j = null;
+      try { j = await r.json(); } catch (e) {}
+      if (j && j.ok && j.teacherReady && j.schoolReady) lines.push(t('srvTestOk', { n: sv.name, v: j.version || '?' }));
+      else if (j && j.ok) lines.push(t('srvTestPart', { n: sv.name, t: j.teacherReady ? '✓' : '✕', s: j.schoolReady ? '✓' : '✕' }));
+      else if (r.status === 403) lines.push(t('srvTestBad', { n: sv.name }));
+      else lines.push(t('srvTestFail', { n: sv.name }));
+    } catch (e) { lines.push(t('srvTestFail', { n: sv.name })); }
+  }
+  out.textContent = lines.join('\n') || t('noServer');
+});
+$('gasTestBtn').addEventListener('click', async () => {
+  const out = $('gasTestOut');
+  out.style.display = 'block';
+  out.classList.remove('good');
+  out.innerHTML = escapeHtml(t('gasTesting'));
+  try {
+    const r = await fetchTimeout(GAS_URL + '?action=config&_ts=' + Date.now(), 8000);
+    const txt = await r.text();
+    let raw = null;
+    try { raw = JSON.parse(txt); } catch (e) {}
+    const cfg = raw && raw.config ? raw.config : raw;
+    if (cfg && (cfg.folderName || cfg.grades)) {
+      out.classList.add('good');
+      out.innerHTML = ico('check') + '<span>' + escapeHtml(t('gasTestOk', { n: cfg.folderName || 'Drive', c: (cfg.grades || []).length })) + '</span>';
+    } else if (raw && raw.ok) {
+      out.innerHTML = ico('alert') + '<span>' + escapeHtml(t('gasTestNeedsUpdate')) + '</span>';
+    } else {
+      out.innerHTML = ico('alert') + '<span>' + escapeHtml(t('gasTestFail')) + '</span>';
+    }
+  } catch (e) {
+    out.innerHTML = ico('alert') + '<span>' + escapeHtml(t('gasTestFail')) + '</span>';
+  }
+});
+function metaFor(entry) {
+  return {
+    filename: entry.finalName || entry.name,
+    originalName: entry.name,
+    mimeType: (entry.file && entry.file.type) || entry.mimeType || 'application/octet-stream',
+    size: entry.size,
+    mode: entry.mode || 'school',
+    dest: entry.dest || 'school',
+    printerName: entry.printerName || '',
+    grade: entry.grade || '',
+    type: entry.type || '',
+    subject: entry.subject || '',
+    subfolder: entry.subfolder || '',
+    notes: entry.notes || '',
+    suffix: entry.suffix || '',
+    uploadId: entry.uploadId
+  };
+}
+function ctxComplete(entry) {
+  if (entry.dest === 'tfiles') return !!(entry.printerName && entry.server);
+  if (entry.dest === 'sfiles') return !!(entry.grade && entry.subject && entry.type && entry.server);
+  if (entry.mode === 'printings') return !!entry.printerName;
+  return !!(entry.grade && entry.subject && entry.type);
+}
+/* ───────── queue IndexedDB ───────── */
+function openQueueDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(QUEUE_DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(QUEUE_STORE)) {
+        db.createObjectStore(QUEUE_STORE, { keyPath: 'qid' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbPut(rec) {
+  const db = await openQueueDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    tx.objectStore(QUEUE_STORE).put(rec);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbAll() {
+  const db = await openQueueDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(QUEUE_STORE, 'readonly');
+    const r = tx.objectStore(QUEUE_STORE).getAll();
+    r.onsuccess = () => res(r.result || []);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbDel(qid) {
+  const db = await openQueueDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    tx.objectStore(QUEUE_STORE).delete(qid);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* share-target pickup DB */
+function openShareDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(SHARE_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(SHARE_STORE)) {
+        db.createObjectStore(SHARE_STORE, { autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function shareDBAll() {
+  const db = await openShareDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(SHARE_STORE, 'readonly');
+    const r = tx.objectStore(SHARE_STORE).getAll();
+    r.onsuccess = () => res(r.result || []);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function shareDBClear() {
+  const db = await openShareDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(SHARE_STORE, 'readwrite');
+    tx.objectStore(SHARE_STORE).clear();
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* ───────── uploadId ───────── */
+/* FNV-1a fallback for insecure origins (http://LAN-IP): crypto.subtle is
+   hidden there, and a missing uploadId used to KILL the whole start handler
+   — the "Waiting forever, nothing happens" bug. Deterministic, good enough
+   for the was-done-before dedupe. */
+function fnv1aHex(bytes) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x9dc5811c;   /* two independent lanes */
+  const step = Math.max(1, Math.floor(bytes.length / 32768));  /* sample big buffers */
+  for (let i = 0; i < bytes.length; i += step) {
+    h1 ^= bytes[i]; h1 = Math.imul(h1, 16777619) >>> 0;
+    h2 ^= bytes[bytes.length - 1 - i]; h2 = Math.imul(h2, 16777619) >>> 0;
+  }
+  return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8);
+}
+async function computeUploadId(file, context) {
+  const slice = file.slice(0, 65536);
+  const buf = await slice.arrayBuffer();
+  const ctxStr = [
+    file.name, file.size,
+    context.mode || 'school',
+    context.dest || '',
+    context.server || '',
+    context.grade || '',
+    context.subject || '',
+    context.type || '',
+    context.subfolder || '',
+    context.printerName || ''
+  ].join('|');
+  const nameBytes = new TextEncoder().encode(ctxStr);
+  const combined = new Uint8Array(buf.byteLength + nameBytes.byteLength);
+  combined.set(new Uint8Array(buf), 0);
+  combined.set(nameBytes, buf.byteLength);
+  /* crypto.subtle exists only on secure origins (https / localhost) — the PC
+     bridge is plain http on a LAN IP, so always fall back gracefully */
+  if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+    try {
+      const hash = await crypto.subtle.digest('SHA-256', combined);
+      return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    } catch (e) { /* fall through to FNV */ }
+  }
+  return ('fnv' + fnv1aHex(combined) + fnv1aHex(nameBytes)).slice(0, 32);
+}
+
+/* ───────── adding files ───────── */
+function newQid() {
+  return 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
+const drop = $('dropZone'), input = $('fileInput');
+drop.addEventListener('click', () => input.click());
+drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', (e) => {
+  e.preventDefault(); drop.classList.remove('over');
+  addFiles(Array.from(e.dataTransfer.files));
+});
+input.addEventListener('change', (e) => { addFiles(Array.from(e.target.files)); input.value = ''; });
+
+async function addFiles(list) {
+  if (!list || !list.length) return;
+  if (uploading) {
+    appLog('warn', 'addFiles rejected — uploader busy (' + files.filter((f) => f.status === 'up').length + ' in flight)');
+    toast(t('switchWhileUploading'), 'er');
+    return;
+  }
+  appLog('info', 'added ' + list.length + ' file(s): ' + list.slice(0, 3).map((f) => f.name).join(', ') + (list.length > 3 ? '…' : ''));
+
+  /* no "was uploaded before?" popups — they annoyed every time; the queue row
+     simply shows a small note for files that were already sent previously */
+  for (const f of list) {
+    const entry = {
+      qid: newQid(),
+      file: f,
+      name: f.name,
+      size: f.size,
+      mimeType: f.type || 'application/octet-stream',
+      lastModified: f.lastModified || Date.now(),
+      status: 'wait',
+      progress: 0,
+      error: null,
+      url: null,
+      speed: 0,
+      lastBytes: 0,
+      lastSpeedTime: 0,
+      uploadId: null,
+      fileId: null,
+      copyFolderIds: [],
+      xhr: null,
+      cancelled: false,
+      restored: false,
+      usedFallback: false,
+      mode: null, dest: null, printerName: '', grade: '', type: '', subject: '',
+      subfolder: '', notes: '', suffix: '', ctxComplete: false,
+      server: '', serverName: '', root: '', localTargets: null, finalName: null
+    };
+    files.push(entry);
+    renderList();
+
+    try {
+      await idbPut({
+        qid: entry.qid,
+        name: f.name, size: f.size, mimeType: entry.mimeType, lastModified: entry.lastModified,
+        blob: f,
+        addedAt: Date.now()
+      });
+    } catch (e) { /* queue persistence is best-effort */ }
+  }
+  updateUploadBtn();
+}
+
+async function restorePending() {
+  try {
+    const pending = await idbAll();
+    let cnt = 0;
+    for (const rec of pending) {
+      if (removedQids.has(rec.qid)) continue;          /* removed this session — stay gone */
+      if (files.some((x) => x.qid === rec.qid)) continue;
+      const file = new File([rec.blob], rec.name, { type: rec.mimeType, lastModified: rec.lastModified });
+      const hasCtx = !!(rec.ctxComplete);
+      files.push({
+        qid: rec.qid,
+        file: file,
+        name: rec.name, size: rec.size, mimeType: rec.mimeType, lastModified: rec.lastModified,
+        status: 'wait',
+        progress: 0, error: null, url: null,
+        speed: 0, lastBytes: 0, lastSpeedTime: 0,
+        uploadId: rec.uploadId || null,
+        fileId: null, copyFolderIds: rec.copyFolderIds || [],
+        xhr: null, cancelled: false, restored: true, usedFallback: false,
+        hold: true,                  /* never send again on its own — the user must confirm */
+        mode: rec.mode || null,
+        dest: rec.dest || null,
+        printerName: rec.printerName || '',
+        grade: rec.grade || '', type: rec.type || '', subject: rec.subject || '',
+        subfolder: rec.subfolder || '', notes: rec.notes || '', suffix: rec.suffix || '',
+        server: rec.server || '', serverName: rec.serverName || '', root: rec.root || '',
+        finalName: rec.finalName || null,
+        localTargets: null,
+        ctxComplete: hasCtx
+      });
+      cnt++;
+    }
+    if (cnt) {
+      renderList();
+      showResumeAsk(cnt);
+    }
+  } catch (e) {
+    console.warn('Restore failed', e);
+  }
+}
+
+/* refresh can bring the queue back — ask before sending anything again */
+function showResumeAsk(n) {
+  const el = $('resumeBanner');
+  if (!el) return;
+  el.className = 'banner info';
+  el.innerHTML = '<span class="ico">' + ico('info') + '</span><span>' + escapeHtml(t('resumeAsk', { n: n })) + '</span>' +
+    '<span class="bgroup"><button class="bbtn yes" id="rbYes" type="button">' + escapeHtml(t('resumeYes')) + '</button>' +
+    '<button class="bbtn no" id="rbNo" type="button">' + escapeHtml(t('resumeNo')) + '</button></span>';
+  el.classList.remove('hidden');
+  const yes = document.getElementById('rbYes');
+  const no = document.getElementById('rbNo');
+  if (yes) yes.addEventListener('click', () => { el.classList.add('hidden'); resumeNow(); });
+  if (no) no.addEventListener('click', () => { el.classList.add('hidden'); toast(t('resumeKept'), 'ok'); });
+}
+function resumeNow() {
+  files.forEach((f) => { f.hold = false; });
+  if (files.some((f) => f.status === 'queued')) lanQueueTick();
+  if (!uploading && files.some((f) => f.status === 'wait' && f.ctxComplete)) {
+    const btn = $('uploadBtn');
+    if (btn && !btn.disabled) btn.click();
+  }
+}
+
+async function pickupSharedFiles() {
+  const params = new URLSearchParams(location.search);
+  let picked = [];
+  try {
+    const recs = await shareDBAll();
+    if (recs && recs.length) {
+      picked = recs.map((r) => r.file).filter(Boolean);
+      await shareDBClear();
+    }
+  } catch (e) { /* no share DB yet */ }
+
+  if (params.get('error') === 'share_failed') {
+    toast(t('shareFailed'), 'er');
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+
+  if (picked.length) {
+    await addFiles(picked);
+    window.__shareBannerShown = true;
+    showBanner('shareBanner', 'ok', t('sharedReceived', { n: picked.length }));
+  } else if (params.get('shared')) {
+    window.__shareBannerShown = true;
+    showBanner('shareBanner', 'ok', t('sharedReceived', { n: 0 }));
+  }
+  if (params.get('shared') || params.get('error')) {
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+/* ── chip pickers: visual layer over the (hidden) selects ── */
+function renderChipGroups() {
+  ['grade', 'subject', 'type', 'subfolder'].forEach((id) => {
+    const sel = document.getElementById(id);
+    const host = document.getElementById('pick' + id.charAt(0).toUpperCase() + id.slice(1));
+    if (!sel || !host) return;
+    let opts = Array.prototype.slice.call(sel.options);
+    let extra = '';
+    if (id === 'type') opts = opts.filter((o) => o.value !== '');
+    if (id === 'subfolder') {
+      opts = opts.filter((o) => o.value !== '__custom__');
+      extra = '<button type="button" class="pchip add" data-v="__custom__">' + ico('plus') + '<span>' + escapeHtml(t('addNew')) + '</span></button>';
+    }
+    host.innerHTML = opts.map((o) =>
+      '<button type="button" class="pchip' + (o.value === sel.value ? ' on' : '') +
+      '" data-v="' + escapeHtml(o.value) + '">' + escapeHtml(o.textContent) + '</button>').join('') + extra;
+    host.querySelectorAll('.pchip').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (sel.value === b.dataset.v) return;
+        sel.value = b.dataset.v;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+    host.classList.toggle('warn', sel.classList.contains('warn'));
+  });
+}
+['grade', 'subject', 'type', 'subfolder'].forEach((id) => {
+  const sel = document.getElementById(id);
+  if (sel) sel.addEventListener('change', renderChipGroups);
+});
+
+function ico(name) {
+  return '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+}
+function showBanner(id, kind, msg) {
+  const el = $(id);
+  el.className = 'banner ' + kind;
+  el.innerHTML = '<span class="ico">' + (kind === 'ok' ? ico('check') : kind === 'warn' ? ico('alert') : ico('info')) + '</span><span>' + escapeHtml(msg) + '</span>' +
+    '<button class="bclose" data-b="' + id + '">✕</button>';
+  el.classList.remove('hidden');
+  el.querySelector('.bclose').addEventListener('click', () => el.classList.add('hidden'));
+}
+
+function detectIOS() {
+  const ua = navigator.userAgent || '';
+  const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return iOS;
+}
+
+/* ───────── file list rendering ───────── */
+function destLineHtml(entry) {
+  let folder = '', fnal = entry.name;
+  if (entry.dest === 'tfiles') {
+    folder = '\\\\' + hostOf(entry.server || '') + '\\' + folderForServer(entry.server, 'teacher') + '\\' + (entry.printerName || '?');
+    if (entry.finalName) fnal = entry.finalName;
+    return '<div class="dest-line"><span class="dl-ico">' + ico('monitor') + '</span><span class="dl-path">' +
+      escapeHtml(folder) + '<span class="fp-sep">\\</span><span class="dl-file">' + escapeHtml(fnal) + '</span></span></div>';
+  }
+  if (entry.dest === 'sfiles') {
+    const host = hostOf(entry.server || '');
+    const sfold = folderForServer(entry.server, 'school');
+    const sub = entry.subfolder ? [entry.subfolder] : [];
+    const seg = (g) => [g, entry.subject].concat(sub).join('\\');
+    const parts = [];
+    if (entry.type === 'level' || entry.type === 'both') parts.push(seg(entry.grade));
+    if (entry.type === 'language' || entry.type === 'both') parts.push(seg(entry.grade + 'L'));
+    folder = '\\\\' + host + '\\' + sfold + '\\' + parts.join('  +  ');
+    if (entry.finalName) fnal = entry.finalName;
+    return '<div class="dest-line"><span class="dl-ico">' + ico('monitor') + '</span><span class="dl-path">' +
+      escapeHtml(folder) + '<span class="fp-sep">\\</span><span class="dl-file">' + escapeHtml(fnal) + '</span></span></div>';
+  }
+  if (entry.mode === 'printings') {
+    folder = [t('printFolderLabel'), entry.printerName].filter(Boolean).join(' / ');
+    if (entry.finalName) fnal = entry.finalName;
+  } else {
+    const sub = entry.subfolder ? [entry.subfolder] : [];
+    if (entry.type === 'level' || entry.type === 'both') {
+      folder = [entry.grade, entry.subject].concat(sub).join(' / ');
+    } else if (entry.type === 'language' || entry.type === 'both') {
+      folder = [entry.grade + 'L', entry.subject].concat(sub).join(' / ');
+    } else {
+      folder = [entry.grade, entry.subject].filter(Boolean).join(' / ') || '—';
+    }
+    if (entry.finalName) fnal = entry.finalName;
+  }
+  return '<div class="dest-line"><span class="dl-ico">' + ico('pin') + '</span><span class="dl-path">' +
+    escapeHtml(folder) + '<span class="fp-sep"> / </span><span class="dl-file">' + escapeHtml(fnal) + '</span></span></div>';
+}
+
+function renderList() {
+  const list = $('fileList');
+  if (!files.length) {
+    list.innerHTML = '';
+    updateUploadBtn();
+    updateWiz();
+    return;
+  }
+  list.innerHTML = files.map((f, i) => {
+    const ext = getExt(f.name).toUpperCase() || 'BIN';
+    const stMap = {
+      wait: ['wait', t('waiting')],
+      up: ['up', t('uploadingSt')],
+      ok: ['ok', f.usedFallback ? t('fbDone') : (f.alreadyThere ? t('alreadyThere') : t('uploaded'))],
+      err: ['err', t('failed')],
+      queued: ['qd', t('queuedShort')],
+      cancelled: ['err', t('cancelled')]
+    };
+    const [cls, txt] = stMap[f.status] || stMap.wait;
+    const sentTag = (f.status === 'wait' && wasDoneBefore(null, f.name, f.size))
+      ? '<span class="st-note">' + escapeHtml(t('sentBefore')) + '</span>' : '';
+    const pct = f.size ? Math.round((f.progress / f.size) * 100) : 0;
+    const canRemove = true;
+    const canCancel = f.status === 'up' && uploading;
+    const showBar = f.status === 'up' || (f.status === 'err' && f.progress > 0) || (f.status === 'wait' && f.restored && f.progress > 0);
+
+    let html = '<div class="file ' + (f.status === 'err' ? 'err' : '') + '" data-i="' + i + '">' +
+      '<div class="top">' +
+      '<div class="ft">' + escapeHtml(ext) + '</div>' +
+      '<div class="fn"><div class="nm">' + escapeHtml(f.name) + '</div>' +
+      '<div class="sz">' + fmtSize(f.size) + '</div></div>' +
+      '<div class="st ' + cls + '">' + txt + sentTag + '</div>' +
+      (canCancel ? '<button class="cancel" data-cancel="' + i + '">' + t('cancelOne') + '</button>' : '') +
+      (canRemove ? '<button class="rm" data-rm="' + i + '">' + t('removeOne') + '</button>' : '') +
+      '</div>';
+
+    if (f.ctxComplete || f.status !== 'wait') html += destLineHtml(f);
+    if (f.status === 'err') {
+      html += '<div class="erow"><button class="rt" data-retry="' + i + '" type="button">' +
+        ico('refresh') + '<span>' + escapeHtml(t('retryOne')) + '</span></button></div>';
+    }
+    if (showBar) {
+      html += '<div class="bar on"><div class="fill" style="width:' + pct + '%"></div></div>';
+      if (f.status === 'up') {
+        html += '<div class="meta on"><span>' + fmtSize(f.progress) + ' / ' + fmtSize(f.size) + '</span>' +
+          '<span class="spd">' + fmtSpeed(f.speed) + '</span></div>';
+      }
+    }
+    if (f.status === 'err' && f.error) html += '<div class="em">' + escapeHtml(f.error) + '</div>';
+    html += '</div>';
+    return html;
+  }).join('');
+
+/* row tap = open the file (browse rows are plain anchors; nothing else needed) */
+
+  list.querySelectorAll('[data-rm]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const entry = files[parseInt(btn.dataset.rm, 10)];
+      if (entry) removeEntry(entry);
+    });
+  });
+  list.querySelectorAll('[data-cancel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const entry = files[parseInt(btn.dataset.cancel, 10)];
+      if (entry) {
+        entry.cancelled = true;
+        if (entry.xhr && entry.xhr.readyState !== 4) { try { entry.xhr.abort(); } catch (e) {} }
+      }
+    });
+  });
+  list.querySelectorAll('[data-retry]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const entry = files[parseInt(btn.dataset.retry, 10)];
+      if (entry) runRetry(entry);
+    });
+  });
+  updateUploadBtn();
+  updateWiz();
+}
+
+function updateFileProgress(idx) {
+  const el = $('fileList').querySelector('.file[data-i="' + idx + '"]');
+  if (!el) { renderList(); return; }
+  const f = files[idx];
+  if (!f) return;
+  const pct = f.size ? Math.round((f.progress / f.size) * 100) : 0;
+  const bar = el.querySelector('.bar');
+  if (bar) {
+    bar.classList.add('on');
+    const fill = bar.querySelector('.fill');
+    if (fill) fill.style.width = pct + '%';
+  }
+  const meta = el.querySelector('.meta');
+  if (meta) {
+    meta.classList.add('on');
+    const bytes = meta.querySelector('span');
+    const spd = meta.querySelector('.spd');
+    if (bytes) bytes.textContent = fmtSize(f.progress) + ' / ' + fmtSize(f.size);
+    if (spd) spd.textContent = fmtSpeed(f.speed);
+  }
+  const st = el.querySelector('.st');
+  if (st && f.status === 'up') st.textContent = t('uploadingSt') + ' ' + pct + '%';
+}
+
+function uploadBtnLabel() {
+  const n = files.filter((f) => f.status === 'wait').length;
+  return n > 0 ? t('startUploadN', { n: n }) : t('startUpload');
+}
+function updateUploadBtn() {
+  const anyWait = files.some((f) => f.status === 'wait');
+  const anyUp = files.some((f) => f.status === 'up');
+  $('uploadBtn').disabled = !anyWait || uploading;
+  $('uploadBtn').textContent = uploading ? t('uploadingSt') : uploadBtnLabel();
+  /* Cancel All is also the way out of stuck rows: waiting (incl. restored),
+     queued (LAN down) or cancelled — anything that is not currently uploading
+     and not finished must be removable with one button */
+  const stuck = files.some((f) => f.status === 'wait' || f.status === 'queued' || f.status === 'cancelled');
+  $('cancelAllBtn').style.display = (uploading || stuck) ? 'block' : 'none';
+  if (anyUp && !uploading) { /* stale state fix */ }
+}
+
+/* ───────── existing files (school) ───────── */
+function setBadge(id, kind) {
+  const badge = $(id);
+  badge.className = 'badge';
+  if (kind === 'loading') { badge.classList.add('loading'); badge.textContent = t('loadingFiles'); }
+  else if (kind === 'live') { badge.classList.add('live'); badge.textContent = '· ' + t('badgeLive'); }
+  else if (kind === 'cached') { badge.classList.add('cached'); badge.textContent = '· ' + t('badgeCached'); }
+  else { badge.textContent = ''; }
+}
+
+function renderFileRow(f) {
+  const ext = getExt(f.name).toUpperCase() || 'BIN';
+  const u = f.dl || f.url;
+  const linkOpen = u ? ' href="' + escapeHtml(u) + '" target="_blank" rel="noopener" data-href="' + escapeHtml(u) + '"' : '';
+  const when = f.ts ? fmtTs(f.ts) : (f.modified || '');
+  return '<a class="tree-file"' + linkOpen + '>' +
+    '<span class="fext">' + escapeHtml(ext) + '</span>' +
+    '<span class="fname">' + escapeHtml(f.name) + '</span>' +
+    (when ? '<span class="fdate">' + escapeHtml(when) + '</span>' : '') +
+    '<span class="fsize">' + fmtSize(f.size || 0) + '</span>' +
+    (u ? '<span class="dlbtn"><svg class="ic"><use href="#i-download"/></svg></span>' : '') +
+    '</a>';
+}
+
+function buildFolderHtml(label, folderData) {
+  const fs = sortTs((folderData && folderData.files) || [], (x) => x.ts || 0);
+  const subs = (folderData && folderData.subs) || [];
+  const total = fs.length + subs.reduce((s, x) => s + x.files.length, 0);
+  if (total === 0) return { html: '', total: 0 };
+  const arrowChar = LANG === 'ar' ? '◀' : '▶';
+  let h = '<div class="tree-section">' +
+    '<div class="tree-header expanded" data-hdr>' +
+    '<span class="arrow">' + arrowChar + '</span>' +
+    '<span class="ficon">' + ico('folder') + '</span>' +
+    '<span class="tname">' + escapeHtml(label) + '</span>' +
+    '<span class="tcount">' + total + '</span></div>' +
+    '<div class="tree-children expanded">';
+  fs.forEach((f) => { h += renderFileRow(f); });
+  subs.forEach((sub) => {
+    h += '<div class="tree-section">' +
+      '<div class="tree-header" data-hdr>' +
+      '<span class="arrow">' + arrowChar + '</span>' +
+      '<span class="ficon">' + ico('folder') + '</span>' +
+      '<span class="tname">' + escapeHtml(sub.name) + '</span>' +
+      '<span class="tcount">' + sub.files.length + '</span></div>' +
+      '<div class="tree-children">';
+    sortTs(sub.files, (x) => x.ts || 0).forEach((f) => { h += renderFileRow(f); });
+    h += '</div></div>';
+  });
+  h += '</div></div>';
+  return { html: h, total: total };
+}
+
+function renderExistingList(data, sourceKind) {
+  const currentSubj = $('subject').value;
+  const currentType = $('type').value;
+  const lvl = data[currentSubj + '|level'] || { files: [], subs: [] };
+  const lng = data[currentSubj + '|language'] || { files: [], subs: [] };
+  const showLevel = (currentType === 'level' || currentType === 'both' || !currentType);
+  const showLanguage = (currentType === 'language' || currentType === 'both' || !currentType);
+
+  let html = '', total = 0;
+  if (showLevel) {
+    const r = buildFolderHtml(t('level'), lvl);
+    html += r.html; total += r.total;
+  }
+  if (showLanguage) {
+    const r = buildFolderHtml(t('language'), lng);
+    html += r.html; total += r.total;
+  }
+
+  const grade = $('grade').value;
+  $('existingSummary').textContent = total > 0
+    ? t('filesInCount', { s: subjectLabel(currentSubj), g: grade, n: total })
+    : t('filesIn', { s: subjectLabel(currentSubj), g: grade });
+  setBadge('existingBadge', sourceKind || 'live');
+
+  if (!total) {
+    $('existingList').innerHTML = '<div class="empty">' + t('noFilesYet') + '</div>';
+    return;
+  }
+  let pool = (lvl.files || []).concat(lng.files || []);
+  (lvl.subs || []).forEach((s) => { pool = pool.concat(s.files || []); });
+  (lng.subs || []).forEach((s) => { pool = pool.concat(s.files || []); });
+  const noLinks = pool.length > 0 && !pool.some((f) => f.url || f.dl);
+  if (noLinks) html = '<div class="server-note">' + t('linksNeedUpdate') + '</div>' + html;
+  $('existingList').innerHTML = html;
+  $('existingList').querySelectorAll('[data-hdr]').forEach((hdr) => {
+    hdr.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hdr.classList.toggle('expanded');
+      const next = hdr.nextElementSibling;
+      if (next) next.classList.toggle('expanded');
+    });
+  });
+}
+
+async function fetchGradeFiles(grade, force) {
+  if (!force && gradeFileCache[grade]) return gradeFileCache[grade];
+  if (!force && gradeInFlight[grade]) return gradeInFlight[grade];
+  const p = (async () => {
+    const res = await gasGet('action=listgrade&grade=' + encodeURIComponent(grade));
+    if (!res || !res.ok || !res.data) throw new Error((res && res.error) || 'list failed');
+    gradeFileCache[grade] = res.data;
+    return res.data;
+  })();
+  gradeInFlight[grade] = p;
+  try {
+    const d = await p;
+    delete gradeInFlight[grade];
+    return d;
+  } catch (e) {
+    delete gradeInFlight[grade];
+    throw e;
+  }
+}
+
+function refreshExisting(force) {
+  if (!CFG || !CFG.showExisting) return;
+  if (MODE !== 'school') return;
+  const grade = $('grade').value;
+  if (!grade) return;
+
+  if (!force && gradeFileCache[grade]) {
+    renderExistingList(gradeFileCache[grade], 'cached');
+    return;
+  }
+  setBadge('existingBadge', 'loading');
+  fetchGradeFiles(grade, force)
+    .then((d) => {
+      if ($('grade').value === grade) renderExistingList(d, 'live');
+    })
+    .catch(() => {
+      if ($('grade').value === grade) {
+        setBadge('existingBadge', null);
+        $('existingList').innerHTML = '<div class="empty">' + t('noFilesYet') + '</div>';
+      }
+    });
+}
+
+/* ───────── existing files (print) ───────── */
+function renderPrintList(name, data, sourceKind) {
+  const list = sortTs((data && data.files) || (data && data.data && data.data.files) || [], (f) => f.ts || 0);
+  const noLinks = list.length > 0 && !list.some((f) => f.url || f.dl);
+  $('printFilesSummary').textContent =
+    (list.length ? t('printFilesIn', { n: name, c: list.length }) : t('printFilesHere', { n: name }));
+  setBadge('printFilesBadge', sourceKind || 'live');
+  if (!list.length) {
+    $('printFilesList').innerHTML = '<div class="empty">' + t('noPrintFiles') + '</div>';
+    return;
+  }
+  $('printFilesList').innerHTML = (noLinks ? '<div class="server-note">' + t('linksNeedUpdate') + '</div>' : '') + list.map((f) => renderFileRow(f)).join('');
+}
+
+function refreshPrintFiles(force) {
+  const name = sanitizePrinterName($('printerName').value);
+  if (MODE !== 'print' || !name) {
+    $('printFilesSection').style.display = 'none';
+    return;
+  }
+  $('printFilesSection').style.display = 'block';
+  if (!force && printFilesCache[name]) {
+    renderPrintList(name, printFilesCache[name], 'cached');
+    return;
+  }
+  setBadge('printFilesBadge', 'loading');
+  (async () => {
+    if (printInFlight) return printInFlight;
+    printInFlight = (async () => {
+      const res = await gasGet('action=listprint&name=' + encodeURIComponent(name));
+      printInFlight = null;
+      if (!res || !res.ok) throw new Error((res && res.error) || 'list failed');
+      return res;
+    })().catch((e) => { printInFlight = null; throw e; });
+    return printInFlight;
+  })()
+    .then((res) => {
+      printFilesCache[name] = { files: res.files || [], exists: !!res.exists };
+      if (sanitizePrinterName($('printerName').value) === name) renderPrintList(name, printFilesCache[name], 'live');
+    })
+    .catch(() => {
+      if (sanitizePrinterName($('printerName').value) === name) {
+        setBadge('printFilesBadge', null);
+        $('printFilesList').innerHTML = '<div class="empty">' + t('noPrintFiles') + '</div>';
+      }
+    });
+}
+
+/* ───────── upload engine ───────── */
+function xhrPut(url, headers, body, onProgress, entry) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    if (entry) { entry.xhr = xhr; entry.lastSpeedTime = Date.now(); }
+    xhr.open('PUT', url, true);
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.timeout = 300000;
+    if (onProgress) {
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded); };
+    }
+    xhr.onload = () => {
+      let json = null;
+      try { if (xhr.responseText && xhr.responseText.charAt(0) === '{') json = JSON.parse(xhr.responseText); } catch (e) {}
+      resolve({
+        status: xhr.status,
+        text: xhr.responseText,
+        json: json,
+        range: xhr.getResponseHeader('Range') || xhr.getResponseHeader('range')
+      });
+    };
+    xhr.onerror = () => reject(new Error('Network error'));
+    xhr.ontimeout = () => reject(new Error('Chunk timed out'));
+    xhr.onabort = () => reject(new Error('CANCELLED'));
+    xhr.send(body);
+  });
+}
+
+async function queryOffset(sessionUri, totalSize) {
+  try {
+    const res = await xhrPut(sessionUri, { 'Content-Range': 'bytes */' + totalSize }, null, null, null);
+    if (res.status === 200 || res.status === 201) return totalSize;
+    if (res.status === 308) {
+      if (res.range) {
+        const m = res.range.match(/bytes=0-(\d+)/);
+        if (m) return parseInt(m[1], 10) + 1;
+      }
+      return -1;
+    }
+    return -1;
+  } catch (e) { return -1; }
+}
+
+async function checkUploadOnServer(uploadId, meta) {
+  try {
+    const body = meta ? { action: 'check', uploadId: uploadId, meta: meta } : { action: 'check', uploadId: uploadId };
+    const r = await gasPost(body);
+    return r && r.ok ? r : { exists: false };
+  } catch (e) {
+    return { exists: false };
+  }
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function fallbackSmall(entry, originalErr) {
+  if (entry.cancelled || cancelAllRequested) throw new Error('CANCELLED');
+  if (entry.size > FALLBACK_MAX) throw originalErr;
+
+  try {
+    const idx = files.indexOf(entry);
+    if (idx >= 0) {
+      const st = $('fileList').querySelector('.file[data-i="' + idx + '"] .st');
+      if (st) { st.className = 'st up'; st.textContent = t('fbTrying'); }
+    }
+    const b64 = await fileToBase64(entry.file);
+    const r = await gasPost({ action: 'base64', meta: metaFor(entry), base64: b64 });
+    if (!r || !r.ok) throw new Error((r && r.error) || 'fallback failed');
+    entry.progress = entry.size;
+    entry.fileId = r.fileId || null;
+    entry.url = r.url || null;
+    entry.usedFallback = true;
+    if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+    return;
+  } catch (e2) {
+    if (e2 && e2.message === 'CANCELLED') throw e2;
+    throw new Error((originalErr && originalErr.message ? originalErr.message + ' | ' : '') + (e2.message || e2));
+  }
+}
+
+async function finalizeCopies(entry) {
+  if (!entry.copyFolderIds || !entry.copyFolderIds.length) return;
+  try {
+    await gasPost({
+      action: 'finalize',
+      uploadId: entry.uploadId,
+      fileId: entry.fileId || null,
+      copyFolderIds: entry.copyFolderIds,
+      meta: metaFor(entry)
+    });
+  } catch (e) { /* copies are best-effort; primary file is already on Drive */ }
+}
+
+async function uploadFile(entry, entryIndex) {
+  const { file } = entry;
+  const totalSize = file.size;
+
+  if (entry.cancelled || cancelAllRequested) throw new Error('CANCELLED');
+
+  /* 0-byte files cannot go through resumable sessions — use the GAS path */
+  if (totalSize === 0) {
+    return await fallbackSmall(entry, new Error('empty file'));
+  }
+
+  /* 0) dedupe: same file + same destination already uploaded? */
+  const pre = await checkUploadOnServer(entry.uploadId, metaFor(entry));
+  if (entry.cancelled) throw new Error('CANCELLED');
+  if (pre && pre.exists) {
+    entry.progress = totalSize;
+    entry.fileId = pre.fileId;
+    entry.url = pre.url;
+    entry.alreadyThere = true;
+    entry.copyFolderIds = entry.copyFolderIds || [];
+    if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+    await finalizeCopies(entry);
+    return;
+  }
+
+  /* 1) create resumable session on Drive (via GAS) */
+  let sess;
+  try {
+    sess = await gasPost({ action: 'create', meta: metaFor(entry) });
+  } catch (err) {
+    return await fallbackSmall(entry, err);
+  }
+  if (entry.cancelled) throw new Error('CANCELLED');
+  if (!sess || !sess.ok) {
+    return await fallbackSmall(entry, new Error((sess && sess.error) || 'Session failed'));
+  }
+
+  entry.copyFolderIds = sess.copyFolderIds || [];
+  if (sess.finalName) entry.finalName = sess.finalName;
+
+  if (sess.alreadyDone) {
+    entry.progress = totalSize;
+    entry.fileId = sess.fileId;
+    entry.alreadyThere = true;
+    if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+    await finalizeCopies(entry);
+    return;
+  }
+
+  if (!sess.sessionUri) throw new Error('No upload session URI from server');
+
+  /* 2) upload bytes in chunks directly to Drive */
+  let offset = 0;
+  const serverOffset = await queryOffset(sess.sessionUri, totalSize);
+  if (entry.cancelled) throw new Error('CANCELLED');
+  if (serverOffset === totalSize) {
+    entry.progress = totalSize;
+    if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+    await finalizeCopies(entry);
+    return;
+  }
+  if (serverOffset > 0) offset = serverOffset;
+
+  entry.progress = offset;
+  entry.lastSpeedTime = Date.now();
+  entry.lastBytes = offset;
+  updateFileProgress(entryIndex);
+
+  try {
+    while (offset < totalSize) {
+      if (entry.cancelled || cancelAllRequested) throw new Error('CANCELLED');
+      const end = Math.min(offset + CHUNK_SIZE, totalSize) - 1;
+      const chunk = file.slice(offset, end + 1);
+      let attempt = 0, advanced = false, lastErr = null;
+
+      while (attempt < MAX_RETRY && !advanced) {
+        if (entry.cancelled || cancelAllRequested) throw new Error('CANCELLED');
+        attempt++;
+        try {
+          const res = await xhrPut(
+            sess.sessionUri,
+            { 'Content-Range': 'bytes ' + offset + '-' + end + '/' + totalSize },
+            chunk,
+            (loaded) => {
+              const absolute = offset + loaded;
+              entry.progress = absolute;
+              const now = Date.now(), dt = (now - entry.lastSpeedTime) / 1000;
+              if (dt >= 0.4) {
+                entry.speed = (absolute - entry.lastBytes) / dt;
+                entry.lastBytes = absolute;
+                entry.lastSpeedTime = now;
+              }
+              updateFileProgress(entryIndex);
+            },
+            entry
+          );
+          if (res.status === 308) {
+            offset = end + 1;
+            entry.progress = offset;
+            advanced = true;
+          } else if (res.status === 200 || res.status === 201) {
+            entry.progress = totalSize;
+            entry.speed = 0;
+            if (res.json && res.json.id) entry.fileId = res.json.id;
+            if (res.json && res.json.webViewLink) entry.url = res.json.webViewLink;
+            updateFileProgress(entryIndex);
+            if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+            await finalizeCopies(entry);
+            return;
+          } else {
+            throw new Error('HTTP ' + res.status);
+          }
+        } catch (e) {
+          if (e.message === 'CANCELLED') throw e;
+          lastErr = e;
+          if (entry.cancelled || cancelAllRequested) throw new Error('CANCELLED');
+
+          const check = await checkUploadOnServer(entry.uploadId, metaFor(entry));
+          if (check && check.exists) {
+            entry.progress = totalSize;
+            entry.fileId = check.fileId;
+            entry.alreadyThere = true;
+            if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+            await finalizeCopies(entry);
+            return;
+          }
+          const q = await queryOffset(sess.sessionUri, totalSize);
+          if (q === totalSize) {
+            entry.progress = totalSize;
+            if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+            await finalizeCopies(entry);
+            return;
+          }
+          if (q >= 0 && q > offset) { offset = q; entry.progress = q; advanced = true; }
+          else await new Promise((r) => setTimeout(r, 700 * attempt));
+        }
+      }
+      if (!advanced && lastErr) throw lastErr;
+    }
+  } catch (err) {
+    if (err.message === 'CANCELLED') throw err;
+    /* last chance: did it actually finish? */
+    const check = await checkUploadOnServer(entry.uploadId, metaFor(entry));
+    if (check && check.exists) {
+      entry.progress = totalSize;
+      entry.fileId = check.fileId;
+      entry.alreadyThere = true;
+      if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+      await finalizeCopies(entry);
+      return;
+    }
+    const q2 = await queryOffset(sess.sessionUri, totalSize);
+    if (q2 === totalSize) {
+      entry.progress = totalSize;
+      if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+      await finalizeCopies(entry);
+      return;
+    }
+    return await fallbackSmall(entry, err);
+  }
+
+  /* loop ended exactly at boundary */
+  const finalCheck = await checkUploadOnServer(entry.uploadId, metaFor(entry));
+  if (finalCheck && finalCheck.exists) {
+    entry.progress = totalSize;
+    entry.fileId = finalCheck.fileId;
+    entry.alreadyThere = true;
+    if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+    await finalizeCopies(entry);
+    return;
+  }
+  const q3 = await queryOffset(sess.sessionUri, totalSize);
+  if (q3 === totalSize) {
+    entry.progress = totalSize;
+    if (entry.qid) { try { await idbDel(entry.qid); } catch (e) {} }
+    await finalizeCopies(entry);
+    return;
+  }
+  throw new Error('Upload incomplete (' + q3 + '/' + totalSize + ')');
+}
+
+/* ───────── LAN engine: bridge upload, auto-retry, browse, settings ───────── */
+function hostOf(u) {
+  try { return new URL(u).hostname; } catch (e) { return String(u || ''); }
+}
+function localTargetSubs(entry) {
+  if (entry.dest === 'tfiles') return [sanitizePrinterName(entry.printerName)];
+  const sub = entry.subfolder ? [entry.subfolder] : [];
+  const seg = (g) => [g, entry.subject].concat(sub).join('/');
+  if (entry.type === 'both') return [seg(entry.grade), seg(entry.grade + 'L')];
+  if (entry.type === 'language') return [seg(entry.grade + 'L')];
+  return [seg(entry.grade)];
+}
+function localUploadUrl(server) {
+  return String(server || '').replace(/\/+$/, '') + '/upload';
+}
+/* ══ diagnostics log: every meaningful step is recorded and viewable in
+   Settings → Diagnostics, so "nothing happened" always has a trace ══ */
+const APPLOG_KEY = 'rls_applog_v1';
+function appLog(kind, msg) {
+  const line = { t: new Date().toISOString().slice(11, 19), k: kind, m: String(msg).slice(0, 300) };
+  try {
+    const arr = JSON.parse(localStorage.getItem(APPLOG_KEY) || '[]');
+    arr.push(line);
+    localStorage.setItem(APPLOG_KEY, JSON.stringify(arr.slice(-150)));
+  } catch (e) {}
+  if (kind === 'err' || kind === 'warn') console.warn('[RLS]', line.t, msg);
+  else console.log('[RLS]', line.t, msg);
+}
+/* safety net: any uncaught error / rejected promise goes into the diagnostics
+   log instead of dying silently (this is how the crypto.subtle crash hid) */
+window.addEventListener('unhandledrejection', (ev) => {
+  try {
+    const r = ev && ev.reason;
+    appLog('err', 'uncaught error: ' + String((r && (r.stack || r.message)) || r || ev).slice(0, 260));
+  } catch (e) {}
+});
+window.addEventListener('error', (ev) => {
+  try {
+    appLog('err', 'uncaught error: ' + (ev.message || 'unknown') +
+      ' @ ' + String(ev.filename || '').split('/').pop() + ':' + (ev.lineno || '?'));
+  } catch (e) {}
+});
+function renderDiagLog() {
+  const pre = document.getElementById('diagLog');
+  if (!pre) return;
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem(APPLOG_KEY) || '[]'); } catch (e) {}
+  pre.textContent = arr.length
+    ? arr.map((l) => l.t + '  ' + (l.k === 'err' ? '✗ ' : l.k === 'warn' ? '▲ ' : '· ') + l.m).join('\n')
+    : t('diagEmpty');
+}
+function initDiagButtons() {
+  const copyBtn = document.getElementById('diagCopy');
+  const clrBtn = document.getElementById('diagClear');
+  if (copyBtn) copyBtn.addEventListener('click', async () => {
+    const txt = (document.getElementById('diagLog') || {}).textContent || '';
+    try { await navigator.clipboard.writeText(txt); toast(t('diagCopied'), 'ok'); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast(t('diagCopied'), 'ok'); } catch (e2) {}
+      ta.remove();
+    }
+  });
+  if (clrBtn) clrBtn.addEventListener('click', () => {
+    try { localStorage.removeItem(APPLOG_KEY); } catch (e) {}
+    renderDiagLog();
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDiagButtons);
+else initDiagButtons();
+
+function xhrPostForm(url, fd, onProgress, entry) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    if (entry) { entry.xhr = xhr; entry.lastSpeedTime = Date.now(); entry.lastActivity = Date.now(); }
+    uploadActivity = Date.now();
+    xhr.open('POST', url, true);
+    /* no hard xhr.timeout (a big file over slow Wi-Fi may legally take minutes);
+       the stall watchdog below aborts requests that make NO progress for 45s */
+    xhr.timeout = 0;
+    if (onProgress) xhr.upload.onprogress = (e) => {
+      uploadActivity = Date.now();
+      if (entry) entry.lastActivity = uploadActivity;
+      if (e.lengthComputable) onProgress(e.loaded);
+    };
+    xhr.onload = () => {
+      uploadActivity = Date.now();
+      if (entry) entry.lastActivity = uploadActivity;
+      let json = null;
+      try { if (xhr.responseText && xhr.responseText.charAt(0) === '{') json = JSON.parse(xhr.responseText); } catch (e) {}
+      resolve({ status: xhr.status, json: json });
+    };
+    xhr.onerror = () => reject(new Error('LAN_DOWN'));
+    xhr.ontimeout = () => reject(new Error('LAN_DOWN'));
+    xhr.onabort = () => reject(new Error('CANCELLED'));
+    xhr.send(fd);
+  });
+}
+/* ── upload watchdog: the queue must NEVER wedge silently ──
+   A host that accepts the connection but never answers (wrong address,
+   firewall drop) used to hang `uploading = true` forever: every new file
+   then said "Please wait for uploads to finish…" and Start Upload stayed
+   disabled. Now: 45s without any progress/response → abort that transfer
+   (→ LAN_DOWN → failover); 100s with no activity at all → force-reset. */
+let uploadActivity = 0;
+let uploadStallSince = 0;
+setInterval(() => {
+  if (!uploading) { uploadStallSince = 0; return; }
+  const now = Date.now();
+  const act = files.reduce((m, f) => Math.max(m, f.lastActivity || 0), uploadActivity || now);
+  if (now - act > 45000) {
+    const stuck = files.filter((f) => f.status === 'up' && f.xhr && f.xhr.readyState !== 4);
+    if (stuck.length) {
+      appLog('warn', 'watchdog: no progress for 45s — aborting ' + stuck.length + ' stuck transfer(s)');
+      stuck.forEach((f) => { try { f.xhr.abort(); } catch (e) {} });
+      uploadActivity = now;
+    }
+  }
+  if (now - act > 100000) {
+    if (!uploadStallSince) uploadStallSince = now;
+    else if (now - uploadStallSince > 8000) {
+      appLog('warn', 'watchdog: uploader wedged — force-recovering');
+      uploading = false;
+      uploadStallSince = 0;
+      files.forEach((f) => {
+        if (f.status === 'up') { f.status = 'err'; f.error = t('stallErr'); }
+        if (f.xhr && f.xhr.readyState !== 4) { try { f.xhr.abort(); } catch (e) {} }
+      });
+      renderList();
+      updateUploadBtn();
+      toast(t('stallErr'), 'er');
+    }
+  } else uploadStallSince = 0;
+}, 4000);
+async function uploadLocal(entry, idx) {
+  if (!entry.localTargets || !entry.localTargets.length) entry.localTargets = localTargetSubs(entry);
+  while (entry.localTargets.length) {
+    if (entry.cancelled || cancelAllRequested) throw new Error('CANCELLED');
+    const sub = entry.localTargets[0];
+    const fd = new FormData();
+    fd.append('token', TOKEN);
+    fd.append('root', entry.root || 'teacher');
+    fd.append('sub', folderForServer(entry.server, entry.root || 'teacher'));
+    fd.append('path', sub);
+    fd.append('filename', entry.finalName || entry.name);
+    fd.append('file', entry.file, entry.name);
+    const res = await xhrPostForm(localUploadUrl(entry.server), fd, (loaded) => {
+      entry.progress = Math.min(loaded, entry.size);
+      const now = Date.now(), dt = (now - entry.lastSpeedTime) / 1000;
+      if (dt >= 0.4) {
+        entry.speed = (loaded - entry.lastBytes) / dt;
+        entry.lastBytes = loaded;
+        entry.lastSpeedTime = now;
+      }
+      updateFileProgress(idx);
+    }, entry);
+    if (res.status >= 200 && res.status < 300 && res.json && res.json.ok) {
+      entry.localTargets.shift();
+      entry.progress = entry.size;
+      entry.speed = 0;
+      updateFileProgress(idx);
+    } else if (res.status === 403) {
+      throw new Error(t('setTokNote'));
+    } else {
+      throw new Error((res.json && res.json.error) ? String(res.json.error) : ('HTTP ' + res.status));
+    }
+  }
+}
+let lanRetrying = false;
+async function lanQueueTick() {
+  if (lanRetrying || uploading || settingsOpen) return;
+  const q = files.filter((f) => f.status === 'queued' && !f.cancelled && !f.hold);
+  if (!q.length) return;
+  lanRetrying = true;
+  try {
+    for (const entry of q) {
+      if (uploading || cancelAllRequested) break;
+      const idx = files.indexOf(entry);
+      if (idx < 0) continue;
+      entry.status = 'up';
+      entry.progress = 0;
+      entry.speed = 0;
+      entry.lastBytes = 0;
+      entry.lastSpeedTime = Date.now();
+      renderList();
+      try {
+        await uploadLocal(entry, idx);
+        entry.status = 'ok';
+        entry.error = null;
+        markDoneLocal(entry);
+        if (entry.qid) { try { await idbDel(entry.qid); } catch (e2) {} }
+        setTimeout(() => removeEntry(entry), 1500);
+      } catch (e) {
+        if (e.message === 'CANCELLED') entry.status = 'cancelled';
+        else if (e.message === 'LAN_DOWN') {
+          entry.status = 'queued';
+          /* PC: the stamped server may be unreachable (e.g. rls.local) —
+             fail over to This PC so the retry can actually send */
+          if (entry.dest === 'tfiles' || entry.dest === 'sfiles') {
+            ensureBridgeServer(true).then(() => {
+              if (ACTIVE_SERVER && ACTIVE_SERVER !== entry.server &&
+                  SERVERS.some((s) => s.url === ACTIVE_SERVER)) entry.server = ACTIVE_SERVER;
+            });
+          }
+        }
+        else { entry.status = 'err'; entry.error = e.message || String(e); }
+      }
+      renderList();
+    }
+  } finally {
+    lanRetrying = false;
+    refreshLanBanner();
+  }
+}
+setInterval(lanQueueTick, 15000);
+window.addEventListener('online', lanQueueTick);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) lanQueueTick(); });
+let lanHintTimer = null;
+function refreshLanBanner() {
+  const el = $('lanBanner');
+  if (!el) return;
+  const hasQ = files.some((f) => f.status === 'queued');
+  const localMode = (MODE === 'tfiles' || MODE === 'sfiles');
+  const httpsHint = (localMode && location.protocol === 'https:' && !hasQ);
+
+  /* the "open the LAN app" hint: show ONCE per device, never nag again */
+  if (httpsHint) {
+    let seen = false;
+    try { seen = !!localStorage.getItem('rls_lan_hint_v1'); } catch (e) {}
+    if (seen) { el.classList.add('hidden'); return; }
+    try { localStorage.setItem('rls_lan_hint_v1', '1'); } catch (e) {}
+    el.className = 'banner info';
+    el.innerHTML = '<span class="ico">' + ico('info') + '</span><span>' + escapeHtml(t('srvDownHttp')) +
+      ' <a class="lan-link" href="' + escapeHtml(activeServer().url) + '" target="_blank" rel="noopener">' + escapeHtml(t('openServerApp')) + ' →</a>' +
+      '<button class="bclose" data-b="lanBanner">✕</button>';
+    el.classList.remove('hidden');
+    el.querySelector('.bclose').addEventListener('click', () => el.classList.add('hidden'));
+    if (lanHintTimer) clearTimeout(lanHintTimer);
+    lanHintTimer = setTimeout(() => el.classList.add('hidden'), 10000);
+    return;
+  }
+
+  if (!hasQ) { el.classList.add('hidden'); return; }
+  const srv = activeServer();
+  el.className = 'banner warn';
+  el.innerHTML = '<span class="ico">' + ico('pause') + '</span><span>' + escapeHtml(t('srvDown')) +
+    (location.protocol === 'https:' && srv.url ? ' <a class="lan-link" href="' + escapeHtml(srv.url) + '" target="_blank" rel="noopener">' + escapeHtml(t('openServerApp')) + ' →</a>' : '') +
+    '<button class="bclose" data-b="lanBanner">✕</button>';
+  el.classList.remove('hidden');
+  el.querySelector('.bclose').addEventListener('click', () => el.classList.add('hidden'));
+}
+/* server chips */
+function renderServerChips() {
+  const host = $('serverChips');
+  if (!host) return;
+  if (!SERVERS.length) { host.innerHTML = '<div class="empty">' + t('noServer') + '</div>'; return; }
+  if (!SERVERS.some((s) => s.url === ACTIVE_SERVER)) ACTIVE_SERVER = SERVERS[0].url;
+  host.innerHTML = SERVERS.map((s, i) =>
+    '<button class="chip' + (s.url === ACTIVE_SERVER ? ' on' : '') + '" data-srv="' + i + '" type="button">' +
+    escapeHtml(s.name) + '<span class="sub">' + escapeHtml(hostOf(s.url)) + '</span></button>'
+  ).join('');
+  host.querySelectorAll('[data-srv]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const s = SERVERS[parseInt(b.dataset.srv, 10)];
+      if (!s) return;
+      ACTIVE_SERVER = s.url;
+      try { localStorage.setItem(LS_ACTSRV, ACTIVE_SERVER); } catch (e) {}
+      Object.keys(browseCache).forEach((k) => delete browseCache[k]);
+      renderServerChips();
+      updateDestination();
+      if (MODE === 'tfiles') { refreshBrowse(true); issueOta(); }
+    });
+  });
+}
+/* Teacher Files browse */
+const browseCache = {};
+let browseInFlight = null;
+let browseRoot = 'teacher';
+let browsePath = '';
+function browseBase() {
+  const srv = activeServer();
+  return srv && srv.url ? srv.url.replace(/\/+$/, '') : '';
+}
+function browseQueryPath() {
+  if (browseRoot === 'teacher') {
+    const nm = sanitizePrinterName($('printerName').value);
+    return nm ? (browsePath ? nm + '/' + browsePath : nm) : '';
+  }
+  return browsePath;
+}
+function browseStateKey() { return browseBase() + '|' + browseRoot + '|' + browseQueryPath(); }
+function browseSub() {
+  return folderForServer(browseBase(), browseRoot === 'school' ? 'school' : 'teacher');
+}
+function browseListUrl(bg) {
+  return browseBase() + '/list?root=' + encodeURIComponent(browseRoot) +
+    '&sub=' + encodeURIComponent(browseSub()) +
+    '&path=' + encodeURIComponent(browseQueryPath()) + '&token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now() +
+    (bg ? '&bg=1' : '');
+}
+function browseFileUrl(name) {
+  return browseBase() + '/file?root=' + encodeURIComponent(browseRoot) +
+    '&sub=' + encodeURIComponent(browseSub()) +
+    '&path=' + encodeURIComponent(browseQueryPath()) + '&name=' + encodeURIComponent(name) +
+    '&token=' + encodeURIComponent(TOKEN);
+}
+async function fetchListing(force) {
+  const key = browseStateKey();
+  if (!force && browseCache[key]) return { data: browseCache[key], cached: true };
+  if (browseInFlight) return browseInFlight;
+  browseInFlight = (async () => {
+    if (!browseBase()) throw new Error('noserver');
+    const res = await fetch(browseListUrl(), { cache: 'no-store' });
+    const txt = await res.text();
+    let json = null;
+    try { json = JSON.parse(txt); } catch (e) {}
+    if (!json) throw new Error('HTTP ' + res.status);
+    if (!json.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    return json;
+  })().then((json) => {
+    browseInFlight = null;
+    browseCache[key] = json;
+    return { data: json, cached: false };
+  }).catch((e) => { browseInFlight = null; throw e; });
+  return browseInFlight;
+}
+function renderCrumbs() {
+  const box = $('browseCrumbs');
+  const host = browseBase() ? hostOf(browseBase()) : 'PC';
+  const rootLbl = browseRoot === 'teacher' ? t('tfilesFolderLabel') : t('sfilesFolderLabel');
+  const segs = browsePath ? browsePath.split('/') : [];
+  let html = '<button class="crumb' + (segs.length ? '' : ' cur') + '" data-cp="-1" type="button">' +
+    escapeHtml(host + ' / ' + rootLbl) + '</button>';
+  segs.forEach((s, i) => {
+    html += '<button class="crumb' + (i === segs.length - 1 ? ' cur' : '') + '" data-cp="' + i + '" type="button">' +
+      escapeHtml(s) + '</button>';
+  });
+  box.innerHTML = html;
+  box.querySelectorAll('.crumb').forEach((b) => {
+    b.addEventListener('click', () => {
+      const i = parseInt(b.dataset.cp, 10);
+      browsePath = i < 0 ? '' : segs.slice(0, i + 1).join('/');
+      refreshBrowse(true);
+    });
+  });
+}
+function renderBrowse(data) {
+  const folders = (data && data.folders) || [];
+  const flist = sortTs((data && data.files) || [], (f) => f.mtime || Date.parse(String(f.modified || '').replace(' ', 'T')) || 0);
+  /* drop selections for files that are no longer in this folder */
+  const present = new Set(flist.map((f) => f.name));
+  [...selFiles].forEach((n) => { if (!present.has(n)) selFiles.delete(n); });
+  const arrowChar = LANG === 'ar' ? '◀' : '▶';
+  let html = '';
+  folders.forEach((d) => {
+    html += '<div class="tree-header" data-dir="' + escapeHtml(d.name) + '">' +
+      '<span class="arrow">' + arrowChar + '</span><span class="ficon">' + ico('folder') + '</span>' +
+      '<span class="tname">' + escapeHtml(d.name) + '</span>' +
+      (d.count ? '<span class="tcount">' + d.count + '</span>' : '') +
+      '<span class="drop-hint">' + ico('download') + '</span></div>';
+  });
+  flist.forEach((f) => {
+    const ext = getExt(f.name).toUpperCase() || 'BIN';
+    const sel = selFiles.has(f.name);
+    html += '<a class="tree-file' + (sel ? ' selected' : '') + '" href="' + escapeHtml(browseFileUrl(f.name)) +
+      '" download draggable="true" data-fn="' + escapeHtml(f.name) + '">' +
+      '<button class="fsel' + (sel ? ' on' : '') + '" data-sel="' + escapeHtml(f.name) +
+      '" type="button" title="' + escapeHtml(t('selOne')) + '"><svg class="ic"><use href="#i-check"/></svg></button>' +
+      '<span class="fext">' + escapeHtml(ext) + '</span>' +
+      '<span class="fname">' + escapeHtml(f.name) + '</span>' +
+      (f.modified ? '<span class="fdate">' + escapeHtml(f.modified) + '</span>' : '') +
+      '<span class="fsize">' + fmtSize(f.size || 0) + '</span>' +
+      '<span class="dlbtn"><svg class="ic"><use href="#i-download"/></svg></span></a>';
+  });
+  $('browseList').innerHTML = html || '<div class="empty">' + t('browseEmpty') + '</div>';
+  $('browseList').querySelectorAll('[data-dir]').forEach((h) => {
+    h.addEventListener('click', () => {
+      browsePath = browsePath ? browsePath + '/' + h.dataset.dir : h.dataset.dir;
+      refreshBrowse(true);
+    });
+    /* drop a dragged file on the folder = move it there */
+    h.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; h.classList.add('dropok'); });
+    h.addEventListener('dragleave', () => h.classList.remove('dropok'));
+    h.addEventListener('drop', (e) => {
+      e.preventDefault(); e.stopPropagation(); h.classList.remove('dropok');
+      const names = namesFromDrag(e);
+      if (!names.length) return;
+      const dest = browseQueryPath() ? browseQueryPath() + '/' + h.dataset.dir : h.dataset.dir;
+      moveFiles(names, dest);
+    });
+  });
+  $('browseList').querySelectorAll('.fsel').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const n = b.dataset.sel;
+      if (selFiles.has(n)) selFiles.delete(n); else selFiles.add(n);
+      renderBrowse(lastBrowseData);
+    });
+  });
+  $('browseList').querySelectorAll('.tree-file').forEach((a) => {
+    a.addEventListener('dragstart', (e) => {
+      const n = a.dataset.fn;
+      const names = selFiles.size && selFiles.has(n) ? [...selFiles] : [n];
+      e.dataTransfer.setData('text/plain', JSON.stringify({ names: names }));
+      e.dataTransfer.effectAllowed = 'move';
+      a.classList.add('dragging');
+    });
+    a.addEventListener('dragend', () => a.classList.remove('dragging'));
+  });
+  renderCrumbs();
+  updateBulkBar();
+}
+function namesFromDrag(e) {
+  try {
+    const raw = e.dataTransfer.getData('text/plain');
+    if (!raw) return [];
+    const j = JSON.parse(raw);
+    return Array.isArray(j.names) ? j.names.filter((n) => typeof n === 'string' && n) : [];
+  } catch (err) { return []; }
+}
+async function refreshBrowse(force) {
+  if (MODE !== 'tfiles') return;
+  if (searchMode) {
+    if (!force) return;
+    searchMode = false;
+    const si = $('browseSearch');
+    if (si) si.value = '';
+    const sc = $('searchClear');
+    if (sc) sc.style.display = 'none';
+    updateBulkBar();
+  }
+  if (!browseBase()) {
+    setBadge('browseBadge', null);
+    $('browseList').innerHTML = '<div class="empty">' + t('noServer') + '</div>';
+    renderCrumbs();
+    return;
+  }
+  if (browseRoot === 'teacher' && !sanitizePrinterName($('printerName').value)) {
+    setBadge('browseBadge', null);
+    $('browseList').innerHTML = '<div class="empty">' + t('teacherRequired') + '</div>';
+    renderCrumbs();
+    return;
+  }
+  setBadge('browseBadge', 'loading');
+  try {
+    const r = await fetchListing(force);
+    if (MODE !== 'tfiles') return;
+    lastBrowseData = r.data;
+    renderBrowse(r.data);
+    setBadge('browseBadge', r.cached ? 'cached' : 'live');
+  } catch (e) {
+    if (MODE !== 'tfiles') return;
+    setBadge('browseBadge', null);
+    $('browseList').innerHTML = '<div class="empty">' + t('browseErr') + '</div>';
+    renderCrumbs();
+  }
+}
+$('browseRefresh').addEventListener('click', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  refreshBrowse(true);
+});
+$('scopeMine').addEventListener('click', () => {
+  browseRoot = 'teacher'; browsePath = '';
+  $('scopeMine').classList.add('on'); $('scopeSchool').classList.remove('on');
+  refreshBrowse(true);
+});
+$('scopeSchool').addEventListener('click', () => {
+  browseRoot = 'school'; browsePath = '';
+  $('scopeSchool').classList.add('on'); $('scopeMine').classList.remove('on');
+  refreshBrowse(true);
+});
+/* ── auto-refresh: the listing re-renders by itself when a file/folder appears
+   (e.g. the phone just uploaded) — phone and PC both, no manual reload ── */
+let lastAutoList = '';
+async function autoRefreshTick() {
+  if (MODE !== 'tfiles' || document.hidden || settingsOpen || uploading || browseInFlight || searchMode) return;
+  const sec = $('browseSection');
+  if (!sec || sec.style.display === 'none') return;
+  if (browseRoot === 'teacher' && !sanitizePrinterName($('printerName').value)) return;
+  const key = browseStateKey();           /* captured before the fetch — the user may navigate meanwhile */
+  try {
+    const res = await fetch(browseListUrl(true), { cache: 'no-store' });
+    const j = await res.json();
+    if (!j || !j.ok || MODE !== 'tfiles') return;
+    if (browseStateKey() !== key) return; /* moved to another folder while listing */
+    const sig = key + '|' + JSON.stringify([j.folders || [], j.files || []]);
+    if (sig !== lastAutoList || !browseCache[key]) {
+      lastAutoList = sig;
+      browseCache[key] = j;
+      lastBrowseData = j;
+      renderBrowse(j);
+      setBadge('browseBadge', 'live');
+    }
+  } catch (e) { /* bridge busy or gone — try again next tick */ }
+}
+setInterval(autoRefreshTick, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoRefreshTick(); });
+/* ── back to the QR pairing screen (served by the bridge itself) ── */
+{
+  const pb = document.getElementById('pairBtn');
+  if (pb) pb.addEventListener('click', () => { location.href = 'pair.html'; });
+}
+/* ── PC failover: if this browser IS the bridge app (http://…:8080) but the
+   active server points somewhere unreachable (e.g. rls.local from an earlier
+   https visit), switch to This PC so uploads work from this browser too ── */
+let srvCheckDone = false;
+async function ensureBridgeServer(force) {
+  if (settingsOpen) return;
+  if (!force && srvCheckDone) return;
+  srvCheckDone = true;
+  if (location.protocol !== 'http:' || !location.port) return;
+  const origin = location.origin;
+  if (ACTIVE_SERVER === origin) { srvCheckDone = true; return; }
+  if (!SERVERS.some((s) => s.url === origin)) {
+    SERVERS.unshift({ name: 'This PC', url: origin, teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF });
+    saveServers(SERVERS);
+  }
+  srvCheckDone = true;
+  const tryHealth = async (url) => {
+    try {
+      const r = await fetchTimeout(url + '/health?token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now(), 2000);
+      return !!(r && r.ok);
+    } catch (e) { return false; }
+  };
+  const curOk = await tryHealth(ACTIVE_SERVER);
+  if (curOk) {
+    appLog('info', 'server ok: ' + hostOf(ACTIVE_SERVER));
+    renderServerChips();
+    return;
+  }
+  appLog('warn', 'active server UNREACHABLE: ' + ACTIVE_SERVER + ' — trying this PC ' + origin);
+  if (await tryHealth(origin)) {
+    ACTIVE_SERVER = origin;
+    try { localStorage.setItem(LS_ACTSRV, ACTIVE_SERVER); } catch (e) {}
+    Object.keys(browseCache).forEach((k) => delete browseCache[k]);
+    renderServerChips();
+    if (MODE === 'tfiles') refreshBrowse(true);
+    appLog('warn', 'switched active server → ' + origin);
+    toast(t('srvSwitched'), 'ok');
+  } else {
+    appLog('err', 'failover failed too: ' + origin + ' /health unreachable');
+  }
+}
+setTimeout(ensureBridgeServer, 400);
+/* ══ selection · bulk move/delete · drag between folders · search ══ */
+const selFiles = new Set();
+let lastBrowseData = null;
+let searchMode = false;
+let searchTimer = null;
+let searchCtrl = null;
+let moveModalOpen = false;
+let moveModalPath = '';
+
+function updateBulkBar() {
+  const bar = $('bulkBar');
+  if (!bar) return;
+  const n = selFiles.size;
+  bar.style.display = (n && MODE === 'tfiles' && !searchMode) ? 'flex' : 'none';
+  if (n) $('bulkCount').textContent = t('bulkN', { n: n });
+}
+
+function moveUrl(name, dest) {
+  return browseBase() + '/move?root=' + encodeURIComponent(browseRoot) +
+    '&sub=' + encodeURIComponent(browseSub()) +
+    '&path=' + encodeURIComponent(browseQueryPath()) +
+    '&dest=' + encodeURIComponent(dest) +
+    '&name=' + encodeURIComponent(name) +
+    '&token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now();
+}
+async function bridgeOp(url, errs, name) {
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    const j = await r.json();
+    if (j && j.ok) return true;
+    errs.push(name + ': ' + ((j && j.error) ? j.error : ('HTTP ' + r.status)));
+  } catch (e) { errs.push(name + ': ' + t('browseErr')); }
+  return false;
+}
+async function moveFiles(names, destRel) {
+  if (!names || !names.length) return;
+  const errs = [];
+  let okCnt = 0;
+  for (const n of names) { if (await bridgeOp(moveUrl(n, destRel), errs, n)) okCnt++; }
+  selFiles.clear();
+  if (okCnt) toast(t('movedN', { n: okCnt }), 'ok');
+  if (errs.length) toast(errs.join(' · ').slice(0, 180), 'er');
+  refreshBrowse(true);
+}
+async function deleteSelected() {
+  const names = [...selFiles];
+  if (!names.length) return;
+  if (!confirm(t('delConfirm', { n: names.length }))) return;
+  const errs = [];
+  let okCnt = 0;
+  for (const n of names) {
+    const u = browseBase() + '/delete?root=' + encodeURIComponent(browseRoot) +
+      '&sub=' + encodeURIComponent(browseSub()) +
+      '&path=' + encodeURIComponent(browseQueryPath()) +
+      '&name=' + encodeURIComponent(n) +
+      '&token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now();
+    if (await bridgeOp(u, errs, n)) okCnt++;
+  }
+  selFiles.clear();
+  if (okCnt) toast(t('delN', { n: okCnt }), 'ok');
+  if (errs.length) toast(errs.join(' · ').slice(0, 180), 'er');
+  refreshBrowse(true);
+}
+/* ── move modal: pick a destination folder, then "Move here" ── */
+function openMoveModal() {
+  if (!selFiles.size) return;
+  moveModalPath = browseQueryPath();
+  moveModalOpen = true;
+  $('moveModal').style.display = 'flex';
+  $('moveTitle').textContent = t('moveTitle', { n: selFiles.size });
+  renderMoveModal();
+}
+function closeMoveModal() {
+  moveModalOpen = false;
+  $('moveModal').style.display = 'none';
+}
+function renderMoveCrumbs() {
+  const box = $('moveCrumbs');
+  const host = browseBase() ? hostOf(browseBase()) : 'PC';
+  const rootLbl = browseRoot === 'teacher' ? t('tfilesFolderLabel') : t('sfilesFolderLabel');
+  let disp = moveModalPath || '';
+  if (browseRoot === 'teacher') { const p = disp.split('/'); p.shift(); disp = p.join('/'); }
+  const segs = disp ? disp.split('/') : [];
+  let html = '<button class="crumb' + (segs.length ? '' : ' cur') + '" data-cp="-1" type="button">' +
+    escapeHtml(host + ' / ' + rootLbl) + '</button>';
+  segs.forEach((s, i) => {
+    html += '<button class="crumb' + (i === segs.length - 1 ? ' cur' : '') + '" data-cp="' + i + '" type="button">' +
+      escapeHtml(s) + '</button>';
+  });
+  box.innerHTML = html;
+  box.querySelectorAll('.crumb').forEach((b) => {
+    b.addEventListener('click', () => {
+      const i = parseInt(b.dataset.cp, 10);
+      if (browseRoot === 'teacher') {
+        const tn = sanitizePrinterName($('printerName').value);
+        const parts = (moveModalPath || '').split('/');
+        moveModalPath = i < 0 ? tn : [tn].concat(parts.slice(1, i + 2)).join('/');
+      } else {
+        moveModalPath = i < 0 ? '' : moveModalPath.split('/').slice(0, i + 1).join('/');
+      }
+      renderMoveModal();
+    });
+  });
+}
+async function renderMoveModal() {
+  renderMoveCrumbs();
+  const box = $('moveFolders');
+  box.innerHTML = '<div class="empty">' + t('loadingFiles') + '</div>';
+  try {
+    const res = await fetch(browseBase() + '/list?root=' + encodeURIComponent(browseRoot) +
+      '&sub=' + encodeURIComponent(browseSub()) +
+      '&path=' + encodeURIComponent(moveModalPath) +
+      '&token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now() + '&bg=1', { cache: 'no-store' });
+    const j = await res.json();
+    if (!moveModalOpen) return;
+    if (!j || !j.ok) throw new Error('list');
+    box.innerHTML = '';
+    const here = document.createElement('button');
+    here.className = 'mm-here'; here.type = 'button';
+    here.textContent = t('moveHereBtn');
+    here.disabled = (moveModalPath === browseQueryPath());
+    here.addEventListener('click', () => {
+      const names = [...selFiles];
+      closeMoveModal();
+      moveFiles(names, moveModalPath);
+    });
+    box.appendChild(here);
+    const dirs = (j.folders || []);
+    if (!dirs.length) box.insertAdjacentHTML('beforeend', '<div class="empty">' + t('noSubFolders') + '</div>');
+    dirs.forEach((d) => {
+      const b = document.createElement('button');
+      b.className = 'mm-folder'; b.type = 'button';
+      b.innerHTML = ico('folder') + '<span>' + escapeHtml(d.name) + '</span>' +
+        (d.count ? '<small>' + d.count + '</small>' : '');
+      b.addEventListener('click', () => {
+        moveModalPath = moveModalPath ? moveModalPath + '/' + d.name : d.name;
+        renderMoveModal();
+      });
+      box.appendChild(b);
+    });
+  } catch (e) {
+    box.innerHTML = '<div class="empty">' + t('browseErr') + '</div>';
+  }
+}
+$('bulkMove').addEventListener('click', openMoveModal);
+$('bulkDelete').addEventListener('click', deleteSelected);
+$('bulkClear').addEventListener('click', () => { selFiles.clear(); renderBrowse(lastBrowseData); });
+
+/* ── multi-download: each selected file starts as a real download ──
+   staggered 450 ms so the browser doesn't swallow them as popup spam */
+$('bulkDownload').addEventListener('click', () => {
+  const names = Array.from(selFiles);
+  if (!names.length) return;
+  if (names.length > 12) { toast(t('dlTooMany'), 'er'); return; }
+  appLog('info', 'download: ' + names.length + ' file(s) from ' + (browseBase() || 'PC'));
+  toast(t('dlStarting', { n: names.length }), 'ok');
+  names.forEach((n, i) => setTimeout(() => {
+    try {
+      const a = document.createElement('a');
+      a.href = browseFileUrl(n);
+      a.download = n;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) { appLog('err', 'download failed: ' + n + ' — ' + e.message); }
+  }, i * 450));
+  selFiles.clear();
+  renderBrowse(lastBrowseData);
+});
+
+/* ── new folder inside the current browse folder ── */
+async function browseMkdir(name) {
+  const base = browseBase();
+  if (!base) { toast(t('noServer'), 'er'); return false; }
+  const url = base + '/mkdir?token=' + encodeURIComponent(TOKEN) +
+    '&root=' + encodeURIComponent(browseRoot) +
+    '&sub=' + encodeURIComponent(browseSub()) +
+    '&path=' + encodeURIComponent(browseQueryPath()) +
+    '&name=' + encodeURIComponent(name) + '&_ts=' + Date.now();
+  const res = await fetch(url, { cache: 'no-store' });
+  const txt = await res.text();
+  let json = null;
+  try { json = JSON.parse(txt); } catch (e) {}
+  return !!(json && json.ok);
+}
+function nfOpen() { $('nfRow').style.display = 'flex'; $('nfName').focus(); }
+function nfClose() { $('nfRow').style.display = 'none'; $('nfName').value = ''; }
+$('nfBtn').addEventListener('click', nfOpen);
+$('nfCancel').addEventListener('click', nfClose);
+$('nfOk').addEventListener('click', async () => {
+  const nm = ($('nfName').value || '').trim();
+  if (!nm) { appLog('warn', 'mkdir: empty folder name'); toast(t('nfAskName'), 'er'); return; }
+  const ok = await browseMkdir(nm);
+  if (ok) {
+    appLog('info', 'new folder created: ' + browseQueryPath() + '/' + nm);
+    toast(t('nfCreated'), 'ok');
+    nfClose();
+    refreshBrowse(true);
+  } else {
+    appLog('warn', 'mkdir rejected/failed for: ' + nm + ' (already exists or no permission)');
+    toast(t('nfExists'), 'er');
+  }
+});
+$('nfName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('nfOk').click(); });
+
+/* ── accordion: opening one section folds the others ("pro" behaviour) ── */
+document.querySelectorAll('details.existing').forEach((d) => {
+  d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    document.querySelectorAll('details.existing').forEach((o) => {
+      if (o !== d && o.open) o.open = false;
+    });
+  });
+});
+$('moveCancel').addEventListener('click', closeMoveModal);
+$('moveModal').addEventListener('click', (e) => { if (e.target === $('moveModal')) closeMoveModal(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (moveModalOpen) { closeMoveModal(); return; }
+    if (selFiles.size) { selFiles.clear(); renderBrowse(lastBrowseData); }
+  }
+});
+/* ── search: recursive name search under the current folder ── */
+function renderSearchResults(results) {
+  const host = $('browseList');
+  if (!results.length) {
+    host.innerHTML = '<div class="empty">' + t('noResults') + '</div>';
+    renderCrumbs();
+    return;
+  }
+  const qp = browseQueryPath();
+  let html = '<div class="sr-head">' + escapeHtml(t('resultsN', { n: results.length })) + '</div>';
+  results.forEach((f) => {
+    const dirPart = f.rel.indexOf('/') >= 0 ? f.rel.slice(0, f.rel.lastIndexOf('/')) : '';
+    const fullPath = dirPart ? (qp ? qp + '/' + dirPart : dirPart) : qp;
+    const u = browseBase() + '/file?root=' + encodeURIComponent(browseRoot) +
+      '&sub=' + encodeURIComponent(browseSub()) +
+      '&path=' + encodeURIComponent(fullPath) +
+      '&name=' + encodeURIComponent(f.name) + '&token=' + encodeURIComponent(TOKEN);
+    const ext = getExt(f.name).toUpperCase() || 'BIN';
+    html += '<a class="tree-file sr" href="' + escapeHtml(u) + '" download>' +
+      '<span class="fext">' + escapeHtml(ext) + '</span>' +
+      '<span class="fname">' + escapeHtml(f.name) + '</span>' +
+      (dirPart ? '<span class="fdir">' + escapeHtml(dirPart) + '</span>' : '') +
+      (f.modified ? '<span class="fdate">' + escapeHtml(f.modified) + '</span>' : '') +
+      '<span class="fsize">' + fmtSize(f.size || 0) + '</span>' +
+      '<span class="dlbtn"><svg class="ic"><use href="#i-download"/></svg></span></a>';
+  });
+  host.innerHTML = html;
+  renderCrumbs();
+}
+function runSearch(q) {
+  if (searchCtrl) { try { searchCtrl.abort(); } catch (e) {} }
+  $('browseList').innerHTML = '<div class="empty">' + t('searching') + '</div>';
+  searchCtrl = new AbortController();
+  fetch(browseBase() + '/find?root=' + encodeURIComponent(browseRoot) +
+    '&sub=' + encodeURIComponent(browseSub()) +
+    '&path=' + encodeURIComponent(browseQueryPath()) +
+    '&q=' + encodeURIComponent(q) + '&token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now(),
+    { cache: 'no-store', signal: searchCtrl.signal })
+    .then((r) => r.json())
+    .then((j) => { if (j && j.ok) { setBadge('browseBadge', 'live'); renderSearchResults(j.results || []); } })
+    .catch(() => {});
+}
+{
+  const inp = document.getElementById('browseSearch');
+  const clr = document.getElementById('searchClear');
+  if (inp) {
+    inp.addEventListener('input', () => {
+      const q = inp.value.trim();
+      if (clr) clr.style.display = q ? 'inline-flex' : 'none';
+      if (searchTimer) clearTimeout(searchTimer);
+      if (q.length < 2) {
+        if (searchMode) { searchMode = false; updateBulkBar(); refreshBrowse(false); }
+        return;
+      }
+      searchTimer = setTimeout(() => { searchMode = true; updateBulkBar(); runSearch(q); }, 350);
+    });
+  }
+  if (clr) clr.addEventListener('click', () => {
+    inp.value = '';
+    clr.style.display = 'none';
+    if (searchMode) { searchMode = false; updateBulkBar(); refreshBrowse(true); }
+    inp.focus();
+  });
+}
+/* settings */
+let settingsOpen = false;
+let editServers = [];
+function renderSettings() {
+  const rows = $('srvRows');
+  rows.innerHTML = '';
+  if (!editServers.length) rows.innerHTML = '<div class="empty">' + t('noServer') + '</div>';
+  editServers.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'srv-row';
+    row.innerHTML = '<input class="srv-nm" type="text" placeholder="PC name">' +
+      '<input class="srv-url" type="text" placeholder="http://192.168.1.50:8080">' +
+      '<button class="del" type="button" title="Remove">✕</button>' +
+      '<input class="srv-tf" type="text" placeholder="teacherfiles">' +
+      '<input class="srv-sf" type="text" placeholder="schoolfiles">';
+    row.querySelector('.srv-nm').value = s.name;
+    row.querySelector('.srv-url').value = s.url;
+    row.querySelector('.srv-tf').value = s.teacherFolder || SRV_DEF_TF;
+    row.querySelector('.srv-sf').value = s.schoolFolder || SRV_DEF_SF;
+    row.querySelector('.del').addEventListener('click', () => { editServers.splice(i, 1); renderSettings(); });
+    rows.appendChild(row);
+  });
+  $('setName').value = sanitizePrinterName($('printerName').value) || loadTeacher();
+  $('setToken').value = TOKEN;
+  $('setGas').value = GAS_URL;
+}
+function openSettings() {
+  updateVerLine();
+  renderDiagLog();
+  const hnt = document.getElementById('rlsLocalHint');
+  if (hnt) hnt.textContent = t('rlsLocalHint');
+  if (settingsOpen) { closeSettings(); return; }
+  settingsOpen = true;
+  editServers = loadServers().slice(0, 8);
+  $('mask').style.display = 'block';
+  $('settingsView').classList.add('open');
+  renderSettings();
+}
+function closeSettings() {
+  if (!settingsOpen) return;
+  settingsOpen = false;
+  $('mask').style.display = 'none';
+  $('settingsView').classList.remove('open');
+  applyMode();
+  updateDestination();
+}
+$('settingsBtn').addEventListener('click', openSettings);
+$('mask').addEventListener('click', closeSettings);
+$('setCancel').addEventListener('click', closeSettings);
+$('srvAdd').addEventListener('click', () => {
+  if (editServers.length >= 8) return;
+  editServers.push({
+    name: 'PC ' + (editServers.length + 1),
+    url: 'http://192.168.1.' + (50 + editServers.length) + ':8080',
+    teacherFolder: SRV_DEF_TF,
+    schoolFolder: SRV_DEF_SF
+  });
+  renderSettings();
+});
+$('setSave').addEventListener('click', () => {
+  const srvs = [];
+  document.querySelectorAll('#srvRows .srv-row').forEach((row) => {
+    const name = row.querySelector('.srv-nm').value.trim().slice(0, 30) || 'PC';
+    let url = row.querySelector('.srv-url').value.trim().replace(/\/+$/, '');
+    if (url && !/^https?:\/\//i.test(url)) url = 'http://' + url;
+    if (!url || url === 'http://') return;
+    const cleanFold = (v, d) => String(v || '').replace(/[\\/:*?"<>|]/g, '').trim() || d;
+    srvs.push({
+      name: name, url: url,
+      teacherFolder: cleanFold(row.querySelector('.srv-tf').value, SRV_DEF_TF),
+      schoolFolder: cleanFold(row.querySelector('.srv-sf').value, SRV_DEF_SF)
+    });
+  });
+  SERVERS = srvs.length ? srvs : defaultServers();
+  saveServers(SERVERS);
+  ACTIVE_SERVER = SERVERS[0].url;
+  try { localStorage.setItem(LS_ACTSRV, ACTIVE_SERVER); } catch (e) {}
+  TOKEN = $('setToken').value.trim() || DEFAULT_TOKEN;
+  saveToken(TOKEN);
+  const tn = sanitizePrinterName($('setName').value);
+  saveTeacher(tn);
+  $('printerName').value = tn;
+  updateNameUI();
+  const gu = $('setGas').value.trim();
+  if (/^https:\/\/script\.google\.com\//.test(gu) || gu === GAS_URL_DEFAULT) {
+    GAS_URL = gu || GAS_URL_DEFAULT;
+    saveGasUrl(GAS_URL === GAS_URL_DEFAULT ? '' : GAS_URL);
+  }
+  Object.keys(browseCache).forEach((k) => delete browseCache[k]);
+  printFilesCache = {};
+  closeSettings();
+  renderServerChips();
+  refreshLanBanner();
+  updateDestination();
+  toast(t('setSaved'), 'ok');
+});
+
+
+/* ───────── start upload ───────── */
+$('cancelAllBtn').addEventListener('click', () => {
+  const hasStuck = files.some((f) => f.status === 'wait' || f.status === 'queued' || f.status === 'cancelled');
+  if (!uploading && !hasStuck) { appLog('warn', 'cancel all clicked but nothing to cancel'); return; }
+  if (!confirm(t('cancelAllConfirm'))) return;
+  const before = files.length;
+  if (uploading) cancelAllRequested = true;
+  appLog('warn', 'cancel all' + (uploading ? ' (uploads aborted)' : '') + ' — clearing queue');
+  files.forEach((f) => {
+    if (f.xhr && f.xhr.readyState !== 4) { try { f.xhr.abort(); } catch (e) {} }
+  });
+  /* Cancel All means EVERYTHING: waiting + queued rows are removed too,
+     not just the active uploads */
+  setTimeout(() => {
+    for (let i = files.length - 1; i >= 0; i--) {
+      const f = files[i];
+      if (f.status === 'wait' || f.status === 'queued' || f.status === 'cancelled') {
+        if (f.qid) { removedQids.add(f.qid); try { idbDel(f.qid); } catch (e) {} }
+        files.splice(i, 1);
+      }
+    }
+    appLog('info', 'cancel all done: removed ' + (before - files.length) + ' row(s)');
+    renderList();
+    updateUploadBtn();
+    refreshLanBanner();
+    cancelAllRequested = false;   /* don't block future auto-retries */
+  }, 400);
+});
+
+/* ── manual retry: failed uploads stay "Failed" until the user presses Retry ── */
+function markDoneLocal(entry) {
+  if (!entry || !entry.uploadId) return;
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_DONE) || '[]');
+    arr.push({ id: entry.uploadId, name: entry.name, size: entry.size, at: Date.now() });
+    localStorage.setItem(LS_DONE, JSON.stringify(arr.slice(-200)));
+  } catch (e) {}
+}
+function wasDoneBefore(uploadId, name, size) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_DONE) || '[]');
+    return arr.some((x) => (uploadId && x.id === uploadId) ||
+      (name !== undefined && x.name === name && x.size === size));
+  } catch (e) { return false; }
+}
+function retryTouchCaches(entry) {
+  if (entry.dest === 'print') {
+    if (entry.printerName) delete printFilesCache[entry.printerName];
+  } else if (entry.grade) {
+    delete gradeFileCache[entry.grade];
+  }
+}
+async function runRetry(entry) {
+  if (uploading) { toast(t('switchWhileUploading'), 'er'); return; }
+  const idx = files.indexOf(entry);
+  if (idx < 0 || entry.status !== 'err') return;
+  entry.status = 'up';
+  entry.progress = 0;
+  entry.speed = 0;
+  entry.lastBytes = 0;
+  entry.lastSpeedTime = Date.now();
+  entry.error = null;
+  renderList();
+  try {
+    if (entry.dest === 'tfiles' || entry.dest === 'sfiles') {
+      await uploadLocal(entry, idx);
+    } else {
+      await uploadFile(entry, idx);
+    }
+    entry.status = 'ok';
+    entry.error = null;
+    markDoneLocal(entry);
+    retryTouchCaches(entry);
+    setTimeout(() => removeEntry(entry), 1500);
+    if (MODE === 'print') refreshPrintFiles(true);
+    if (MODE === 'tfiles') refreshBrowse(true);
+    if (MODE === 'school') refreshExisting(true);
+    toast(t('uploadSuccess', { n: 1 }), 'ok');
+  } catch (e) {
+    if (e.message === 'CANCELLED') {
+      entry.status = 'cancelled';
+    } else if (e.message === 'LAN_DOWN') {
+      entry.status = 'queued';
+      entry.hold = false;
+      entry.error = null;
+      refreshLanBanner();
+      lanQueueTick();
+    } else {
+      entry.status = 'err';
+      entry.error = e.message || String(e);
+    }
+  }
+  renderList();
+}
+function retryAllFailed() {
+  const bad = files.filter((f) => f.status === 'err');
+  if (!bad.length) return;
+  (async () => {
+    for (const en of bad) {
+      if (files.indexOf(en) >= 0 && en.status === 'err') await runRetry(en);
+    }
+  })();
+}
+$('retryAllBtn').addEventListener('click', retryAllFailed);
+
+$('uploadBtn').addEventListener('click', async () => {
+  if (uploading) { appLog('warn', 'start clicked but an upload is already running'); return; }
+
+  if (MODE === 'print' || MODE === 'tfiles') {
+    const nm = sanitizePrinterName($('printerName').value);
+    if (!nm) {
+      appLog('warn', 'start blocked: ' + (MODE === 'tfiles' ? 'teacher name empty' : 'printer name empty'));
+      toast(t(MODE === 'tfiles' ? 'teacherRequired' : 'printNameRequired'), 'er');
+      $('printerName').classList.add('warn');
+      $('printerName').focus();
+      return;
+    }
+    if (!nameOk(nm)) {
+      appLog('warn', 'start blocked: name must be two words — ' + nm);
+      toast(t('nameTwoWords'), 'er');
+      $('printerName').classList.add('warn');
+      $('printerName').focus();
+      return;
+    }
+    if (MODE === 'tfiles' && (!SERVERS.length || !activeServer().url)) {
+      appLog('err', 'start blocked: no PC server configured (Teachers Files)');
+      toast(t('noServer'), 'er');
+      openSettings();
+      return;
+    }
+  } else {
+    if (!$('grade').value) { toast(t('gradeRequired'), 'er'); return; }
+    if (!$('subject').value) { toast(t('subjectRequired'), 'er'); return; }
+    if (!$('type').value) {
+      toast(t('typeRequired'), 'er');
+      $('type').classList.add('warn');
+      const pkT = document.getElementById('pickType'); if (pkT) pkT.classList.add('warn');
+      const cardT = document.getElementById('destCard'); if (cardT) cardT.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+  }
+  if (!files.some((f) => f.status === 'wait')) {
+    appLog('warn', 'start clicked but nothing is waiting' +
+      (files.some((f) => f.status === 'queued') ? ' — retrying queued files' : ''));
+    if (files.some((f) => f.status === 'queued')) lanQueueTick();
+    return;
+  }
+
+  cancelAllRequested = false;
+  uploading = true;
+  uploadActivity = Date.now();
+  updateUploadBtn();
+  appLog('info', 'upload start: ' + files.filter((f) => f.status === 'wait').length + ' file(s) → server ' + hostOf(activeServer().url || '') + ' · display=' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser'));
+
+  /* a manual tap is explicit consent: release any held (restored) files */
+  files.forEach((f) => { f.hold = false; });
+
+  /* stamp destination on all waiting entries */
+  for (const f of files) {
+    if (f.status !== 'wait') continue;
+    if (!(f.restored && f.ctxComplete)) {
+      const ctx = getContext();
+      Object.assign(f, {
+        dest: ctx.dest,
+        mode: ctx.mode,
+        printerName: ctx.printerName || '',
+        grade: ctx.grade || '', type: ctx.type || '', subject: ctx.subject || '',
+        subfolder: ctx.subfolder || '', notes: ctx.notes || '', suffix: ctx.suffix || '',
+        server: ctx.server || '', serverName: ctx.serverName || '', root: ctx.root || ''
+      });
+      f.ctxComplete = true;
+    }
+    if ((f.dest === 'tfiles' || f.dest === 'sfiles') && f.suffix && !f.finalName) {
+      f.finalName = applySuffixToName(f.name, f.suffix);
+    }
+    if (!f.uploadId) {
+      f.uploadId = await computeUploadId(f.file, f);
+    }
+    try {
+      await idbPut({
+        qid: f.qid,
+        name: f.name, size: f.size, mimeType: f.mimeType, lastModified: f.lastModified,
+        blob: f.file,
+        uploadId: f.uploadId,
+        ctxComplete: true,
+        dest: f.dest, mode: f.mode, printerName: f.printerName || '',
+        grade: f.grade || '', type: f.type || '', subject: f.subject || '',
+        subfolder: f.subfolder || '', notes: f.notes || '', suffix: f.suffix || '',
+        server: f.server || '', serverName: f.serverName || '', root: f.root || '',
+        finalName: f.finalName || '',
+        copyFolderIds: [],
+        addedAt: Date.now()
+      });
+    } catch (e) { /* best-effort */ }
+  }
+  renderList();
+
+  /* ── pre-flight: is the PC actually reachable? Fail fast with a clear
+     message instead of a silent hang that leaves rows on "Waiting". ── */
+  {
+    const firstWait = files.find((f) => f.status === 'wait');
+    if (firstWait && (firstWait.dest === 'tfiles' || firstWait.dest === 'sfiles')) {
+      const tgt = activeServer().url;
+      let alive = false;
+      try {
+        const r = await fetchTimeout(tgt + '/health?token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now(), 2500);
+        alive = !!(r && r.ok);
+      } catch (e) {}
+      if (!alive) {
+        appLog('err', 'pre-flight FAILED: ' + tgt + ' did not answer /health in 2.5 s — requeueing, trying failover');
+        toast(t('pcNotThere', { u: hostOf(tgt) }), 'er');
+        files.forEach((f) => { if (f.status === 'up') f.status = 'queued'; });
+        uploading = false;
+        updateUploadBtn();
+        renderList();
+        refreshLanBanner();
+        ensureBridgeServer(true);
+        lanQueueTick();
+        return;
+      }
+      appLog('info', 'pre-flight ok: ' + hostOf(tgt) + ' answered /health');
+    }
+  }
+
+  /* destination preview toast */
+  let pathStr = '';
+  if (MODE === 'print') {
+    pathStr = t('printFolderLabel') + ' / ' + sanitizePrinterName($('printerName').value);
+  } else if (MODE === 'tfiles') {
+    const sUrl = activeServer().url;
+    pathStr = '\\\\' + hostOf(sUrl) + '\\' + folderForServer(sUrl, 'teacher') + '\\' + sanitizePrinterName($('printerName').value);
+  } else if (MODE === 'sfiles') {
+    const sUrl = activeServer().url;
+    const sfold = folderForServer(sUrl, 'school');
+    const ty = $('type').value;
+    const sub = currentSubfolder();
+    const subPath = sub ? '\\' + sub : '';
+    const paths = [];
+    if (ty === 'level' || ty === 'both') paths.push('\\\\' + hostOf(sUrl) + '\\' + sfold + '\\' + $('grade').value + '\\' + $('subject').value + subPath);
+    if (ty === 'language' || ty === 'both') paths.push('\\\\' + hostOf(sUrl) + '\\' + sfold + '\\' + $('grade').value + 'L\\' + $('subject').value + subPath);
+    pathStr = paths.join('  +  ');
+  } else {
+    const ty = $('type').value;
+    const sub = currentSubfolder();
+    const subPath = sub ? '/' + sub : '';
+    const paths = [];
+    if (ty === 'level' || ty === 'both') paths.push($('grade').value + '/' + $('subject').value + subPath);
+    if (ty === 'language' || ty === 'both') paths.push($('grade').value + 'L/' + $('subject').value + subPath);
+    pathStr = paths.join('  +  ');
+  }
+  toast(t('uploadingTo', { paths: pathStr }), 'ok');
+
+  const queue = files.filter((f) => f.status === 'wait');
+  let ok = 0, fail = 0, cancelledCount = 0;
+  const savedCombos = new Set();
+  const touchedGrades = new Set();
+  const touchedPrintNames = new Set();
+
+  /* no "was uploaded before?" popup — it fired on every re-send and annoyed
+     everyone; the queue row already shows a small "sent before" note */
+
+  for (const entry of queue) {
+    if (cancelAllRequested) break;
+    if (entry.cancelled) continue;
+    if (entry.status !== 'wait') continue;
+    const idx = files.indexOf(entry);
+    if (idx === -1) continue;
+    entry.status = 'up';
+    entry.progress = entry.progress || 0;
+    entry.speed = 0;
+    entry.lastBytes = 0;
+    entry.lastSpeedTime = Date.now();
+    renderList();
+
+    try {
+      if (entry.dest === 'tfiles' || entry.dest === 'sfiles') {
+        await uploadLocal(entry, idx);
+      } else {
+        await uploadFile(entry, idx);
+      }
+      entry.status = 'ok';
+      entry.error = null;
+      ok++;
+      appLog('info', '✓ uploaded: ' + entry.name + ' (' + fmtSize(entry.size) + ') → ' + (entry.serverName || hostOf(entry.server || '') || 'server'));
+      markDoneLocal(entry);
+      if (entry.dest === 'print') {
+        if (entry.printerName) {
+          delete printFilesCache[entry.printerName];
+          touchedPrintNames.add(entry.printerName);
+        }
+      } else if (entry.grade) {
+        touchedGrades.add(entry.grade);
+        const combo = entry.grade + '|' + entry.subject + '|' + entry.type;
+        if (!savedCombos.has(combo)) {
+          savedCombos.add(combo);
+          addRecentChoice(entry.grade, entry.subject, entry.type);
+        }
+      }
+      setTimeout(() => removeEntry(entry), 1500);
+    } catch (e) {
+      if (e.message === 'CANCELLED') {
+        entry.status = 'cancelled';
+        cancelledCount++;
+        appLog('warn', 'cancelled: ' + entry.name);
+        renderList();
+        continue;
+      }
+      if (e.message === 'LAN_DOWN') {
+        entry.status = 'queued';
+        entry.error = null;
+        appLog('warn', 'LAN down / unreachable — requeued: ' + entry.name + ' (failover will retry)');
+        renderList();
+        refreshLanBanner();
+        lanQueueTick();
+        continue;
+      }
+      const check = (entry.dest === 'tfiles' || entry.dest === 'sfiles')
+        ? { exists: false }
+        : await checkUploadOnServer(entry.uploadId, metaFor(entry));
+      if (check && check.exists) {
+        entry.status = 'ok';
+        entry.fileId = check.fileId;
+        entry.url = check.url;
+        entry.progress = entry.size;
+        entry.alreadyThere = true;
+        ok++;
+        markDoneLocal(entry);
+        if (entry.dest === 'print') {
+          if (entry.printerName) {
+            delete printFilesCache[entry.printerName];
+            touchedPrintNames.add(entry.printerName);
+          }
+        } else if (entry.grade) {
+          touchedGrades.add(entry.grade);
+          const combo = entry.grade + '|' + entry.subject + '|' + entry.type;
+          if (!savedCombos.has(combo)) {
+            savedCombos.add(combo);
+            addRecentChoice(entry.grade, entry.subject, entry.type);
+          }
+        }
+        if (entry.qid) { try { await idbDel(entry.qid); } catch (e2) {} }
+        await finalizeCopies(entry);
+        setTimeout(() => removeEntry(entry), 1500);
+      } else {
+        entry.status = 'err';
+        entry.error = e.message || String(e);
+        fail++;
+        appLog('err', '✗ upload failed: ' + entry.name + ' — ' + entry.error);
+        toast(t('failedOne', { n: entry.name, e: entry.error }), 'er');
+      }
+    }
+    renderList();
+  }
+
+  uploading = false;
+  cancelAllRequested = false;
+  uploadActivity = Date.now();
+  updateUploadBtn();
+  appLog('info', 'upload batch done: ' + ok + ' ok, ' + fail + ' failed, ' + cancelledCount + ' cancelled');
+
+  touchedGrades.forEach((g) => { delete gradeFileCache[g]; });
+  if (MODE === 'school' && touchedGrades.has($('grade').value)) refreshExisting(true);
+  if (MODE === 'print') {
+    const currentName = sanitizePrinterName($('printerName').value);
+    if (touchedPrintNames.has(currentName)) delete printFilesCache[currentName];
+    refreshPrintFiles(true);
+  }
+  if (MODE === 'tfiles') refreshBrowse(true);
+
+  refreshLanBanner();
+
+  if (cancelledCount > 0 && ok === 0 && fail === 0) {
+    toast(t('uploadCancelled'), 'er');
+  } else if (fail === 0 && cancelledCount === 0) {
+    toast(t('uploadSuccess', { n: ok }), 'ok');
+  } else if (fail === 0) {
+    toast(t('uploadPartial', { n: ok, m: cancelledCount }), 'er');
+  } else {
+    toast(t('uploadPartial', { n: ok, m: fail }), 'er');
+  }
+});
+
+/* ───────── init ───────── */
+(async function init() {
+  loadTheme();
+  loadLang();
+  loadMode();
+  loadSuffixPref();
+  if (!handlePairPath()) handlePairHash();
+  GAS_URL = loadGasUrl();
+  $('printerName').value = loadPrinterName();
+  applyStaticTranslations();
+  updateDestination();
+  renderRecent();
+
+  $('gasLink').href = GAS_URL;
+
+  if (detectIOS()) {
+    let dismissed = false;
+    try { dismissed = JSON.parse(localStorage.getItem(LS_BANNERS) || '{}').ios === true; } catch (e) {}
+    if (!dismissed) {
+      showBanner('iosBanner', 'info', t('iosBanner'));
+      const b = $('iosBanner');
+      b.querySelector('.bclose').addEventListener('click', () => {
+        b.classList.add('hidden');
+        try {
+          const v = JSON.parse(localStorage.getItem(LS_BANNERS) || '{}');
+          v.ios = true;
+          localStorage.setItem(LS_BANNERS, JSON.stringify(v));
+        } catch (e) {}
+      });
+    }
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('SW registration failed:', err);
+    });
+  }
+
+  /* ── boot diagnostics: the first line of every session ── */
+  appLog('info', 'app opened v' + APP_VERSION + ' · mode=' + MODE +
+    ' · display=' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'standalone (installed PWA)' : 'browser tab') +
+    ' · lang=' + (document.documentElement.lang || 'en') +
+    ' · server=' + hostOf(ACTIVE_SERVER || ''));
+
+  /* ── PWA install pill: captures the native install prompt. Once the app is
+     installed, every QR scan / link opens straight in the app (standalone). ── */
+  {
+    let deferredInstall = null;
+    const pill = document.getElementById('installPill');
+    const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstall = e;
+      appLog('info', 'PWA install prompt available');
+      if (pill && !isStandalone()) pill.style.display = 'flex';
+    });
+    window.addEventListener('appinstalled', () => {
+      appLog('info', 'PWA installed ✓ — QR scans now open the app itself');
+      if (pill) pill.style.display = 'none';
+      deferredInstall = null;
+    });
+    if (pill) {
+      pill.addEventListener('click', async () => {
+        if (!deferredInstall) { toast(t('instA2hs'), 'ok'); return; }
+        deferredInstall.prompt();
+        try {
+          const choice = await deferredInstall.userChoice;
+          appLog('info', 'PWA install choice: ' + (choice && choice.outcome));
+        } catch (e) {}
+        deferredInstall = null;
+        pill.style.display = 'none';
+      });
+      if (isStandalone()) pill.style.display = 'none';
+    }
+  }
+
+  /* pick up files shared from Android (share target) */
+  await pickupSharedFiles();
+
+  /* restore interrupted queue */
+  await restorePending();
+  renderServerChips();
+  refreshLanBanner();
+  lanQueueTick();
+
+  /* load config from GAS */
+  try {
+    const res = await gasGet('action=config');
+    if (!res || !res.ok || !res.config) throw new Error((res && res.error) || 'bad config');
+    CFG = res.config;
+    $('folderName').textContent = MODE === 'print'
+      ? ico('printer') + t('printFolderLabel')
+      : (MODE === 'sfiles' ? ico('folder') + t('sfilesFolderLabel')
+        : (MODE === 'tfiles' ? ico('user') + t('tfilesFolderLabel') : ico('folder') + CFG.folderName));
+
+    const gSel = $('grade');
+    CFG.grades.forEach((g) => {
+      const o = document.createElement('option');
+      o.value = g.id; o.textContent = g.label;
+      gSel.appendChild(o);
+    });
+
+    /* restore last destination */
+    const lastPick = loadLastPick();
+    const recent = loadRecent();
+    let chosen = null;
+    if (lastPick && CFG.grades.some((g) => g.id === lastPick.grade)) {
+      const g = CFG.grades.find((x) => x.id === lastPick.grade);
+      if (g.subjects.includes(lastPick.subject)) chosen = lastPick;
+    }
+    if (!chosen && recent.length && CFG.grades.some((g) => g.id === recent[0].grade)) {
+      const g = CFG.grades.find((x) => x.id === recent[0].grade);
+      if (g.subjects.includes(recent[0].subject)) chosen = recent[0];
+    }
+    if (!chosen) chosen = { grade: CFG.grades[0] ? CFG.grades[0].id : 'J1', subject: CFG.grades[0] ? CFG.grades[0].subjects[0] : 'Arabic', type: '', subfolder: '' };
+
+    gSel.value = chosen.grade;
+    refreshSubjects(true);
+    $('subject').value = chosen.subject;
+    if (isBothSubject(chosen.subject)) $('type').value = 'both';
+    else if (chosen.type) $('type').value = chosen.type;
+    else $('type').value = '';
+    autoSetTypeForSubject({ keepSel: true });
+    buildSubfolderOptions(chosen.subfolder || '');
+    renderChipGroups();
+
+    applyMode();
+    updateDestination();
+    renderList();
+
+    const waitCount = files.filter((f) => f.status === 'wait').length;
+    if (waitCount > 0 && !window.__shareBannerShown) {
+      showBanner('shareBanner', 'ok', t('restoredN', { n: waitCount }));
+    }
+  } catch (err) {
+    const msg = (err && err.message) || t('unknownErr', { e: '' });
+    showBanner('errBanner', 'warn', t('configError', { e: msg }));
+    $('folderName').innerHTML = ico('alert') + t('configError', { e: '' }).replace(': ', '').trim();
+    applyMode();
+  }
+})();
