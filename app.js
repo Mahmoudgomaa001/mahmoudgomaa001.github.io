@@ -473,9 +473,6 @@ const T = {
     pairNoBridge: 'Cannot detect the PC address — type the PC IP in Settings below.',
     pairFollow: '✓ Connected: {n} — opening the folder here…',
     pairTip: 'Tip (Chrome): open the app on the phone → menu ⋮ → <b>Add to Home screen</b> → install. Then every scan opens the installed app itself — not a browser tab.',
-    pairAccLbl: 'Phone will log in as',
-    pairAccNew: 'Or type a new name…',
-    pairS2Acc: 'It logs your phone straight into “{n}” — nothing to type',
     showPc: 'Show PC (Wi-Fi) options',
     hidePc: 'Hide PC (Wi-Fi) options'
   },
@@ -720,9 +717,6 @@ const T = {
     pairNoBridge: 'تعذر معرفة عنوان الجهاز — اكتب IP الجهاز في الإعدادات بالأسفل.',
     pairFollow: '✓ تم الاتصال: {n} — جارٍ فتح المجلد هنا…',
     pairTip: 'نصيحة (كروم): افتح التطبيق على الهاتف ← القائمة ⋮ ← <b>إضافة إلى الشاشة الرئيسية</b> ← تثبيت. عندها كل مسح للرمز يفتح التطبيق المثبَّت نفسه — لا المتصفح.',
-    pairAccLbl: 'الهاتف سيدخل باسم',
-    pairAccNew: 'أو اكتب اسمًا جديدًا…',
-    pairS2Acc: 'يدخل هاتفك مباشرة باسم «{n}» — بدون كتابة أي شيء',
     showPc: 'إظهار خيارات الجهاز (واي فاي)',
     hidePc: 'إخفاء خيارات الجهاز (واي فاي)'
   }
@@ -1656,7 +1650,7 @@ function normalizeServer(v) {
   if (!/:\d{2,5}$/.test(v)) v += ':8080';
   return 'http://' + v;
 }
-function pairToApp(code, base, nonce, token, acc) {
+function pairToApp(code, base, nonce, token) {
   code = String(code || '').toUpperCase();
   window.__pairNonce = String(nonce || '').toUpperCase();
   /* clean the URL so a refresh does not re-run the pairing */
@@ -1677,13 +1671,6 @@ function pairToApp(code, base, nonce, token, acc) {
   MODE = 'tfiles';
   saveMode();
   setShowPc(true);
-  /* v22: the QR carries the account (acc=…) — scanning logs the phone
-     straight into it, overriding any account left over on this phone */
-  const accName = normPersonName(sanitizePrinterName(acc || ''));
-  if (accName) {
-    $('printerName').value = accName;
-    saveTeacher(accName);
-  }
   setTimeout(async () => {
     try {
       /* PC "follow" link (tn/tp from pair.html): put this browser in the same
@@ -1739,10 +1726,8 @@ function handlePairHash() {
   /* tn/tp: PC "follow" link from pair.html — land on the same teacher folder the phone opened */
   const tn = get('tn');
   const tp = get('tp');
-  /* acc: v22 QR links carry the account — the phone logs straight into it */
-  const acc = get('acc');
-  if (!sv && !code && !tn && !acc) return false;
-  pairToApp(code, sv, get('nt'), tk, acc);
+  if (!sv && !code && !tn) return false;
+  pairToApp(code, sv, get('nt'), tk);
   if (tn) window.__pairTeacher = { name: tn, path: tp || '' };
   return true;
 }
@@ -2503,16 +2488,55 @@ function refreshExisting(force) {
 
 /* ───────── existing files (print) ───────── */
 function renderPrintList(name, data, sourceKind) {
-  const list = sortTs((data && data.files) || (data && data.data && data.data.files) || [], (f) => f.ts || 0);
-  const noLinks = list.length > 0 && !list.some((f) => f.url || f.dl);
+  const files = sortTs((data && data.files) || (data && data.data && data.data.files) || [], (f) => f.ts || 0);
+  const subs = (data && data.subs) || (data && data.data && data.data.subs) || [];
+  const total = files.length + subs.reduce((s, x) => s + (x.files || []).length, 0);
+  const noLinks = total > 0 &&
+    !files.concat.apply(files, subs.map((s) => s.files || [])).some((f) => f.url || f.dl);
   $('printFilesSummary').textContent =
-    (list.length ? t('printFilesIn', { n: name, c: list.length }) : t('printFilesHere', { n: name }));
+    (total ? t('printFilesIn', { n: name, c: total }) : t('printFilesHere', { n: name }));
   setBadge('printFilesBadge', sourceKind || 'live');
-  if (!list.length) {
+  if (!total) {
     $('printFilesList').innerHTML = '<div class="empty">' + t('noPrintFiles') + '</div>';
     return;
   }
-  $('printFilesList').innerHTML = (noLinks ? '<div class="server-note">' + t('linksNeedUpdate') + '</div>' : '') + list.map((f) => renderFileRow(f)).join('');
+  let html = noLinks ? '<div class="server-note">' + t('linksNeedUpdate') + '</div>' : '';
+  if (subs.length) {
+    /* the "Print Requests" account: tree of every teacher folder, expandable */
+    const arrowChar = LANG === 'ar' ? '◀' : '▶';
+    html += '<div class="tree-section">' +
+      '<div class="tree-header expanded" data-hdr>' +
+      '<span class="arrow">' + arrowChar + '</span>' +
+      '<span class="ficon">' + ico('folder') + '</span>' +
+      '<span class="tname">' + escapeHtml(name) + '</span>' +
+      '<span class="tcount">' + total + '</span></div>' +
+      '<div class="tree-children expanded">';
+    files.forEach((f) => { html += renderFileRow(f); });
+    subs.forEach((sub) => {
+      const sf = sortTs(sub.files || [], (x) => x.ts || 0);
+      html += '<div class="tree-section">' +
+        '<div class="tree-header" data-hdr>' +
+        '<span class="arrow">' + arrowChar + '</span>' +
+        '<span class="ficon">' + ico('user') + '</span>' +
+        '<span class="tname">' + escapeHtml(sub.name) + '</span>' +
+        '<span class="tcount">' + sf.length + '</span></div>' +
+        '<div class="tree-children">';
+      sf.forEach((f) => { html += renderFileRow(f); });
+      html += '</div></div>';
+    });
+    html += '</div></div>';
+  } else {
+    html += files.map((f) => renderFileRow(f)).join('');
+  }
+  $('printFilesList').innerHTML = html;
+  $('printFilesList').querySelectorAll('[data-hdr]').forEach((hdr) => {
+    hdr.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hdr.classList.toggle('expanded');
+      const next = hdr.nextElementSibling;
+      if (next) next.classList.toggle('expanded');
+    });
+  });
 }
 
 function refreshPrintFiles(force) {
@@ -2538,7 +2562,7 @@ function refreshPrintFiles(force) {
     return printInFlight;
   })()
     .then((res) => {
-      printFilesCache[name] = { files: res.files || [], exists: !!res.exists };
+      printFilesCache[name] = { files: res.files || [], subs: res.subs || [], exists: !!res.exists };
       if (sanitizePrinterName($('printerName').value) === name) renderPrintList(name, printFilesCache[name], 'live');
     })
     .catch(() => {
@@ -3345,7 +3369,7 @@ function pairApplyText() {
   $('pairTtl').textContent = t('pairTtl');
   $('pairSub').textContent = t('pairSub');
   $('pairS1').textContent = t('pairS1');
-  $('pairS2').textContent = pairAcc ? t('pairS2Acc', { n: pairAcc }) : t('pairS2');
+  $('pairS2').textContent = t('pairS2');
   $('pairS3').textContent = t('pairS3');
   $('pairFoot').textContent = t('pairFoot');
   $('pairAdvBtnLbl').textContent = t('pairAdvBtn');
@@ -3355,62 +3379,18 @@ function pairApplyText() {
   $('pairAdvNote').textContent = t('pairSaved');
   $('pcOpenLbl').textContent = t('pairPcOpen');
   $('pairTip').innerHTML = t('pairTip');
-  $('pairAccLbl').textContent = t('pairAccLbl');
-  $('pairAccIn').placeholder = t('pairAccNew');
 }
-/* ── v22: the QR carries the account name, so scanning ALWAYS logs the phone
-   straight into that account — no typing, no "wrong account" leftovers.
-   The chips come from the accounts already used on this PC; picking one also
-   logs THIS PC into it, so the PC and the QR always agree. ── */
-let pairAcc = '';
-function pairAccounts() {
-  const names = [];
-  const cur = sanitizePrinterName($('printerName').value);
-  if (cur) names.push(cur);
-  const m = otaMap();
-  Object.keys(m).forEach((k) => {
-    const nm = sanitizePrinterName((m[k] && m[k].name) || '');
-    if (nm && !names.includes(nm)) names.push(nm);
-  });
-  return names.slice(0, 6);
-}
-function renderPairAccChips() {
-  const box = $('pairAccChips');
-  const names = pairAccounts();
-  if (pairAcc && !names.includes(pairAcc)) names.unshift(pairAcc);
-  let h = '';
-  names.forEach((nm) => {
-    h += '<button class="chip' + (nm === pairAcc ? ' on' : '') + '" data-acc="' + escapeHtml(nm) + '" type="button">' +
-      ico('user') + escapeHtml(nm) + '</button>';
-  });
-  box.innerHTML = h;
-  box.querySelectorAll('.chip').forEach((b) => {
-    b.addEventListener('click', () => selectPairAcc(b.dataset.acc));
-  });
-}
-function selectPairAcc(nm) {
-  nm = normPersonName(String(nm || ''));
-  pairAcc = nm;
-  if (nm) {
-    /* log this PC into the same account — PC and QR always agree */
-    $('printerName').value = nm;
-    saveTeacher(nm);
-    updateNameUI();
-    updateDestination();
-    issueOta();
-  }
-  renderPairAccChips();
-  pairApplyText();
-  paintPairQr();
-}
+/* v23: NO accounts in the QR and no account list in the modal. The phone owns
+   its own account: it logs in with the name already saved on that phone (the
+   owner typed it there once). Nobody can pick someone else's account from a
+   list, so nobody can open another teacher's folder by scanning a QR. */
 function pairPwaBase() {
   const b = ($('pairPwa').value || '').trim().replace(/\/+$/, '');
   return /^https?:\/\//i.test(b) ? b : PAIR_DEF_PWA;
 }
 function pairQrLink() {
   return pairPwaBase() + '/#srv=' + encodeURIComponent(pairServer) +
-    '&tk=' + encodeURIComponent(($('pairTk').value || DEFAULT_TOKEN).trim()) +
-    (pairAcc ? '&acc=' + encodeURIComponent(pairAcc) : '');
+    '&tk=' + encodeURIComponent(($('pairTk').value || DEFAULT_TOKEN).trim());
 }
 function paintPairQr() {
   const ll = $('pairLanLine'), svgHost = $('qrsvg'), msg = $('pairMsg');
@@ -3511,10 +3491,7 @@ async function openPairModal() {
   pairOpen = true;
   pairFollowed = false;
   pairSince = Date.now();   /* only follow events that happen AFTER the user opened the modal */
-  pairAcc = sanitizePrinterName($('printerName').value);   /* set BEFORE any text/QR is rendered */
   pairApplyText();
-  renderPairAccChips();
-  $('pairAccIn').value = '';
   $('pairTk').value = pairLs(LS_PAIR_TOKEN) || TOKEN;
   $('pairPwa').value = pairLs(LS_PAIR_PWA) || PAIR_DEF_PWA;
   $('pairLanIn').value = pairLs(LS_PAIR_LAN);
@@ -3545,15 +3522,6 @@ $('pairAdvBtn').addEventListener('click', () => {
     resolvePairServer();
   });
 });
-function pairAccInputDone() {
-  const v = $('pairAccIn').value;
-  if (v && v.trim()) selectPairAcc(v);
-  $('pairAccIn').value = '';
-}
-$('pairAccIn').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); pairAccInputDone(); $('pairAccIn').blur(); }
-});
-$('pairAccIn').addEventListener('change', pairAccInputDone);
 /* ── PC failover: if this browser IS the bridge app (http://…:8080) but the
    active server points somewhere unreachable (e.g. rls.local from an earlier
    https visit), switch to This PC so uploads work from this browser too ── */

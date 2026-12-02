@@ -7,7 +7,7 @@
 
 const SHARE_DB_NAME = 'watodrive-share-db';   // same DB as previous version -> pending shares survive updates
 const SHARE_STORE   = 'pending-files';
-const CACHE_NAME    = 'rls-pwa-shell-v32';
+const CACHE_NAME    = 'rls-pwa-shell-v33';
 
 const SHELL_ASSETS = [
   '/',

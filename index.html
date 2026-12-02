@@ -843,15 +843,6 @@
   .pc-toggle .ic{width:16px;height:16px;color:var(--t2);flex-shrink:0}
   .pc-toggle:active{transform:scale(.985);background:var(--b2)}
   .pc-toggle:hover{color:var(--t0);border-color:var(--bd2)}
-
-  /* ── v22: account picker inside the pair modal — the QR carries the account,
-     so scanning always logs the phone straight into it ── */
-  .pair-acc{margin-top:14px}
-  .pair-acc label{display:block;font-size:11px;font-weight:700;color:var(--t2);
-    text-transform:uppercase;letter-spacing:.07em;margin:0 0 7px}
-  .pair-acc .chips{padding-bottom:4px}
-  .pair-acc .chip{min-height:36px;padding:6px 13px;font-size:12.5px}
-  .pair-acc input{min-height:42px;font-size:14px;border-radius:10px}
 </style>
 </head>
 <body>
@@ -1265,11 +1256,6 @@
           </div>
           <button class="bclose" id="pairClose" type="button">✕</button>
         </div>
-        <div class="pair-acc">
-          <label id="pairAccLbl">Phone will log in as</label>
-          <div class="chips" id="pairAccChips"></div>
-          <input type="text" id="pairAccIn" placeholder="Or type a new name" autocomplete="off" spellcheck="false">
-        </div>
         <div class="pair-qr" id="pairQrWrap"><div id="qrsvg"></div></div>
         <div class="pair-lan" id="pairLanLine"></div>
         <div class="pair-steps">
@@ -1302,6 +1288,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=32"></script>
+<script src="/app.js?v=33"></script>
 </body>
 </html>
