@@ -91,6 +91,7 @@ const LS_SUFFIX     = 'rls_pwa_suffix_v1';
 const LS_LANG       = 'rls_pwa_lang_v1';
 const LS_THEME      = 'rls_pwa_theme_v1';
 const LS_MODE       = 'rls_pwa_mode_v1';
+const LS_TEACHER    = 'rls_pwa_teacher_v1';   /* was missing: saveTeacher() silently threw and never saved */
 const LS_PRINTER    = 'rls_pwa_printer_v1';
 const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
@@ -369,6 +370,8 @@ const T = {
     printPathPlaceholder: '(your name)',
     printDropTitle: 'Tap to add files to print',
     printDropDesc: 'or drag & drop · any size · any type',
+    dropTitleTf: 'Tap here to add your files',
+    step2Tf: 'Add your files',
     printFilesHere: "Files in {n}'s folder",
     printFilesIn: "Files in {n}'s folder ({c})",
     noPrintFiles: 'Nothing here yet — upload something!',
@@ -445,7 +448,36 @@ const T = {
     gasLink: 'the RLS web app',
     langToggle: 'ع',
     sessionExpired: 'Upload session expired — restarting upload of {n}.',
-    unknownErr: 'Something went wrong: {e}'
+    unknownErr: 'Something went wrong: {e}',
+    /* v21: focus mode + pair modal */
+    focusTitle: 'Focus mode',
+    focusOn: 'Focus on send & download',
+    focusOff: 'Focus off',
+    focusHint: 'Focus mode — only Send and Download are shown. Your files go to the folder shown above.',
+    focusExit: 'Exit focus',
+    focusAuto: 'Focus mode is on — only Send & Download are shown.',
+    pairTtl: 'Link your phone',
+    pairSub: 'Scan with the RLS app — you are logged in',
+    pairS1: 'Open the RLS app on your phone and scan this QR',
+    pairS2: 'It opens straight on your own Teacher Files folder',
+    pairS3: 'Send files from WhatsApp or the app — they land in your folder on this PC',
+    pairFoot: 'No teacher names here. Each teacher scans with their own phone and lands in their own folder.',
+    pairAdvBtn: 'Settings',
+    pairLblToken: 'Bridge token',
+    pairLblPwa: 'App URL (the PWA)',
+    pairLblLan: 'PC address — just the IP is fine (e.g. 192.168.1.220)',
+    pairSaved: 'Saved on this PC automatically.',
+    pairPcOpen: 'Open the PC copy',
+    pairPcShow: 'Phone connects to: {u}',
+    pairWarnLocal: 'This PC address is localhost — phones cannot use it. Type the PC IP in Settings below.',
+    pairNoBridge: 'Cannot detect the PC address — type the PC IP in Settings below.',
+    pairFollow: '✓ Connected: {n} — opening the folder here…',
+    pairTip: 'Tip (Chrome): open the app on the phone → menu ⋮ → <b>Add to Home screen</b> → install. Then every scan opens the installed app itself — not a browser tab.',
+    pairAccLbl: 'Phone will log in as',
+    pairAccNew: 'Or type a new name…',
+    pairS2Acc: 'It logs your phone straight into “{n}” — nothing to type',
+    showPc: 'Show PC (Wi-Fi) options',
+    hidePc: 'Hide PC (Wi-Fi) options'
   },
   ar: {
     appTitle: 'RLS Uploader',
@@ -643,6 +675,8 @@ const T = {
     printPathPlaceholder: '(اسمك)',
     printDropTitle: 'اضغط لإضافة ملفات للطباعة',
     printDropDesc: 'أو اسحب وأفلت · أي حجم · أي نوع',
+    dropTitleTf: 'اضغط هنا لإضافة ملفاتك',
+    step2Tf: 'أضف ملفاتك',
     printFilesHere: 'ملفات {n}',
     printFilesIn: 'ملفات {n} ({c})',
     noPrintFiles: 'لا توجد ملفات بعد — ابدأ بالرفع!',
@@ -661,7 +695,36 @@ const T = {
     gasLink: 'تطبيق RLS على الويب',
     langToggle: 'EN',
     sessionExpired: 'انتهت جلسة الرفع — إعادة رفع {n}.',
-    unknownErr: 'حدث خطأ ما: {e}'
+    unknownErr: 'حدث خطأ ما: {e}',
+    /* v21: وضع التركيز + نافذة الاقتران */
+    focusTitle: 'وضع التركيز',
+    focusOn: 'التركيز على الإرسال والتنزيل',
+    focusOff: 'إيقاف التركيز',
+    focusHint: 'وضع التركيز — يظهر الإرسال والتنزيل فقط. ملفاتك تذهب إلى المجلد الموضح بالأعلى.',
+    focusExit: 'إيقاف',
+    focusAuto: 'وضع التركيز مفعّل — الإرسال والتنزيل فقط.',
+    pairTtl: 'ربط الهاتف',
+    pairSub: 'امسح بتطبيق RLS — تدخل تلقائيًا',
+    pairS1: 'افتح تطبيق RLS على هاتفك وامسح هذا الرمز',
+    pairS2: 'يفتح مباشرة على مجلد ملفات المعلم الخاص بك',
+    pairS3: 'أرسل الملفات من واتساب أو التطبيق — تصل إلى مجلدك على هذا الجهاز',
+    pairFoot: 'لا حاجة لكتابة أسماء هنا. كل معلم يمسح بهاتفه ويدخل مجلده.',
+    pairAdvBtn: 'الإعدادات',
+    pairLblToken: 'رمز الجسر (Token)',
+    pairLblPwa: 'رابط التطبيق (PWA)',
+    pairLblLan: 'عنوان الجهاز — يكفي الـ IP (مثل 192.168.1.220)',
+    pairSaved: 'يُحفظ تلقائيًا على هذا الجهاز.',
+    pairPcOpen: 'افتح نسخة الجهاز',
+    pairPcShow: 'الهاتف يتصل بـ: {u}',
+    pairWarnLocal: 'عنوان الجهاز localhost — الهواتف لا تستطيع استخدامه. اكتب IP الجهاز في الإعدادات بالأسفل.',
+    pairNoBridge: 'تعذر معرفة عنوان الجهاز — اكتب IP الجهاز في الإعدادات بالأسفل.',
+    pairFollow: '✓ تم الاتصال: {n} — جارٍ فتح المجلد هنا…',
+    pairTip: 'نصيحة (كروم): افتح التطبيق على الهاتف ← القائمة ⋮ ← <b>إضافة إلى الشاشة الرئيسية</b> ← تثبيت. عندها كل مسح للرمز يفتح التطبيق المثبَّت نفسه — لا المتصفح.',
+    pairAccLbl: 'الهاتف سيدخل باسم',
+    pairAccNew: 'أو اكتب اسمًا جديدًا…',
+    pairS2Acc: 'يدخل هاتفك مباشرة باسم «{n}» — بدون كتابة أي شيء',
+    showPc: 'إظهار خيارات الجهاز (واي فاي)',
+    hidePc: 'إخفاء خيارات الجهاز (واي فاي)'
   }
 };
 
@@ -825,6 +888,7 @@ function applyStaticTranslations() {
   $('modeSubPrint').textContent = t('modeSubDrive');
   $('modeSubTfiles').textContent = t('modeSubPc');
   $('modeSubSfiles').textContent = t('modeSubPc');
+  applyShowPc();
   renderChipGroups();
   $('wizDestLbl').textContent = t('wizDest');
   $('clearDoneLbl').textContent = t('clearDone');
@@ -888,6 +952,78 @@ function applyStaticTranslations() {
   updatePathPreview();
 }
 
+/* ───────── v21: header folder chip — always shows WHERE files go ───────── */
+function updateFolderChip() {
+  const el = $('folderName');
+  if (!el) return;
+  const nm = sanitizePrinterName($('printerName').value);
+  const srv = activeServer();
+  const host = srv && srv.url ? hostOf(srv.url) : '';
+  if (MODE === 'school') {
+    if (CFG) el.innerHTML = ico('cloud') + escapeHtml(CFG.folderName);
+  } else if (MODE === 'sfiles') {
+    el.innerHTML = ico('folder') + escapeHtml(t('sfilesFolderLabel') + (host ? ' · ' + host : ''));
+  } else if (MODE === 'print') {
+    el.innerHTML = ico('printer') + escapeHtml(t('printFolderLabel') + (nm ? ' · ' + nm : ''));
+  } else if (MODE === 'tfiles') {
+    el.innerHTML = ico('user') + escapeHtml(t('tfilesFolderLabel') + (nm ? ' · ' + nm : '') + (host ? ' · ' + host : ''));
+  }
+}
+
+/* ───────── v21: focus mode — upload/download only, distractions hidden ─────────
+   Teachers land in their own folder from a QR scan and only ever send or
+   download files; everything else (destination pickers, portal, quick picks,
+   code entry…) collapses away. Exit with the target button or the Exit pill. */
+const LS_FOCUS = 'rls_pwa_focus_v1';
+let FOCUS = false;
+function loadFocus() {
+  try { FOCUS = localStorage.getItem(LS_FOCUS) === '1'; } catch (e) {}
+  applyFocus();
+}
+function applyFocus() {
+  document.body.classList.toggle('focus-mode', FOCUS);
+  const fb = $('focusBtn');
+  if (fb) {
+    fb.classList.toggle('on', FOCUS);
+    fb.title = FOCUS ? t('focusOff') : t('focusOn');
+  }
+  const hint = $('focusHint');
+  if (hint) hint.textContent = t('focusHint');
+  const ex = $('focusExit');
+  if (ex) ex.textContent = t('focusExit');
+}
+function setFocus(on, quiet) {
+  FOCUS = !!on;
+  try { localStorage.setItem(LS_FOCUS, FOCUS ? '1' : '0'); } catch (e) {}
+  applyFocus();
+  if (!quiet) toast(FOCUS ? t('focusOn') : t('focusOff'), FOCUS ? 'ok' : '');
+}
+$('focusBtn').addEventListener('click', () => setFocus(!FOCUS));
+$('focusExit').addEventListener('click', () => setFocus(false));
+
+/* ───────── v22: PC (Wi-Fi) destinations hidden by default ─────────
+   Internet-only users see just School Data + Print; Teacher/School Files
+   appear behind a "Show PC options" toggle. Pairing or landing in a PC mode
+   switches it on automatically, and the choice is remembered. */
+const LS_SHOWPC = 'rls_pwa_showpc_v1';
+let SHOW_PC = false;
+function loadShowPc() {
+  try { SHOW_PC = localStorage.getItem(LS_SHOWPC) === '1'; } catch (e) {}
+  if (MODE === 'tfiles' || MODE === 'sfiles') SHOW_PC = true;   // never trap a PC mode
+  applyShowPc();
+}
+function applyShowPc() {
+  document.body.classList.toggle('pc-hidden', !SHOW_PC);
+  const lbl = $('pcToggleLbl');
+  if (lbl) lbl.textContent = t(SHOW_PC ? 'hidePc' : 'showPc');
+}
+function setShowPc(on) {
+  SHOW_PC = !!on;
+  try { localStorage.setItem(LS_SHOWPC, SHOW_PC ? '1' : '0'); } catch (e) {}
+  applyShowPc();
+}
+$('pcToggleBtn').addEventListener('click', () => setShowPc(!SHOW_PC));
+
 /* ───────── mode ───────── */
 function loadMode() {
   try {
@@ -909,7 +1045,7 @@ function applyMode() {
   });
 
   if (MODE === 'school') {
-    if (CFG) $('folderName').innerHTML = ico('cloud') + CFG.folderName;
+    updateFolderChip();
     $('existingSection').style.display = (CFG && CFG.showExisting) ? 'block' : 'none';
     $('dropIco').innerHTML = ico('book');
     $('dropTitle').textContent = t('dropTitle');
@@ -918,7 +1054,7 @@ function applyMode() {
     $('step3Lbl').textContent = t('step3');
     refreshExisting(false);
   } else if (MODE === 'sfiles') {
-    $('folderName').innerHTML = ico('folder') + t('sfilesFolderLabel');
+    updateFolderChip();
     $('existingSection').style.display = 'none';
     $('dropIco').innerHTML = ico('folder');
     $('dropTitle').textContent = t('dropTitle');
@@ -926,7 +1062,7 @@ function applyMode() {
     $('step2Lbl').textContent = t('step2');
     $('step3Lbl').textContent = t('step3');
   } else if (MODE === 'print') {
-    $('folderName').innerHTML = ico('printer') + t('printFolderLabel');
+    updateFolderChip();
     $('dropIco').innerHTML = ico('printer');
     $('dropTitle').textContent = t('printDropTitle');
     $('dropDesc').textContent = t('printDropDesc');
@@ -934,11 +1070,11 @@ function applyMode() {
     $('step3Lbl').textContent = t('step3Print');
     refreshPrintFiles(false);
   } else if (MODE === 'tfiles') {
-    $('folderName').innerHTML = ico('user') + t('tfilesFolderLabel');
+    updateFolderChip();
     $('dropIco').innerHTML = ico('user');
-    $('dropTitle').textContent = t('printDropTitle');
-    $('dropDesc').textContent = t('printDropDesc');
-    $('step2Lbl').textContent = t('step2Print');
+    $('dropTitle').textContent = t('dropTitleTf');
+    $('dropDesc').textContent = t('dropDesc');
+    $('step2Lbl').textContent = t('step2Tf');
     $('step3Lbl').textContent = t('step3Print');
     $('printFilesSection').style.display = 'none';
     refreshBrowse(false);
@@ -1290,6 +1426,7 @@ function updateNameUI() {
   $('printerName').classList.toggle('warn', raw.length > 0 && (!clean || !nameOk(raw)));
   const nh = document.getElementById('nameHint');
   if (nh) nh.style.display = (raw.length > 0 && !nameOk(raw)) ? 'flex' : 'none';
+  updateFolderChip();
 }
 function updatePathPreview() {
   const clean = sanitizePrinterName($('printerName').value);
@@ -1455,6 +1592,7 @@ function showOta(code) {
   chip.style.display = 'flex';
 }
 async function issueOta() {
+  if (pairOpen) return;   /* pairing modal is up: this page must not record pair events */
   const nm = sanitizePrinterName($('printerName').value);
   const base = browseBase();
   if (MODE !== 'tfiles' || !nm || !base) { showOta(null); return; }
@@ -1518,7 +1656,7 @@ function normalizeServer(v) {
   if (!/:\d{2,5}$/.test(v)) v += ':8080';
   return 'http://' + v;
 }
-function pairToApp(code, base, nonce, token) {
+function pairToApp(code, base, nonce, token, acc) {
   code = String(code || '').toUpperCase();
   window.__pairNonce = String(nonce || '').toUpperCase();
   /* clean the URL so a refresh does not re-run the pairing */
@@ -1538,6 +1676,14 @@ function pairToApp(code, base, nonce, token) {
   const crossHttp = location.protocol === 'https:' && base && base.indexOf('http://') === 0;
   MODE = 'tfiles';
   saveMode();
+  setShowPc(true);
+  /* v22: the QR carries the account (acc=…) — scanning logs the phone
+     straight into it, overriding any account left over on this phone */
+  const accName = normPersonName(sanitizePrinterName(acc || ''));
+  if (accName) {
+    $('printerName').value = accName;
+    saveTeacher(accName);
+  }
   setTimeout(async () => {
     try {
       /* PC "follow" link (tn/tp from pair.html): put this browser in the same
@@ -1550,6 +1696,8 @@ function pairToApp(code, base, nonce, token) {
       }
       applyMode();
       renderServerChips();
+      /* a scanned teacher only ever sends/downloads — start in focus mode */
+      setFocus(true, true);
       /* https app -> http PC: test it. Works if the browser allows it; otherwise offer the school copy */
       if (crossHttp) {
         let reach = false;
@@ -1591,8 +1739,10 @@ function handlePairHash() {
   /* tn/tp: PC "follow" link from pair.html — land on the same teacher folder the phone opened */
   const tn = get('tn');
   const tp = get('tp');
-  if (!sv && !code && !tn) return false;
-  pairToApp(code, sv, get('nt'), tk);
+  /* acc: v22 QR links carry the account — the phone logs straight into it */
+  const acc = get('acc');
+  if (!sv && !code && !tn && !acc) return false;
+  pairToApp(code, sv, get('nt'), tk, acc);
   if (tn) window.__pairTeacher = { name: tn, path: tp || '' };
   return true;
 }
@@ -1602,7 +1752,7 @@ function showPairFallback(base, code, token) {
   const d = document.createElement('div');
   d.id = 'pairFb';
   d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:60;' +
-    'background:var(--card);border:1px solid rgba(59,130,246,.55);border-radius:16px;padding:14px;' +
+    'background:var(--b3);border:1px solid rgba(59,130,246,.55);border-radius:16px;padding:14px;' +
     'box-shadow:0 12px 34px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto';
   const msg = document.createElement('div');
   msg.style.cssText = 'font-size:13.5px;color:var(--t1);line-height:1.55';
@@ -2979,7 +3129,7 @@ function browseListUrl(bg) {
   return browseBase() + '/list?root=' + encodeURIComponent(browseRoot) +
     '&sub=' + encodeURIComponent(browseSub()) +
     '&path=' + encodeURIComponent(browseQueryPath()) + '&token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now() +
-    (bg ? '&bg=1' : '');
+    ((bg || pairOpen) ? '&bg=1' : '');
 }
 function browseFileUrl(name) {
   return browseBase() + '/file?root=' + encodeURIComponent(browseRoot) +
@@ -3178,11 +3328,232 @@ async function autoRefreshTick() {
 }
 setInterval(autoRefreshTick, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoRefreshTick(); });
-/* ── back to the QR pairing screen (served by the bridge itself) ── */
-{
-  const pb = document.getElementById('pairBtn');
-  if (pb) pb.addEventListener('click', () => { location.href = 'pair.html'; });
+/* ── v21: QR pairing modal — the old pair.html page is now a modal inside
+   the app. Shows the QR for the phone, polls /pairstatus, and when a phone
+   pairs it applies the pairing right here (no page hop, no redirect). ── */
+const PAIR_DEF_PWA = 'https://mahmoudgomaa001.github.io';
+const LS_PAIR_TOKEN = 'rls_pair_token', LS_PAIR_PWA = 'rls_pair_pwa', LS_PAIR_LAN = 'rls_pair_lan';
+let pairOpen = false, pairServer = '', pairTimer = null, pairSince = 0, pairFollowed = false;
+function pairLs(k, v) {
+  try {
+    if (v === undefined) return localStorage.getItem(k) || '';
+    localStorage.setItem(k, v);
+  } catch (e) {}
+  return '';
 }
+function pairApplyText() {
+  $('pairTtl').textContent = t('pairTtl');
+  $('pairSub').textContent = t('pairSub');
+  $('pairS1').textContent = t('pairS1');
+  $('pairS2').textContent = pairAcc ? t('pairS2Acc', { n: pairAcc }) : t('pairS2');
+  $('pairS3').textContent = t('pairS3');
+  $('pairFoot').textContent = t('pairFoot');
+  $('pairAdvBtnLbl').textContent = t('pairAdvBtn');
+  $('pairLblToken').textContent = t('pairLblToken');
+  $('pairLblPwa').textContent = t('pairLblPwa');
+  $('pairLblLan').textContent = t('pairLblLan');
+  $('pairAdvNote').textContent = t('pairSaved');
+  $('pcOpenLbl').textContent = t('pairPcOpen');
+  $('pairTip').innerHTML = t('pairTip');
+  $('pairAccLbl').textContent = t('pairAccLbl');
+  $('pairAccIn').placeholder = t('pairAccNew');
+}
+/* ── v22: the QR carries the account name, so scanning ALWAYS logs the phone
+   straight into that account — no typing, no "wrong account" leftovers.
+   The chips come from the accounts already used on this PC; picking one also
+   logs THIS PC into it, so the PC and the QR always agree. ── */
+let pairAcc = '';
+function pairAccounts() {
+  const names = [];
+  const cur = sanitizePrinterName($('printerName').value);
+  if (cur) names.push(cur);
+  const m = otaMap();
+  Object.keys(m).forEach((k) => {
+    const nm = sanitizePrinterName((m[k] && m[k].name) || '');
+    if (nm && !names.includes(nm)) names.push(nm);
+  });
+  return names.slice(0, 6);
+}
+function renderPairAccChips() {
+  const box = $('pairAccChips');
+  const names = pairAccounts();
+  if (pairAcc && !names.includes(pairAcc)) names.unshift(pairAcc);
+  let h = '';
+  names.forEach((nm) => {
+    h += '<button class="chip' + (nm === pairAcc ? ' on' : '') + '" data-acc="' + escapeHtml(nm) + '" type="button">' +
+      ico('user') + escapeHtml(nm) + '</button>';
+  });
+  box.innerHTML = h;
+  box.querySelectorAll('.chip').forEach((b) => {
+    b.addEventListener('click', () => selectPairAcc(b.dataset.acc));
+  });
+}
+function selectPairAcc(nm) {
+  nm = normPersonName(String(nm || ''));
+  pairAcc = nm;
+  if (nm) {
+    /* log this PC into the same account — PC and QR always agree */
+    $('printerName').value = nm;
+    saveTeacher(nm);
+    updateNameUI();
+    updateDestination();
+    issueOta();
+  }
+  renderPairAccChips();
+  pairApplyText();
+  paintPairQr();
+}
+function pairPwaBase() {
+  const b = ($('pairPwa').value || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\//i.test(b) ? b : PAIR_DEF_PWA;
+}
+function pairQrLink() {
+  return pairPwaBase() + '/#srv=' + encodeURIComponent(pairServer) +
+    '&tk=' + encodeURIComponent(($('pairTk').value || DEFAULT_TOKEN).trim()) +
+    (pairAcc ? '&acc=' + encodeURIComponent(pairAcc) : '');
+}
+function paintPairQr() {
+  const ll = $('pairLanLine'), svgHost = $('qrsvg'), msg = $('pairMsg');
+  if (!pairServer) {
+    svgHost.innerHTML = '';
+    ll.textContent = t('pairNoBridge');
+    ll.classList.add('warn');
+    $('pcOpen').style.display = 'none';
+    return;
+  }
+  msg.textContent = '';
+  msg.classList.remove('err');
+  $('pcOpen').style.display = 'inline-flex';
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(pairQrLink()); qr.make();
+    svgHost.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 0 });
+    const w = $('pairQrWrap');
+    w.classList.remove('fade'); void w.offsetWidth; w.classList.add('fade');
+  } catch (e) { svgHost.innerHTML = ''; }
+  if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(pairServer)) {
+    ll.textContent = t('pairWarnLocal');
+    ll.classList.add('warn');
+  } else {
+    ll.textContent = t('pairPcShow', { u: pairServer });
+    ll.classList.remove('warn');
+  }
+  $('pcOpen').href = pairServer + '/';
+}
+async function resolvePairServer() {
+  const typed = normalizeServer($('pairLanIn').value);
+  if (typed) {
+    pairServer = typed;
+    pairLs(LS_PAIR_LAN, $('pairLanIn').value.trim());
+    paintPairQr();
+    startPairPoll();
+    return;
+  }
+  const saved = pairLs(LS_PAIR_LAN);
+  if (saved) { pairServer = normalizeServer(saved); paintPairQr(); }
+  /* ask the bridge it knows (when the app runs on the PC itself) for the real
+     LAN address, so the QR always carries an IP phones can actually reach */
+  const base = browseBase();
+  let found = '';
+  if (base) {
+    try {
+      const r = await fetchTimeout(base + '/health?token=' + encodeURIComponent(TOKEN) + '&_ts=' + Date.now(), 2500);
+      const j = await r.json();
+      if (j && j.ok && j.lanUrl) found = normalizeServer(j.lanUrl);
+    } catch (e) {}
+  }
+  if (!found && location.protocol === 'http:' && location.port) found = normalizeServer(location.host);
+  if (found) {
+    pairServer = found;
+    pairLs(LS_PAIR_LAN, found);
+    paintPairQr();
+  }
+  startPairPoll();
+}
+function startPairPoll() {
+  stopPairPoll();
+  pairSince = Date.now();
+  pairFollowed = false;
+  pairTimer = setInterval(pollPairStatus, 1500);
+}
+function stopPairPoll() {
+  if (pairTimer) { clearInterval(pairTimer); pairTimer = null; }
+}
+async function pollPairStatus() {
+  if (pairFollowed || !pairServer || !pairOpen) return;
+  if (Date.now() - pairSince > 30 * 60 * 1000) { stopPairPoll(); return; }
+  try {
+    const r = await fetchTimeout(pairServer + '/pairstatus?token=' +
+      encodeURIComponent(($('pairTk').value || DEFAULT_TOKEN).trim()) +
+      '&since=' + pairSince + '&_ts=' + Date.now(), 4000);
+    const j = await r.json();
+    if (j && j.ok && j.paired && j.name) followPair(j.name, j.sub || '');
+  } catch (e) { /* bridge busy or gone — try again next tick */ }
+}
+function followPair(name, sub) {
+  if (pairFollowed) return;
+  pairFollowed = true;
+  stopPairPoll();
+  const msg = $('pairMsg');
+  msg.textContent = t('pairFollow', { n: name });
+  msg.classList.remove('err');
+  const tk = ($('pairTk').value || DEFAULT_TOKEN).trim();
+  setTimeout(() => {
+    closePairModal();
+    window.__pairTeacher = { name: name, path: sub };
+    pairToApp('', pairServer, '', tk);
+    setFocus(true, true);
+    toast(t('pairFollow', { n: name }) + ' ' + t('focusAuto'), 'ok');
+  }, 900);
+}
+async function openPairModal() {
+  if (pairOpen) { closePairModal(); return; }
+  pairOpen = true;
+  pairFollowed = false;
+  pairSince = Date.now();   /* only follow events that happen AFTER the user opened the modal */
+  pairAcc = sanitizePrinterName($('printerName').value);   /* set BEFORE any text/QR is rendered */
+  pairApplyText();
+  renderPairAccChips();
+  $('pairAccIn').value = '';
+  $('pairTk').value = pairLs(LS_PAIR_TOKEN) || TOKEN;
+  $('pairPwa').value = pairLs(LS_PAIR_PWA) || PAIR_DEF_PWA;
+  $('pairLanIn').value = pairLs(LS_PAIR_LAN);
+  $('pairAdv').style.display = 'none';
+  $('pairMsg').textContent = '';
+  $('pairMsg').classList.remove('err');
+  $('pairModal').classList.add('open');
+  paintPairQr();
+  await resolvePairServer();
+}
+function closePairModal() {
+  pairOpen = false;
+  stopPairPoll();
+  $('pairModal').classList.remove('open');
+}
+$('pairBtn').addEventListener('click', openPairModal);
+$('pairClose').addEventListener('click', closePairModal);
+$('pairModal').addEventListener('click', (e) => { if (e.target === $('pairModal')) closePairModal(); });
+$('pairAdvBtn').addEventListener('click', () => {
+  const a = $('pairAdv');
+  a.style.display = (a.style.display === 'none') ? 'flex' : 'none';
+});
+['pairTk', 'pairPwa', 'pairLanIn'].forEach((id) => {
+  $(id).addEventListener('change', () => {
+    pairLs(LS_PAIR_TOKEN, ($('pairTk').value || '').trim());
+    pairLs(LS_PAIR_PWA, ($('pairPwa').value || '').trim());
+    pairLs(LS_PAIR_LAN, ($('pairLanIn').value || '').trim());
+    resolvePairServer();
+  });
+});
+function pairAccInputDone() {
+  const v = $('pairAccIn').value;
+  if (v && v.trim()) selectPairAcc(v);
+  $('pairAccIn').value = '';
+}
+$('pairAccIn').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); pairAccInputDone(); $('pairAccIn').blur(); }
+});
+$('pairAccIn').addEventListener('change', pairAccInputDone);
 /* ── PC failover: if this browser IS the bridge app (http://…:8080) but the
    active server points somewhere unreachable (e.g. rls.local from an earlier
    https visit), switch to This PC so uploads work from this browser too ── */
@@ -3443,6 +3814,7 @@ $('moveCancel').addEventListener('click', closeMoveModal);
 $('moveModal').addEventListener('click', (e) => { if (e.target === $('moveModal')) closeMoveModal(); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (pairOpen) { closePairModal(); return; }
     if (moveModalOpen) { closeMoveModal(); return; }
     if (selFiles.size) { selFiles.clear(); renderBrowse(lastBrowseData); }
   }
@@ -3586,7 +3958,10 @@ $('setSave').addEventListener('click', () => {
   });
   SERVERS = srvs.length ? srvs : defaultServers();
   saveServers(SERVERS);
-  ACTIVE_SERVER = SERVERS[0].url;
+  /* keep the PC the user actually selected — the old code always reset to the
+     first row, which silently switched uploads to a different PC */
+  ACTIVE_SERVER = SERVERS.some((s) => s.url === ACTIVE_SERVER)
+    ? ACTIVE_SERVER : SERVERS[0].url;
   try { localStorage.setItem(LS_ACTSRV, ACTIVE_SERVER); } catch (e) {}
   TOKEN = $('setToken').value.trim() || DEFAULT_TOKEN;
   saveToken(TOKEN);
@@ -3997,7 +4372,17 @@ $('uploadBtn').addEventListener('click', async () => {
   loadLang();
   loadMode();
   loadSuffixPref();
-  if (!handlePairPath()) handlePairHash();
+  loadShowPc();
+  loadFocus();
+  /* #pair=1 — old /pair bookmarks are forwarded here by the pair.html stub:
+     open the pairing modal instead of navigating away. MUST be checked before
+     handlePairHash, which would read the legacy "pair" param as a code. */
+  if (/(^|[&;])pair=1(&|;|$)/.test((location.hash || '').slice(1))) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    setTimeout(openPairModal, 350);
+  } else if (!handlePairPath()) {
+    handlePairHash();
+  }
   GAS_URL = loadGasUrl();
   $('printerName').value = loadPrinterName();
   applyStaticTranslations();
