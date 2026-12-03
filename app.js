@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.1.0';
+const APP_VERSION   = '1.1.1';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -369,6 +369,17 @@ const T = {
     notifTokenLbl: 'Admin token',
     notifAudLbl: 'Send to',
     notifAudAll: 'Everyone',
+    notifModeAll: 'Everyone',
+    notifModeGrades: 'Grades',
+    notifModeClasses: 'Classes',
+    notifModeNames: 'People',
+    notifModeSegs: 'Segment',
+    notifNoGrades: 'No grades yet — they appear here once teachers register from the app',
+    notifNoClasses: 'No classes yet — they appear here once teachers register from the app',
+    notifNoSegs: 'No segments found — build one in the OneSignal dashboard (Audience → Segments)',
+    notifRegEmpty: 'Nobody registered yet — teachers appear here after they enable notifications in the app',
+    notifRegInfo: '{n} teacher(s) enabled · grades: {g} · classes: {c}',
+    notifNeedGroup: 'Pick at least one chip for the target you chose',
     notifTitlePh: 'Title — e.g. Science session tomorrow 10 AM',
     notifMsgPh: 'Message — e.g. Bring your lab notebook. Room 4.',
     notifWhenLbl: 'Schedule for (empty = send now)',
@@ -391,7 +402,7 @@ const T = {
     notifNeedDate: 'Pick the date & time to schedule',
     notifBadDate: 'Pick a time in the future',
     notifSentTo: 'Delivered to {n} device(s) — see OneSignal dashboard for details',
-    notifScheduled: 'Scheduled ✓ it will fire from Google at the chosen time — no PC needed',
+    notifScheduled: 'Scheduled ✓ OneSignal will fire it at the chosen time — no PC, no internet needed at school',
     notifCancelDone: 'Canceled ✓',
     notifPendLbl: 'waiting',
     notifAudHint: 'Pick Everyone, or tap names for a targeted send',
@@ -707,6 +718,17 @@ const T = {
     notifTokenLbl: 'رمز الإدارة',
     notifAudLbl: 'إرسال إلى',
     notifAudAll: 'الجميع',
+    notifModeAll: 'الجميع',
+    notifModeGrades: 'المراحل',
+    notifModeClasses: 'الفصول',
+    notifModeNames: 'الأسماء',
+    notifModeSegs: 'مجموعة Segment',
+    notifNoGrades: 'لا توجد مراحل بعد — تظهر هنا بعد تسجيل المعلمين من التطبيق',
+    notifNoClasses: 'لا توجد فصول بعد — تظهر هنا بعد تسجيل المعلمين من التطبيق',
+    notifNoSegs: 'لا توجد مجموعات — أنشئ واحدة في لوحة OneSignal (Audience ← Segments)',
+    notifRegEmpty: 'لا أحد مسجَّل بعد — يظهر المعلمون هنا بعد تشغيل الإشعارات من التطبيق',
+    notifRegInfo: '{n} معلم مُشغّل · المراحل: {g} · الفصول: {c}',
+    notifNeedGroup: 'اختر عنصرًا واحدًا على الأقل من المجموعة التي حددتها',
     notifTitlePh: 'العنوان — مثال: حصة العلوم غدًا ١٠ صباحًا',
     notifMsgPh: 'الرسالة — مثال: أحضروا دفتر المختبر. القاعة ٤.',
     notifWhenLbl: 'الجدولة في (اتركه فارغًا للإرسال الآن)',
@@ -729,7 +751,7 @@ const T = {
     notifNeedDate: 'اختر التاريخ والوقت للجدولة',
     notifBadDate: 'اختر وقتًا في المستقبل',
     notifSentTo: 'وصلت إلى {n} جهاز — التفاصيل في لوحة OneSignal',
-    notifScheduled: 'تمت الجدولة ✓ ستُرسل من جوجل في الوقت المحدد — بدون الحاجة لجهازك',
+    notifScheduled: 'تمت الجدولة ✓ OneSignal ستُرسله في الوقت المحدد — بدون نت في المدرسة وبدون جهازك',
     notifCancelDone: 'أُلغيت ✓',
     notifPendLbl: 'بالانتظار',
     notifAudHint: 'اختر الجميع، أو اضغط أسماء للإرسال لمجموعة محددة',
@@ -4032,18 +4054,24 @@ $('setSave').addEventListener('click', () => {
 
 /* ───────── notifications — OneSignal web push (v1.1) ─────────
  * Teachers opt in once in Settings. The phone registers with OneSignal as
- * external_id = teacher name + tags {role:teacher, name:<name>}, so the
- * notifications Apps Script can target "everyone" (role tag) or specific
- * teachers (aliases) — no lists are kept on the phone. Scheduled sends are
- * stored on the Apps Script side and fired by a Google 1-minute trigger,
- * so nothing has to stay online for them to go out. */
+ * external_id = teacher name + tags {role:teacher, name, grade, class}, so
+ * the notifications Apps Script can target "everyone" (role tag), specific
+ * teachers (aliases), a GRADE or a CLASS (tags set server-side on
+ * registration) or an OneSignal Segment — no lists are kept on the phone.
+ * Scheduled sends are stored AT OneSignal (send_after) and fired by
+ * OneSignal's own servers, so nothing has to stay online for them to go
+ * out — no internet at school, no PC, nothing. */
 const ONESIGNAL_APP_ID = '2e9b8d4e-a251-4ac3-ad18-5a157d25af3d';
 const LS_NOTIF_GAS   = 'rls_pwa_notify_gas_v1';
 const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
-let notifAudience = 'all';   /* 'all' | array of names */
+const LS_NOTIF_REG   = 'rls_pwa_notify_reg_v1';   /* last silent-register time */
+let notifMode   = 'all';     /* 'all' | 'names' | 'grades' | 'classes' | 'segments' */
+let notifValues = [];        /* selected chips for the current mode */
 let notifAdminOpen = false;
 let notifOsSdk = null;       /* in-flight OneSignal SDK load */
+let notifGroups = null;      /* {grades:[], classes:[], total, items} from registry */
+let notifSegs = null;        /* [{id,name}] from OneSignal segments */
 
 function notifSecure() {
   return location.protocol === 'https:' ||
@@ -4098,6 +4126,42 @@ async function notifSyncIdentity(name) {
     window.OneSignal.User.addTag('name', nm);
   } catch (e) { /* best effort */ }
 }
+
+/* ── registration: writes the teacher into the NotifyUsers sheet on the
+ *    Apps Script side (name / role / grade / class / OneSignal ID / last
+ *    seen). Called when notifications are enabled and silently on every
+ *    app open — the admin can then group-send by grade or class. ── */
+function notifCurrentName() {
+  return normPersonName(sanitizePrinterName($('printerName').value || ''));
+}
+async function notifRegister(name) {
+  let osid = '';
+  try {
+    if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.onesignalId) {
+      osid = window.OneSignal.User.onesignalId;
+    }
+  } catch (e) {}
+  return notifyPost({
+    action: 'register',
+    name: name,
+    role: 'teacher',
+    oneSignalId: osid
+  });
+}
+async function notifRegisterSilent() {
+  /* fire-and-forget; at most once per 30 minutes per phone */
+  try {
+    if (localStorage.getItem(LS_NOTIF_ON) !== '1') return;
+    const nm = notifCurrentName();
+    if (!nm) return;
+    let last = 0;
+    try { last = Number(localStorage.getItem(LS_NOTIF_REG) || 0); } catch (e) {}
+    if (Date.now() - last < 30 * 60 * 1000) return;
+    try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e) {}
+    const r = await notifRegister(nm);
+    if (r && r.ok) appLog('info', 'notify: registered on sheet (' + (r.registered || 'ok') + ')');
+  } catch (e) { /* never disturb the user for this */ }
+}
 function renderNotifStatus() {
   const box = $('notifStatus');
   let on = false;
@@ -4125,6 +4189,13 @@ async function notifEnable() {
     await notifSyncIdentity($('printerName').value);
     const opted = !!(OS.User.pushSubscription && OS.User.pushSubscription.optedIn);
     try { localStorage.setItem(LS_NOTIF_ON, opted ? '1' : '0'); } catch (e) {}
+    if (opted) {
+      /* register this teacher on the NotifyUsers sheet (name + OneSignal ID) */
+      try {
+        const nm = notifCurrentName();
+        if (nm) { const rr = await notifRegister(nm); try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e2) {} if (rr && rr.ok) appLog('info', 'notify: registered on sheet'); }
+      } catch (e3) { /* best effort */ }
+    }
     renderNotifStatus();
     toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
   } catch (e) {
@@ -4173,11 +4244,13 @@ function notifApplyTexts() {
   $('notifSchedLbl').textContent = t('notifSchedLbl');
   $('notifQueueLbl').textContent = t('notifQueueLbl');
   $('notifNote').textContent = t('notifNote');
+  renderNotifModes();
+  renderNotifValues();
   renderNotifStatus();
 }
 function notifNames() {
   const names = [];
-  const cur = normPersonName(sanitizePrinterName($('printerName').value));
+  const cur = notifCurrentName();
   if (cur) names.push(cur);
   try {
     const m = otaMap();
@@ -4188,28 +4261,84 @@ function notifNames() {
   } catch (e) { /* ota map is optional here */ }
   return names.slice(0, 10);
 }
-function renderNotifAud() {
-  const box = $('notifAudChips');
-  const names = notifNames();
-  let h = '<button class="chip' + (notifAudience === 'all' ? ' on' : '') + '" data-aud="all" type="button">' +
-          ico('globe') + escapeHtml(t('notifAudAll')) + '</button>';
-  names.forEach((nm) => {
-    const on = notifAudience !== 'all' && notifAudience.includes(nm);
-    h += '<button class="chip' + (on ? ' on' : '') + '" data-nm="' + escapeHtml(nm) + '" type="button">' +
-         ico('user') + escapeHtml(nm) + '</button>';
-  });
-  box.innerHTML = h;
+/* fetch the registry (grades/classes seen on the sheet) + OneSignal segments */
+async function notifLoadGroups() {
+  const token = $('notifToken').value.trim();
+  if (!token) return;
+  try {
+    const [reg, seg] = await Promise.all([
+      notifyGet('action=registry&token=' + encodeURIComponent(token)),
+      notifyGet('action=segments&token=' + encodeURIComponent(token))
+    ]);
+    if (reg && reg.ok) notifGroups = reg; else notifGroups = null;
+    if (seg && seg.ok && Array.isArray(seg.items)) notifSegs = seg.items; else notifSegs = null;
+    const info = $('notifRegInfo');
+    if (info) {
+      if (notifGroups && notifGroups.total) {
+        info.textContent = t('notifRegInfo', {
+          n: notifGroups.total,
+          g: (notifGroups.grades || []).join(', ') || '—',
+          c: (notifGroups.classes || []).join(', ') || '—'
+        });
+        info.style.display = 'block';
+      } else {
+        info.textContent = t('notifRegEmpty');
+        info.style.display = 'block';
+      }
+    }
+  } catch (e) { /* chips just stay empty */ }
+  renderNotifValues();
+}
+/* row 1: target mode chips */
+function renderNotifModes() {
+  const box = $('notifModeChips');
+  const modes = [
+    ['all', 'notifModeAll', 'globe'],
+    ['grades', 'notifModeGrades', 'folder'],
+    ['classes', 'notifModeClasses', 'folder'],
+    ['names', 'notifModeNames', 'user'],
+    ['segments', 'notifModeSegs', 'tag']
+  ];
+  box.innerHTML = modes.map(([m, key, ic]) =>
+    '<button class="chip' + (notifMode === m ? ' on' : '') + '" data-mode="' + m + '" type="button">' +
+    ico(ic) + escapeHtml(t(key)) + '</button>'
+  ).join('');
   box.querySelectorAll('.chip').forEach((b) => {
     b.addEventListener('click', () => {
-      if (b.dataset.aud === 'all') { notifAudience = 'all'; }
-      else {
-        const nm = b.dataset.nm;
-        if (notifAudience === 'all') notifAudience = [nm];
-        else if (notifAudience.includes(nm)) notifAudience = notifAudience.filter((x) => x !== nm);
-        else notifAudience.push(nm);
-        if (!notifAudience.length) notifAudience = 'all';
-      }
-      renderNotifAud();
+      notifMode = b.dataset.mode;
+      notifValues = [];
+      renderNotifModes();
+      renderNotifValues();
+    });
+  });
+}
+/* row 2: value chips for the picked mode */
+function renderNotifValues() {
+  const box = $('notifAudChips');
+  let vals = [], emptyKey = '';
+  if (notifMode === 'grades')   { vals = (notifGroups && notifGroups.grades) || []; emptyKey = 'notifNoGrades'; }
+  if (notifMode === 'classes')  { vals = (notifGroups && notifGroups.classes) || []; emptyKey = 'notifNoClasses'; }
+  if (notifMode === 'names')    { vals = notifNames(); }
+  if (notifMode === 'segments') { vals = (notifSegs || []).map((s) => s.name); emptyKey = 'notifNoSegs'; }
+  if (notifMode === 'all') {
+    box.innerHTML = '<div class="subtext">' + escapeHtml(t('notifAudHint')) + '</div>';
+    return;
+  }
+  if (!vals.length) {
+    box.innerHTML = '<div class="subtext">' + escapeHtml(t(emptyKey || 'notifAudHint')) + '</div>';
+    return;
+  }
+  box.innerHTML = vals.map((v) => {
+    const on = notifValues.includes(v);
+    return '<button class="chip' + (on ? ' on' : '') + '" data-val="' + escapeHtml(v) + '" type="button">' +
+           ico('check') + escapeHtml(v) + '</button>';
+  }).join('');
+  box.querySelectorAll('.chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      const v = b.dataset.val;
+      if (notifValues.includes(v)) notifValues = notifValues.filter((x) => x !== v);
+      else notifValues.push(v);
+      renderNotifValues();
     });
   });
 }
@@ -4224,6 +4353,7 @@ async function notifSendOrSchedule(sched) {
   const msg   = $('notifMsg').value.trim();
   if (!token) return notifOutMsg(t('notifNeedToken'));
   if (!title && !msg) return notifOutMsg(t('notifNeedText'));
+  if (notifMode !== 'all' && !notifValues.length) return notifOutMsg(t('notifNeedGroup'));
   let at = '';
   if (sched) {
     const v = $('notifAt').value;
@@ -4237,8 +4367,10 @@ async function notifSendOrSchedule(sched) {
     const r = await notifyPost({
       action: 'send', token: token,
       title: title, message: msg,
-      everyone: notifAudience === 'all',
-      names: notifAudience === 'all' ? [] : notifAudience,
+      /* mode 'all' → server-side "role=teacher" tag (all teachers only) */
+      target: notifMode === 'all'
+        ? { mode: 'everyone' }
+        : { mode: notifMode, values: notifValues },
       url: location.origin,
       at: at
     });
@@ -4260,11 +4392,14 @@ async function notifLoadQueue() {
     if (!items.length) { box.innerHTML = '<div class="empty">' + t('notifQueueEmpty') + '</div>'; return; }
     box.innerHTML = items.map((it) => {
       const when = it.at ? new Date(it.at).toLocaleString() : '';
-      const st = it.status === 'pending' ? t('notifPendLbl') : (it.status || '');
-      const cancel = it.status === 'pending'
+      const st = it.status === 'scheduled' ? t('notifPendLbl')
+               : it.status === 'pending' ? t('notifPendLbl') : (it.status || '');
+      const tgt = it.targetLabel || '';
+      const cancel = (it.status === 'scheduled' || it.status === 'pending')
         ? ' <button class="chip" data-cancel="' + escapeHtml(it.id) + '" type="button">✕</button>' : '';
       return '<div class="nq-row"><b>' + escapeHtml(it.title || '') + '</b>' + cancel +
              '<div class="subtext">' + escapeHtml((it.message || '').slice(0, 90)) +
+             (tgt ? ' · ' + escapeHtml(tgt) : '') +
              (when ? ' · ' + escapeHtml(when) : '') + ' · ' + escapeHtml(st) + '</div></div>';
     }).join('');
     box.querySelectorAll('[data-cancel]').forEach((b) => {
@@ -4287,7 +4422,9 @@ function notifAdminToggle() {
   if (notifAdminOpen) {
     $('notifUrl').value = notifGasUrl();
     try { $('notifToken').value = localStorage.getItem(LS_NOTIF_ADMIN) || ''; } catch (e) {}
-    renderNotifAud();
+    renderNotifModes();
+    renderNotifValues();
+    notifLoadGroups();
     notifLoadQueue();
   }
 }
@@ -4784,6 +4921,10 @@ $('uploadBtn').addEventListener('click', async () => {
   renderServerChips();
   refreshLanBanner();
   lanQueueTick();
+
+  /* notifications: silently refresh this teacher's row on the NotifyUsers
+     sheet (name + last seen) — v1.1 "register on login" */
+  notifRegisterSilent();
 
   /* load config from GAS */
   try {
