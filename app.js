@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '2.0.0';
+const APP_VERSION   = '1.1.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -360,6 +360,42 @@ const T = {
     setSaveLbl: 'Save settings',
     setCancelLbl: 'Close',
     setSaved: 'Settings saved ✓',
+    notifHd: 'Notifications',
+    notifEnableLbl: 'Enable notifications',
+    notifDisableLbl: 'Turn off',
+    notifTestLbl: 'Send me a test',
+    notifAdminLbl: 'Admin — send & schedule',
+    notifUrlLbl: 'Notifications server (Apps Script URL)',
+    notifTokenLbl: 'Admin token',
+    notifAudLbl: 'Send to',
+    notifAudAll: 'Everyone',
+    notifTitlePh: 'Title — e.g. Science session tomorrow 10 AM',
+    notifMsgPh: 'Message — e.g. Bring your lab notebook. Room 4.',
+    notifWhenLbl: 'Schedule for (empty = send now)',
+    notifSendLbl: 'Send now',
+    notifSchedLbl: 'Schedule',
+    notifQueueLbl: 'Refresh queue',
+    notifQueueEmpty: 'Nothing scheduled or sent yet',
+    notifStatusOn: 'On — this phone will receive notifications ✓',
+    notifStatusBlocked: 'Blocked — allow notifications for this site in the browser settings, then press Enable again',
+    notifStatusOff: 'Off — turn on to get session reminders and announcements',
+    notifStatusHttp: 'Push works in the installed app over HTTPS — not on this Wi-Fi preview',
+    notifNote: 'Get session reminders and school announcements here — even when the app is closed. iPhone: install the app to the Home screen first, then enable.',
+    notifOnToast: 'Notifications are ON ✓',
+    notifOffToast: 'Notifications turned off',
+    notifWaitToast: 'Saved — you will get notifications once the browser confirms',
+    notifFail: 'Could not enable',
+    notifTestSent: 'Test notification sent — check your phone',
+    notifNeedToken: 'Enter the admin token first',
+    notifNeedText: 'Write a title or a message first',
+    notifNeedDate: 'Pick the date & time to schedule',
+    notifBadDate: 'Pick a time in the future',
+    notifSentTo: 'Delivered to {n} device(s) — see OneSignal dashboard for details',
+    notifScheduled: 'Scheduled ✓ it will fire from Google at the chosen time — no PC needed',
+    notifCancelDone: 'Canceled ✓',
+    notifPendLbl: 'waiting',
+    notifAudHint: 'Pick Everyone, or tap names for a targeted send',
+    notifSending: 'Sending…',
     teacherRequired: 'Please enter your name first',
     printFolderLabel: 'Print',
     printHelloBack: 'Welcome back, {n}',
@@ -662,6 +698,42 @@ const T = {
     setSaveLbl: 'حفظ الإعدادات',
     setCancelLbl: 'إغلاق',
     setSaved: 'تم حفظ الإعدادات ✓',
+    notifHd: 'الإشعارات',
+    notifEnableLbl: 'تشغيل الإشعارات',
+    notifDisableLbl: 'إيقاف',
+    notifTestLbl: 'أرسل لي تجربة',
+    notifAdminLbl: 'الإدارة — إرسال وجدولة',
+    notifUrlLbl: 'سيرفر الإشعارات (رابط Apps Script)',
+    notifTokenLbl: 'رمز الإدارة',
+    notifAudLbl: 'إرسال إلى',
+    notifAudAll: 'الجميع',
+    notifTitlePh: 'العنوان — مثال: حصة العلوم غدًا ١٠ صباحًا',
+    notifMsgPh: 'الرسالة — مثال: أحضروا دفتر المختبر. القاعة ٤.',
+    notifWhenLbl: 'الجدولة في (اتركه فارغًا للإرسال الآن)',
+    notifSendLbl: 'إرسال الآن',
+    notifSchedLbl: 'جدولة',
+    notifQueueLbl: 'تحديث القائمة',
+    notifQueueEmpty: 'لا شيء مجدول أو مُرسل بعد',
+    notifStatusOn: 'مُشغّلة — سيستلم هذا الهاتف الإشعارات ✓',
+    notifStatusBlocked: 'محجوبة — اسمح بالإشعارات لهذا الموقع من إعدادات المتصفح ثم اضغط تشغيل مرة أخرى',
+    notifStatusOff: 'مُغلقة — شغّلها لتصلك تذكيرات الحصص والتعاميم',
+    notifStatusHttp: 'الإشعارات تعمل في التطبيق المثبَّت عبر HTTPS — لا في معاينة الواي فاي',
+    notifNote: 'توصلك هنا تذكيرات الحصص والتعاميم المدرسية — حتى والتطبيق مغلق. آيفون: ثبّت التطبيق على الشاشة الرئيسية أولاً ثم شغّل الإشعارات.',
+    notifOnToast: 'الإشعارات مُشغّلة ✓',
+    notifOffToast: 'تم إيقاف الإشعارات',
+    notifWaitToast: 'تم الحفظ — ستصلك الإشعارات عندما يؤكدها المتصفح',
+    notifFail: 'تعذر التشغيل',
+    notifTestSent: 'أُرسل إشعار تجربة — تحقق من هاتفك',
+    notifNeedToken: 'أدخل رمز الإدارة أولاً',
+    notifNeedText: 'اكتب عنوانًا أو رسالة أولاً',
+    notifNeedDate: 'اختر التاريخ والوقت للجدولة',
+    notifBadDate: 'اختر وقتًا في المستقبل',
+    notifSentTo: 'وصلت إلى {n} جهاز — التفاصيل في لوحة OneSignal',
+    notifScheduled: 'تمت الجدولة ✓ ستُرسل من جوجل في الوقت المحدد — بدون الحاجة لجهازك',
+    notifCancelDone: 'أُلغيت ✓',
+    notifPendLbl: 'بالانتظار',
+    notifAudHint: 'اختر الجميع، أو اضغط أسماء للإرسال لمجموعة محددة',
+    notifSending: 'جارٍ الإرسال…',
     teacherRequired: 'الرجاء إدخال اسمك أولاً',
     printFolderLabel: 'الطباعة',
     printHelloBack: 'أهلاً بعودتك، {n}',
@@ -934,6 +1006,7 @@ function applyStaticTranslations() {
   $('setTokNote').textContent = t('setTokNote');
   $('setGasHd').textContent = t('setGasHd');
   $('setGasNote').textContent = t('setGasNote');
+  notifApplyTexts();
   $('setSaveLbl').textContent = t('setSaveLbl');
   $('setCancelLbl').textContent = t('setCancelLbl');
   $('printerName').placeholder = t('printNamePlaceholder');
@@ -3937,10 +4010,15 @@ $('setSave').addEventListener('click', () => {
   saveTeacher(tn);
   $('printerName').value = tn;
   updateNameUI();
+  notifSyncIdentity(tn);
   const gu = $('setGas').value.trim();
   if (/^https:\/\/script\.google\.com\//.test(gu) || gu === GAS_URL_DEFAULT) {
     GAS_URL = gu || GAS_URL_DEFAULT;
     saveGasUrl(GAS_URL === GAS_URL_DEFAULT ? '' : GAS_URL);
+  }
+  const nu = $('notifUrl').value.trim().replace(/\/+$/, '');
+  if (/^https:\/\/script\.google\.com\//.test(nu)) {
+    try { localStorage.setItem(LS_NOTIF_GAS, nu); } catch (e) {}
   }
   Object.keys(browseCache).forEach((k) => delete browseCache[k]);
   printFilesCache = {};
@@ -3951,6 +4029,284 @@ $('setSave').addEventListener('click', () => {
   toast(t('setSaved'), 'ok');
 });
 
+
+/* ───────── notifications — OneSignal web push (v1.1) ─────────
+ * Teachers opt in once in Settings. The phone registers with OneSignal as
+ * external_id = teacher name + tags {role:teacher, name:<name>}, so the
+ * notifications Apps Script can target "everyone" (role tag) or specific
+ * teachers (aliases) — no lists are kept on the phone. Scheduled sends are
+ * stored on the Apps Script side and fired by a Google 1-minute trigger,
+ * so nothing has to stay online for them to go out. */
+const ONESIGNAL_APP_ID = '2e9b8d4e-a251-4ac3-ad18-5a157d25af3d';
+const LS_NOTIF_GAS   = 'rls_pwa_notify_gas_v1';
+const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
+const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
+let notifAudience = 'all';   /* 'all' | array of names */
+let notifAdminOpen = false;
+let notifOsSdk = null;       /* in-flight OneSignal SDK load */
+
+function notifSecure() {
+  return location.protocol === 'https:' ||
+         location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+}
+function notifGasUrl() {
+  let u = '';
+  try { u = (localStorage.getItem(LS_NOTIF_GAS) || '').trim(); } catch (e) {}
+  if (!/^https:\/\/script\.google\.com\//.test(u)) u = PORTAL_URL_DEFAULT.split('?')[0];
+  return u.replace(/\/+$/, '');
+}
+async function notifyGet(params) {
+  const res = await fetch(notifGasUrl() + '?view=notify&noCache=' + Date.now() + '&' + params);
+  return res.json();
+}
+async function notifyPost(body) {
+  /* text/plain → simple request → no CORS preflight (same trick as the Drive bridge) */
+  const res = await fetch(notifGasUrl() + '?view=notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+function loadOneSignal() {
+  if (window.OneSignal && window.OneSignal.User) return Promise.resolve(window.OneSignal);
+  if (notifOsSdk) return notifOsSdk;
+  notifOsSdk = new Promise((resolve, reject) => {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    const s = document.createElement('script');
+    s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+    s.async = true;
+    s.onload = () => {
+      window.OneSignalDeferred.push(async (OneSignal) => {
+        try { await OneSignal.init({ appId: ONESIGNAL_APP_ID }); resolve(OneSignal); }
+        catch (err) { notifOsSdk = null; reject(err); }
+      });
+    };
+    s.onerror = () => { notifOsSdk = null; reject(new Error('SDK load failed')); };
+    document.head.appendChild(s);
+  });
+  return notifOsSdk;
+}
+/* keep the OneSignal identity in sync with the name typed in the app */
+async function notifSyncIdentity(name) {
+  try {
+    if (!window.OneSignal || !window.OneSignal.User) return;
+    const nm = normPersonName(sanitizePrinterName(name || ''));
+    if (!nm) return;
+    if (window.OneSignal.login) await window.OneSignal.login(nm);
+    window.OneSignal.User.addTag('role', 'teacher');
+    window.OneSignal.User.addTag('name', nm);
+  } catch (e) { /* best effort */ }
+}
+function renderNotifStatus() {
+  const box = $('notifStatus');
+  let on = false;
+  try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e) {}
+  let key = 'notifStatusOff';
+  if (!notifSecure()) key = 'notifStatusHttp';
+  else if (on) key = 'notifStatusOn';
+  else if (window.OneSignal && window.OneSignal.Notifications &&
+           window.OneSignal.Notifications.permission === false &&
+           window.OneSignal.Notifications.isPushSupported()) key = 'notifStatusBlocked';
+  box.textContent = t(key);
+  box.style.display = 'block';
+  $('notifEnable').style.display  = (on || !notifSecure()) ? 'none' : '';
+  $('notifDisable').style.display = on ? '' : 'none';
+}
+async function notifEnable() {
+  const btn = $('notifEnable');
+  btn.disabled = true;
+  try {
+    const OS = await loadOneSignal();
+    if (OS.Notifications && OS.Notifications.permission === false) {
+      const ok = await OS.Notifications.requestPermission();
+      if (!ok) throw new Error('permission denied');
+    }
+    await notifSyncIdentity($('printerName').value);
+    const opted = !!(OS.User.pushSubscription && OS.User.pushSubscription.optedIn);
+    try { localStorage.setItem(LS_NOTIF_ON, opted ? '1' : '0'); } catch (e) {}
+    renderNotifStatus();
+    toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
+  } catch (e) {
+    toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
+    renderNotifStatus();
+  }
+  btn.disabled = false;
+}
+async function notifDisable() {
+  try {
+    if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.pushSubscription) {
+      await window.OneSignal.User.pushSubscription.optOut();
+    }
+  } catch (e) { /* still flip the local flag */ }
+  try { localStorage.setItem(LS_NOTIF_ON, '0'); } catch (e) {}
+  renderNotifStatus();
+  toast(t('notifOffToast'), 'ok');
+}
+async function notifTest() {
+  const btn = $('notifTest');
+  btn.disabled = true;
+  try {
+    const nm = normPersonName(sanitizePrinterName($('printerName').value));
+    const r = await notifyPost({ action: 'test', name: nm, url: location.origin });
+    toast(r && r.ok ? t('notifTestSent') : ((r && r.error) || t('notifFail')), r && r.ok ? 'ok' : 'er');
+  } catch (e) {
+    toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
+  }
+  btn.disabled = false;
+}
+/* ── admin panel (token-protected on the Apps Script side) ── */
+function notifApplyTexts() {
+  $('notifHd').textContent = t('notifHd');
+  $('notifEnableLbl').textContent = t('notifEnableLbl');
+  $('notifDisableLbl').textContent = t('notifDisableLbl');
+  $('notifTestLbl').textContent = t('notifTestLbl');
+  $('notifAdminLbl').textContent = t('notifAdminLbl');
+  $('notifUrlLbl').textContent = t('notifUrlLbl');
+  $('notifTokenLbl').textContent = t('notifTokenLbl');
+  $('notifToken').placeholder = t('notifTokenLbl');
+  $('notifAudLbl').textContent = t('notifAudLbl');
+  $('notifTitle').placeholder = t('notifTitlePh');
+  $('notifMsg').placeholder = t('notifMsgPh');
+  $('notifWhenLbl').textContent = t('notifWhenLbl');
+  $('notifSendLbl').textContent = t('notifSendLbl');
+  $('notifSchedLbl').textContent = t('notifSchedLbl');
+  $('notifQueueLbl').textContent = t('notifQueueLbl');
+  $('notifNote').textContent = t('notifNote');
+  renderNotifStatus();
+}
+function notifNames() {
+  const names = [];
+  const cur = normPersonName(sanitizePrinterName($('printerName').value));
+  if (cur) names.push(cur);
+  try {
+    const m = otaMap();
+    Object.keys(m).forEach((k) => {
+      const nm = normPersonName(sanitizePrinterName((m[k] && m[k].name) || ''));
+      if (nm && !names.includes(nm)) names.push(nm);
+    });
+  } catch (e) { /* ota map is optional here */ }
+  return names.slice(0, 10);
+}
+function renderNotifAud() {
+  const box = $('notifAudChips');
+  const names = notifNames();
+  let h = '<button class="chip' + (notifAudience === 'all' ? ' on' : '') + '" data-aud="all" type="button">' +
+          ico('globe') + escapeHtml(t('notifAudAll')) + '</button>';
+  names.forEach((nm) => {
+    const on = notifAudience !== 'all' && notifAudience.includes(nm);
+    h += '<button class="chip' + (on ? ' on' : '') + '" data-nm="' + escapeHtml(nm) + '" type="button">' +
+         ico('user') + escapeHtml(nm) + '</button>';
+  });
+  box.innerHTML = h;
+  box.querySelectorAll('.chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.dataset.aud === 'all') { notifAudience = 'all'; }
+      else {
+        const nm = b.dataset.nm;
+        if (notifAudience === 'all') notifAudience = [nm];
+        else if (notifAudience.includes(nm)) notifAudience = notifAudience.filter((x) => x !== nm);
+        else notifAudience.push(nm);
+        if (!notifAudience.length) notifAudience = 'all';
+      }
+      renderNotifAud();
+    });
+  });
+}
+function notifOutMsg(html) {
+  const box = $('notifOut');
+  box.innerHTML = html;
+  box.style.display = html ? 'block' : 'none';
+}
+async function notifSendOrSchedule(sched) {
+  const token = $('notifToken').value.trim();
+  const title = $('notifTitle').value.trim();
+  const msg   = $('notifMsg').value.trim();
+  if (!token) return notifOutMsg(t('notifNeedToken'));
+  if (!title && !msg) return notifOutMsg(t('notifNeedText'));
+  let at = '';
+  if (sched) {
+    const v = $('notifAt').value;
+    if (!v) return notifOutMsg(t('notifNeedDate'));
+    const d = new Date(v);
+    if (isNaN(d.getTime()) || d.getTime() < Date.now() - 60000) return notifOutMsg(t('notifBadDate'));
+    at = d.toISOString();
+  }
+  notifOutMsg(t('notifSending'));
+  try {
+    const r = await notifyPost({
+      action: 'send', token: token,
+      title: title, message: msg,
+      everyone: notifAudience === 'all',
+      names: notifAudience === 'all' ? [] : notifAudience,
+      url: location.origin,
+      at: at
+    });
+    if (!r || !r.ok) return notifOutMsg((r && r.error) || t('notifFail'));
+    notifOutMsg(at ? t('notifScheduled') : t('notifSentTo', { n: (r.delivered != null ? r.delivered : '?') }));
+    if (at) $('notifAt').value = '';
+    notifLoadQueue();
+  } catch (e) {
+    notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
+  }
+}
+async function notifLoadQueue() {
+  const token = $('notifToken').value.trim();
+  if (!token) { notifOutMsg(t('notifNeedToken')); return; }
+  const box = $('notifQueue');
+  try {
+    const r = await notifyGet('action=list&token=' + encodeURIComponent(token));
+    const items = (r && r.items) || [];
+    if (!items.length) { box.innerHTML = '<div class="empty">' + t('notifQueueEmpty') + '</div>'; return; }
+    box.innerHTML = items.map((it) => {
+      const when = it.at ? new Date(it.at).toLocaleString() : '';
+      const st = it.status === 'pending' ? t('notifPendLbl') : (it.status || '');
+      const cancel = it.status === 'pending'
+        ? ' <button class="chip" data-cancel="' + escapeHtml(it.id) + '" type="button">✕</button>' : '';
+      return '<div class="nq-row"><b>' + escapeHtml(it.title || '') + '</b>' + cancel +
+             '<div class="subtext">' + escapeHtml((it.message || '').slice(0, 90)) +
+             (when ? ' · ' + escapeHtml(when) : '') + ' · ' + escapeHtml(st) + '</div></div>';
+    }).join('');
+    box.querySelectorAll('[data-cancel]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+          await notifyPost({ action: 'cancel', token: token, id: b.dataset.cancel });
+          toast(t('notifCancelDone'), 'ok');
+          notifLoadQueue();
+        } catch (e) { b.disabled = false; }
+      });
+    });
+  } catch (e) {
+    box.innerHTML = '<div class="empty">' + escapeHtml((e && e.message) || 'error') + '</div>';
+  }
+}
+function notifAdminToggle() {
+  notifAdminOpen = !notifAdminOpen;
+  $('notifAdmin').style.display = notifAdminOpen ? 'block' : 'none';
+  if (notifAdminOpen) {
+    $('notifUrl').value = notifGasUrl();
+    try { $('notifToken').value = localStorage.getItem(LS_NOTIF_ADMIN) || ''; } catch (e) {}
+    renderNotifAud();
+    notifLoadQueue();
+  }
+}
+$('notifEnable').addEventListener('click', notifEnable);
+$('notifDisable').addEventListener('click', notifDisable);
+$('notifTest').addEventListener('click', notifTest);
+$('notifAdminBtn').addEventListener('click', notifAdminToggle);
+$('notifSend').addEventListener('click', () => notifSendOrSchedule(false));
+$('notifSched').addEventListener('click', () => notifSendOrSchedule(true));
+$('notifQueueBtn').addEventListener('click', notifLoadQueue);
+$('notifToken').addEventListener('change', () => {
+  try { localStorage.setItem(LS_NOTIF_ADMIN, $('notifToken').value.trim()); } catch (e) {}
+});
+$('notifUrl').addEventListener('change', () => {
+  const v = $('notifUrl').value.trim().replace(/\/+$/, '');
+  if (/^https:\/\/script\.google\.com\//.test(v)) {
+    try { localStorage.setItem(LS_NOTIF_GAS, v); } catch (e) {}
+  }
+});
 
 /* ───────── start upload ───────── */
 $('cancelAllBtn').addEventListener('click', () => {

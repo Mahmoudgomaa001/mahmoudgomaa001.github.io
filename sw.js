@@ -7,7 +7,13 @@
 
 const SHARE_DB_NAME = 'watodrive-share-db';   // same DB as previous version -> pending shares survive updates
 const SHARE_STORE   = 'pending-files';
-const CACHE_NAME    = 'rls-pwa-shell-v33';
+const CACHE_NAME    = 'rls-pwa-shell-v34';
+
+/* v1.1: OneSignal web-push handler lives INSIDE our service worker (one worker
+ * for the whole origin scope). Wrapped in try/catch so the offline shell still
+ * installs if the OneSignal CDN is unreachable. */
+try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'); }
+catch (e) { /* offline or CDN blocked — push handlers just won't register */ }
 
 const SHELL_ASSETS = [
   '/',
