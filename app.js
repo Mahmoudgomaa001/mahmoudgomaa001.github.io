@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.1.1';
+const APP_VERSION   = '1.1.2';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -388,7 +388,7 @@ const T = {
     notifQueueLbl: 'Refresh queue',
     notifQueueEmpty: 'Nothing scheduled or sent yet',
     notifStatusOn: 'On — this phone will receive notifications ✓',
-    notifStatusBlocked: 'Blocked — allow notifications for this site in the browser settings, then press Enable again',
+    notifStatusBlocked: 'Blocked in the browser — Android: tap the icon left of the address bar → Site settings → Notifications → Allow, then press Enable again. iPhone: re-add the app to the Home Screen and allow.',
     notifStatusOff: 'Off — turn on to get session reminders and announcements',
     notifStatusHttp: 'Push works in the installed app over HTTPS — not on this Wi-Fi preview',
     notifNote: 'Get session reminders and school announcements here — even when the app is closed. iPhone: install the app to the Home screen first, then enable.',
@@ -407,6 +407,28 @@ const T = {
     notifPendLbl: 'waiting',
     notifAudHint: 'Pick Everyone, or tap names for a targeted send',
     notifSending: 'Sending…',
+    notifDiagLbl: 'Diagnose',
+    diagHd: 'Diagnostics — every line must be ✓:',
+    diagHttpsOk: 'HTTPS secure connection',
+    diagHttpsBad: 'Not HTTPS — open the app at https://mahmoudgomaa001.github.io',
+    diagPermGranted: 'Browser permission: allowed',
+    diagPermDefault: 'Browser permission: not asked yet — press Enable',
+    diagPermDenied: 'Browser permission: BLOCKED — Android: tap the icon left of the address bar → Site settings → Notifications → Allow; iPhone: remove the app from the Home Screen and re-add it, then allow notifications',
+    diagIosHint: 'iPhone: open the app from the Home screen icon (Add to Home Screen first) — push does not work from a normal Safari tab',
+    diagSdkNotLoaded: 'OneSignal SDK did not load — check internet, then reload the app',
+    diagOsNoId: 'OneSignal: not registered yet — press Enable once',
+    diagSubOk: 'Push subscription: active ({id})',
+    diagSubNo: 'Push subscription: MISSING — press Enable, allow the browser prompt, then Diagnose again',
+    diagSwOk: 'Service worker: {n} registered ({urls})',
+    diagSwMissing: 'Service worker: none — open the app once with internet',
+    diagBackendOk: 'Apps Script server: v{v} · app id {app} · REST key {rk}',
+    diagBackendErr: 'Apps Script server error: {e}',
+    diagNoRestKey: 'OneSignal REST key is MISSING on the server — paste it in Notifications.gs (ONE_SIGNAL_REST_KEY), then Deploy → Manage deployments → New version',
+    diagOldBackend: 'OLD backend — in the Apps Script editor make sure doPost routes view=notify to notifyDoPost (NOT notifyDoGet), then Save, then Deploy → Manage deployments → New version',
+    diagLocalOn: 'App switch',
+    notifOldBackend: ' → fix: Apps Script editor, doPost must call notifyDoPost for view=notify, then Deploy → Manage deployments → New version → Deploy',
+    notifBlockedHow: 'Notifications are blocked in the browser. Android: tap the icon left of the address bar → Site settings → Notifications → Allow, then press Enable again. iPhone: open the app from the Home screen icon.',
+
     teacherRequired: 'Please enter your name first',
     printFolderLabel: 'Print',
     printHelloBack: 'Welcome back, {n}',
@@ -737,7 +759,7 @@ const T = {
     notifQueueLbl: 'تحديث القائمة',
     notifQueueEmpty: 'لا شيء مجدول أو مُرسل بعد',
     notifStatusOn: 'مُشغّلة — سيستلم هذا الهاتف الإشعارات ✓',
-    notifStatusBlocked: 'محجوبة — اسمح بالإشعارات لهذا الموقع من إعدادات المتصفح ثم اضغط تشغيل مرة أخرى',
+    notifStatusBlocked: 'محجوبة من المتصفح — أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح ثم اضغط تشغيل مرة أخرى. آيفون: أعد إضافة التطبيق للشاشة الرئيسية واسمح بالإشعارات.',
     notifStatusOff: 'مُغلقة — شغّلها لتصلك تذكيرات الحصص والتعاميم',
     notifStatusHttp: 'الإشعارات تعمل في التطبيق المثبَّت عبر HTTPS — لا في معاينة الواي فاي',
     notifNote: 'توصلك هنا تذكيرات الحصص والتعاميم المدرسية — حتى والتطبيق مغلق. آيفون: ثبّت التطبيق على الشاشة الرئيسية أولاً ثم شغّل الإشعارات.',
@@ -756,6 +778,28 @@ const T = {
     notifPendLbl: 'بالانتظار',
     notifAudHint: 'اختر الجميع، أو اضغط أسماء للإرسال لمجموعة محددة',
     notifSending: 'جارٍ الإرسال…',
+    notifDiagLbl: 'تشخيص',
+    diagHd: 'التشخيص — كل البنود يجب أن تكون ✓:',
+    diagHttpsOk: 'اتصال HTTPS آمن',
+    diagHttpsBad: 'ليس HTTPS — افتح التطبيق من https://mahmoudgomaa001.github.io',
+    diagPermGranted: 'إذن المتصفح: مسموح',
+    diagPermDefault: 'إذن المتصفح: لم يُطلب بعد — اضغط تشغيل',
+    diagPermDenied: 'إذن المتصفح: محجوب — أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح؛ آيفون: أعد إضافة التطبيق إلى الشاشة الرئيسية ثم اسمح بالإشعارات',
+    diagIosHint: 'آيفون: افتح التطبيق من أيقونة الشاشة الرئيسية (أضفه للشاشة الرئيسية أولاً) — الإشعارات لا تعمل من تبويب سفاري عادي',
+    diagSdkNotLoaded: 'لم يُحمَّل OneSignal — تأكد من الإنترنت ثم أعد فتح التطبيق',
+    diagOsNoId: 'OneSignal: غير مسجل بعد — اضغط تشغيل مرة واحدة',
+    diagSubOk: 'اشتراك الإشعارات: مُفعّل ({id})',
+    diagSubNo: 'اشتراك الإشعارات: غير موجود — اضغط تشغيل واسمح بالطلب ثم أعد التشخيص',
+    diagSwOk: 'Service Worker: {n} مسجل ({urls})',
+    diagSwMissing: 'Service Worker: لا يوجد — افتح التطبيق مرة مع الإنترنت',
+    diagBackendOk: 'سيرفر Apps Script: الإصدار {v} · معرّف التطبيق {app} · مفتاح REST {rk}',
+    diagBackendErr: 'خطأ سيرفر Apps Script: {e}',
+    diagNoRestKey: 'مفتاح OneSignal REST غير موجود على السيرفر — ضعه في Notifications.gs (ONE_SIGNAL_REST_KEY) ثم انشر إصدارًا جديدًا',
+    diagOldBackend: 'السيرفر قديم — تأكد أن doPost في Apps Script يستدعي notifyDoPost لـ view=notify (وليس notifyDoGet)، احفظ ثم انشر إصدارًا جديدًا',
+    diagLocalOn: 'مفتاح التطبيق',
+    notifOldBackend: ' ← الإصلاح: doPost في Apps Script يجب أن يستدعي notifyDoPost لـ view=notify، ثم Deploy ← Manage deployments ← New version ← Deploy',
+    notifBlockedHow: 'الإشعارات محجوبة من المتصفح. أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح ثم اضغط تشغيل مرة أخرى. آيفون: افتح التطبيق من أيقونة الشاشة الرئيسية.',
+
     teacherRequired: 'الرجاء إدخال اسمك أولاً',
     printFolderLabel: 'الطباعة',
     printHelloBack: 'أهلاً بعودتك، {n}',
@@ -4106,7 +4150,14 @@ function loadOneSignal() {
     s.async = true;
     s.onload = () => {
       window.OneSignalDeferred.push(async (OneSignal) => {
-        try { await OneSignal.init({ appId: ONESIGNAL_APP_ID }); resolve(OneSignal); }
+        try {
+          await OneSignal.init({
+            appId: ONESIGNAL_APP_ID,
+            serviceWorkerPath: 'sw.js',     /* our PWA worker already imports OneSignalSDK.sw.js */
+            serviceWorkerParam: { scope: '/' }
+          });
+          resolve(OneSignal);
+        }
         catch (err) { notifOsSdk = null; reject(err); }
       });
     };
@@ -4183,8 +4234,16 @@ async function notifEnable() {
   try {
     const OS = await loadOneSignal();
     if (OS.Notifications && OS.Notifications.permission === false) {
+      if (window.Notification && Notification.permission === 'denied') {
+        throw new Error('BLOCKED_IN_BROWSER');
+      }
       const ok = await OS.Notifications.requestPermission();
-      if (!ok) throw new Error('permission denied');
+      if (!ok) {
+        if (window.Notification && Notification.permission === 'denied') {
+          throw new Error('BLOCKED_IN_BROWSER');
+        }
+        throw new Error('permission denied');
+      }
     }
     await notifSyncIdentity($('printerName').value);
     const opted = !!(OS.User.pushSubscription && OS.User.pushSubscription.optedIn);
@@ -4199,7 +4258,9 @@ async function notifEnable() {
     renderNotifStatus();
     toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
   } catch (e) {
-    toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
+    const m = e && e.message ? e.message : String(e || '');
+    if (m === 'BLOCKED_IN_BROWSER') toast(t('notifBlockedHow'), 'er');
+    else toast(t('notifFail') + ' — ' + m, 'er');
     renderNotifStatus();
   }
   btn.disabled = false;
@@ -4214,13 +4275,71 @@ async function notifDisable() {
   renderNotifStatus();
   toast(t('notifOffToast'), 'ok');
 }
+/* v1.1.2 — diagnose: runs every check that can block notifications and
+ * prints the report right on the phone, so nothing stays hidden. */
+function notifErrHint(msg) {
+  const s = String(msg || '');
+  return s + (s.indexOf('Unknown action') !== -1 ? ' ·' + t('notifOldBackend') : '');
+}
+async function notifDiag() {
+  const box = $('notifDiagOut');
+  box.style.display = 'block';
+  const lines = [];
+  const add = (kind, txt) => {
+    const mark = kind === 'ok' ? '✓ ' : kind === 'er' ? '✗ ' : '· ';
+    const col = kind === 'er' ? ' style="color:#b3261e"' : kind === 'ok' ? '' : ' style="opacity:.75"';
+    lines.push('<div' + col + '><b>' + mark + '</b>' + escapeHtml(txt) + '</div>');
+  };
+  add(notifSecure() ? 'ok' : 'er', notifSecure() ? t('diagHttpsOk') : t('diagHttpsBad'));
+  let perm = 'unsupported';
+  try { perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e1) { perm = 'unsupported'; }
+  if (perm === 'granted') add('ok', t('diagPermGranted'));
+  else if (perm === 'default') add('na', t('diagPermDefault'));
+  else add('er', t('diagPermDenied'));
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone === true ||
+                     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (isIos && !standalone) add('er', t('diagIosHint'));
+  const hasSdk = !!(window.OneSignal && window.OneSignal.User);
+  if (!hasSdk) add('er', t('diagSdkNotLoaded'));
+  else {
+    let osid = '';
+    try { osid = String(window.OneSignal.User.onesignalId || ''); } catch (e2) {}
+    if (osid) add('ok', 'OneSignal ID: ' + osid); else add('na', t('diagOsNoId'));
+    let opted = false, subId = '';
+    try {
+      opted = !!(window.OneSignal.User.pushSubscription && window.OneSignal.User.pushSubscription.optedIn);
+      subId = (window.OneSignal.User.pushSubscription && window.OneSignal.User.pushSubscription.id) || '';
+    } catch (e3) {}
+    add(opted ? 'ok' : 'er', opted ? t('diagSubOk', { id: subId }) : t('diagSubNo'));
+  }
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    const urls = regs.map((r) => (((r.active || r.installing || r.waiting || {}).scriptURL || '?').split('/').pop()));
+    add(regs.length ? 'ok' : 'er', t('diagSwOk', { n: String(regs.length), urls: urls.join(', ') || '—' }));
+  } catch (e4) { add('er', t('diagSwMissing')); }
+  try {
+    const cfg = await notifyGet('action=config');
+    if (cfg && cfg.ok) {
+      add('ok', t('diagBackendOk', { v: cfg.version || '?', app: cfg.appIdSet ? '✓' : '✗', rk: cfg.restKeySet ? '✓' : '✗' }));
+      if (!cfg.restKeySet) add('er', t('diagNoRestKey'));
+    } else {
+      add('er', notifErrHint((cfg && cfg.error) || 'bad response'));
+    }
+  } catch (e5) { add('er', t('diagBackendErr', { e: (e5 && e5.message) || 'network error' })); }
+  let flag = 'OFF';
+  try { flag = localStorage.getItem(LS_NOTIF_ON) === '1' ? 'ON' : 'OFF'; } catch (e6) {}
+  add('na', t('diagLocalOn') + ': ' + flag + (flag === 'OFF' ? ' — ' + t('diagPermDefault') : ''));
+  box.innerHTML = '<b>' + escapeHtml(t('diagHd')) + '</b>' + lines.join('');
+}
 async function notifTest() {
   const btn = $('notifTest');
   btn.disabled = true;
   try {
     const nm = normPersonName(sanitizePrinterName($('printerName').value));
     const r = await notifyPost({ action: 'test', name: nm, url: location.origin });
-    toast(r && r.ok ? t('notifTestSent') : ((r && r.error) || t('notifFail')), r && r.ok ? 'ok' : 'er');
+    toast(r && r.ok ? t('notifTestSent') : notifErrHint((r && r.error) || t('notifFail')), r && r.ok ? 'ok' : 'er');
   } catch (e) {
     toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
   }
@@ -4232,6 +4351,7 @@ function notifApplyTexts() {
   $('notifEnableLbl').textContent = t('notifEnableLbl');
   $('notifDisableLbl').textContent = t('notifDisableLbl');
   $('notifTestLbl').textContent = t('notifTestLbl');
+  $('notifDiagLbl').textContent = t('notifDiagLbl');
   $('notifAdminLbl').textContent = t('notifAdminLbl');
   $('notifUrlLbl').textContent = t('notifUrlLbl');
   $('notifTokenLbl').textContent = t('notifTokenLbl');
@@ -4374,7 +4494,7 @@ async function notifSendOrSchedule(sched) {
       url: location.origin,
       at: at
     });
-    if (!r || !r.ok) return notifOutMsg((r && r.error) || t('notifFail'));
+    if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
     notifOutMsg(at ? t('notifScheduled') : t('notifSentTo', { n: (r.delivered != null ? r.delivered : '?') }));
     if (at) $('notifAt').value = '';
     notifLoadQueue();
@@ -4431,6 +4551,7 @@ function notifAdminToggle() {
 $('notifEnable').addEventListener('click', notifEnable);
 $('notifDisable').addEventListener('click', notifDisable);
 $('notifTest').addEventListener('click', notifTest);
+$('notifDiagBtn').addEventListener('click', notifDiag);
 $('notifAdminBtn').addEventListener('click', notifAdminToggle);
 $('notifSend').addEventListener('click', () => notifSendOrSchedule(false));
 $('notifSched').addEventListener('click', () => notifSendOrSchedule(true));
