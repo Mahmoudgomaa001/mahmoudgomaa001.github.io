@@ -4105,7 +4105,7 @@ $('setSave').addEventListener('click', () => {
  * Scheduled sends are stored AT OneSignal (send_after) and fired by
  * OneSignal's own servers, so nothing has to stay online for them to go
  * out — no internet at school, no PC, nothing. */
-const ONESIGNAL_APP_ID = '2e9b8d4e-a251-4ac3-ad18-5a157d25af3d';
+const ONESIGNAL_APP_ID = '0e11e5a5-8047-4d56-932d-87155d07e0dd';
 const LS_NOTIF_GAS   = 'rls_pwa_notify_gas_v1';
 const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
