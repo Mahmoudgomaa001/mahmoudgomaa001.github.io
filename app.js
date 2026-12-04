@@ -133,13 +133,16 @@ function downloadFile(url, filename) {
   }
 }
 function openPortal() {
-  /* v1.2: link the portal session to this teacher — the portal login ID
-   * is passed as a parameter (the name is only extra info, never used
-   * for matching) */
+  /* v1.3: the OneSignal user id rides along on the portal link — when the
+   * teacher logs in there, the portal saves it against THEIR account, so
+   * notifications + class reminders are linked with zero typing. The
+   * portal login ID / name are still passed when saved (extra info only). */
   let u = portalUrl();
+  const osid = notifSavedOsId();
   const id = notifTeacherId();
   const nm = notifCurrentName();
   const extra = [];
+  if (osid) extra.push('onesignalid=' + encodeURIComponent(osid));
   if (id) extra.push('teacher=' + encodeURIComponent(id));
   if (nm) extra.push('name=' + encodeURIComponent(nm));
   extra.push('src=rlsapp');
@@ -449,7 +452,7 @@ const T = {
     myClTestSent: 'TEST reminder sent — check your phone',
     notifIdLbl: 'Portal login ID',
     notifIdPh: 'e.g. T-1023',
-    notifIdNote: 'Set automatically from your personal portal link — no typing needed. It links your notifications, your classes and the portal; the field below is only a fallback.',
+    notifIdNote: 'The same ID you log into the teacher portal with. This links your notifications, your classes and the portal automatically — your name is never used for matching.',
     notifPreviewLbl: 'Preview tomorrow’s messages',
     notifForceLbl: 'Force schedule now (today)',
     notifPreviewNone: 'No class reminders for {d}.',
@@ -845,7 +848,7 @@ const T = {
     myClTestSent: 'تم إرسال تنبيه تجريبي — تحقق من هاتفك',
     notifIdLbl: 'معرّف الدخول للبوابة',
     notifIdPh: 'مثال: T-1023',
-    notifIdNote: 'يُضبط تلقائيًا من رابط بوابتك الشخصي — لا حاجة للكتابة. يربط إشعاراتك وحصصك والبوابة، والحقل أدناه مجرد احتياط.',
+    notifIdNote: 'نفس المعرّف الذي تدخل به بوابة المعلم. يربط إشعاراتك وحصصك والبوابة تلقائيًا — الاسم لا يُستخدم للمطابقة إطلاقًا.',
     notifPreviewLbl: 'معاينة رسائل الغد',
     notifForceLbl: 'جدولة اليوم الآن (إجباري)',
     notifPreviewNone: 'لا توجد تنبيهات حصص لـ {d}.',
@@ -4171,6 +4174,7 @@ const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
 const LS_NOTIF_REG   = 'rls_pwa_notify_reg_v1';   /* last silent-register time */
 const LS_NOTIF_DIS   = 'rls_pwa_notify_dis_v1';  /* teacher explicitly turned it off */
+const LS_NOTIF_OSID  = 'rls_pwa_notify_osid_v1'; /* OneSignal user id — passed to the portal */
 const LS_TEACHER_ID  = 'rls_pwa_teacher_id_v1'; /* v1.2: portal login ID — the real identity */
 let notifMode   = 'all';     /* 'all' | 'names' | 'grades' | 'classes' | 'segments' */
 let notifValues = [];        /* selected chips for the current mode */
@@ -4246,72 +4250,16 @@ function notifTeacherId() {
 function notifIdentity() {
   return notifTeacherId() || notifCurrentName();
 }
-/* ── v1.3: the personal portal link carries the teacher ID in the URL —
- *    the teacher NEVER types it. The admin sends each teacher a link like
- *    …exec?view=theteacherportal&tid=T-1023&name=Ahmed; the portal then
- *    opens this app with the same tid appended (openApp button), and the
- *    notification / calendar linking happens here, automatically. ── */
-function notifLinkParamKeys() {
-  return ['tid', 'teacher', 'teacherid', 'code', 'user', 'id'];
-}
-function notifApplyLinkParams() {
-  let tid = '', nm = '';
-  const grab = (raw) => {
-    String(raw || '').split('&').forEach((kv) => {
-      const i = kv.indexOf('=');
-      if (i < 0) return;
-      const k = kv.slice(0, i).toLowerCase().trim();
-      let v = '';
-      try { v = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')).trim(); } catch (eD) { return; }
-      if (!v) return;
-      if (!tid && notifLinkParamKeys().indexOf(k) !== -1) tid = v.slice(0, 64);
-      if (!nm && k === 'name') nm = v.slice(0, 80);
-    });
-  };
-  try { grab(String(location.search || '').replace(/^\?/, '')); } catch (eS) {}
-  /* hash can also carry a query part (…/#/?tid=…) — but a bare pair code
-     (#pair=…) must never become a teacher ID, so hash params only count
-     when there IS a ?… query inside the hash */
-  try {
-    const hq = (String(location.hash || '').split('?')[1] || '');
-    if (hq) grab(hq);
-  } catch (eH) {}
-  if (!tid) return false;
-  let changed = false;
-  if (tid !== notifTeacherId()) {
-    try { localStorage.setItem(LS_TEACHER_ID, tid); } catch (e1) {}
-    myClLoadedFor = '';
-    changed = true;
-  }
-  if (nm) {
-    const cn = normPersonName(sanitizePrinterName(nm)) || '';
-    if (cn) {
-      $('printerName').value = cn;
-      savePrinterName(cn);
-      saveTeacher(cn);
-      try { updateNameUI(); } catch (eN) {}
-      changed = true;
-    }
-  }
-  /* strip the consumed params off the address bar — the ID lives on the
-     phone now; a later refresh / PWA re-open uses the saved copy */
-  try {
-    const u = new URL(location.href);
-    notifLinkParamKeys().concat(['name', 'reg', 'src']).forEach((k) => u.searchParams.delete(k));
-    const qs = u.searchParams.toString();
-    history.replaceState(null, '', u.pathname + (qs ? '?' + qs : '') + (u.hash || ''));
-  } catch (eR) {}
-  if (changed) appLog('info', 'notify: teacher ID set automatically from the portal link (' + tid + ')');
-  return changed;
-}
 async function notifSyncIdentity() {
   try {
     if (!window.OneSignal || !window.OneSignal.User) return;
     const id = notifTeacherId();
     const nm = normPersonName(sanitizePrinterName($('printerName').value || ''));
-    const ident = id || nm;
-    if (!ident) return;
-    if (window.OneSignal.login) await window.OneSignal.login(notifSlug(ident));
+    /* v1.3: claim the external_id alias ONLY with the portal login ID.
+     * When the ID is unknown, the PORTAL binds it (server-side, from the
+     * onesignalid param on the link) — calling login(name) here would
+     * overwrite that alias every time and break the ID-based targeting. */
+    if (id && window.OneSignal.login) await window.OneSignal.login(notifSlug(id));
     window.OneSignal.User.addTag('role', 'teacher');
     if (id) window.OneSignal.User.addTag('tid', id);
     if (nm) window.OneSignal.User.addTag('name', nm);
@@ -4332,6 +4280,11 @@ async function notifRegister() {
       osid = window.OneSignal.User.onesignalId;
     }
   } catch (e) {}
+  /* keep the OneSignal id on the phone — openPortal() attaches it to the
+     portal link so the portal can bind it to the logged-in teacher */
+  if (osid) {
+    try { localStorage.setItem(LS_NOTIF_OSID, osid); } catch (eOs) {}
+  }
   return notifyPost({
     action: 'register',
     id: notifTeacherId(),
@@ -4339,6 +4292,14 @@ async function notifRegister() {
     role: 'teacher',
     oneSignalId: osid
   });
+}
+/* saved OneSignal id (live value first, saved copy as fallback) */
+function notifSavedOsId() {
+  try {
+    const live = window.OneSignal && window.OneSignal.User && window.OneSignal.User.onesignalId;
+    if (live) return String(live);
+    return String(localStorage.getItem(LS_NOTIF_OSID) || '').trim();
+  } catch (e) { return ''; }
 }
 async function notifRegisterSilent() {
   /* fire-and-forget; at most once per 30 minutes per phone */
@@ -5333,10 +5294,6 @@ $('uploadBtn').addEventListener('click', async () => {
   }
   GAS_URL = loadGasUrl();
   $('printerName').value = loadPrinterName();
-  /* v1.3: a personal portal link can carry the teacher ID (?tid=…&name=…) —
-     pick it up BEFORE the silent register / auto-prompt below, so the
-     whole session already runs as the right teacher */
-  const linkApplied = notifApplyLinkParams();
   applyStaticTranslations();
   updateDestination();
   renderRecent();
@@ -5416,14 +5373,6 @@ $('uploadBtn').addEventListener('click', async () => {
   /* notifications: silently refresh this teacher's row on the NotifyUsers
      sheet (name + last seen) — v1.1 "register on login" */
   notifRegisterSilent();
-
-  /* v1.3: the link carried this teacher's ID → link OneSignal + classes
-     right now instead of waiting for the next sync cycle */
-  if (linkApplied) {
-    try { notifSyncIdentity(); } catch (eL) {}
-    try { notifRegister(); } catch (eL2) {}
-    try { notifMyClassesLoad(true); } catch (eL3) {}
-  }
 
   /* v1.2: ask for notification permission right when the app opens */
   setTimeout(() => { notifAutoPrompt(); }, 1200);
