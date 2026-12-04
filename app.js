@@ -133,7 +133,17 @@ function downloadFile(url, filename) {
   }
 }
 function openPortal() {
-  const u = portalUrl();
+  /* v1.2: link the portal session to this teacher — the portal login ID
+   * is passed as a parameter (the name is only extra info, never used
+   * for matching) */
+  let u = portalUrl();
+  const id = notifTeacherId();
+  const nm = notifCurrentName();
+  const extra = [];
+  if (id) extra.push('teacher=' + encodeURIComponent(id));
+  if (nm) extra.push('name=' + encodeURIComponent(nm));
+  extra.push('src=rlsapp');
+  if (extra.length) u += (u.indexOf('?') === -1 ? '?' : '&') + extra.join('&');
   const win = window.open(u, '_blank');
   if (!win) location.href = u;
 }
@@ -433,11 +443,22 @@ const T = {
     myClHd: 'My classes — this week',
     myClToday: 'Today',
     myClNeedName: 'Type your name in Settings first.',
-    myClNone: 'No classes found for your name — make sure it matches the Teacher sheet at school.',
+    myClNeedId: 'Type your portal login ID above (or your name) so your classes can be found.',
+    myClNone: 'No classes found for this ID — make sure it matches the Teacher sheet at school.',
+    myClTestLbl: 'Test my class reminder',
+    myClTestSent: 'TEST reminder sent — check your phone',
+    notifIdLbl: 'Portal login ID',
+    notifIdPh: 'e.g. T-1023',
+    notifIdNote: 'The same ID you log into the teacher portal with. This links your notifications, your classes and the portal automatically — your name is never used for matching.',
+    notifPreviewLbl: 'Preview tomorrow’s messages',
+    notifForceLbl: 'Force schedule now (today)',
+    notifPreviewNone: 'No class reminders for {d}.',
+    notifPreviewCount: '{n} reminders would be sent for {d} — {min} min before each class:',
+    diagNoTid: 'No portal login ID saved — classes will be matched by name only. Type it above for exact linking.',
     myClLoading: 'Loading your timetable…',
     myClErr: 'Could not load the timetable',
     myClRefresh: 'Refresh',
-    myClNote: 'Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.',
+    myClNote: 'Your weekly sessions from the school timetable. With notifications on, a reminder arrives 3 minutes before each class.',
     myClSched: 'Scheduled {n} class reminders for {t} teacher(s) — {d}',
     myClAlready: 'Reminders for {d} were already scheduled — nothing duplicated.',
     notifOldBackend: ' → fix: Apps Script editor, doPost must call notifyDoPost for view=notify, then Deploy → Manage deployments → New version → Deploy',
@@ -818,11 +839,22 @@ const T = {
     myClHd: 'حصصي — هذا الأسبوع',
     myClToday: 'اليوم',
     myClNeedName: 'اكتب اسمك في الإعدادات أولاً.',
-    myClNone: 'لا توجد حصص بهذا الاسم — تأكد أنه يطابق اسم المعلم في شيت المدرسة.',
+    myClNeedId: 'اكتب معرّف الدخول للبوابة بالأعلى (أو اسمك) حتى يتم العثور على حصصك.',
+    myClNone: 'لا توجد حصص لهذا المعرّف — تأكد أنه يطابق المعرّف في شيت المدرسة.',
+    myClTestLbl: 'تجربة تنبيه الحصة',
+    myClTestSent: 'تم إرسال تنبيه تجريبي — تحقق من هاتفك',
+    notifIdLbl: 'معرّف الدخول للبوابة',
+    notifIdPh: 'مثال: T-1023',
+    notifIdNote: 'نفس المعرّف الذي تدخل به بوابة المعلم. يربط إشعاراتك وحصصك والبوابة تلقائيًا — الاسم لا يُستخدم للمطابقة إطلاقًا.',
+    notifPreviewLbl: 'معاينة رسائل الغد',
+    notifForceLbl: 'جدولة اليوم الآن (إجباري)',
+    notifPreviewNone: 'لا توجد تنبيهات حصص لـ {d}.',
+    notifPreviewCount: '{n} تنبيه سيتم إرساله لـ {d} — قبل كل حصة بـ {min} دقيقة:',
+    diagNoTid: 'لم يتم حفظ معرّف الدخول للبوابة — سيتم المطابقة بالاسم فقط. اكتب المعرّف بالأعلى للربط الدقيق.',
     myClLoading: 'جارٍ تحميل الجدول…',
     myClErr: 'تعذر تحميل الجدول',
     myClRefresh: 'تحديث',
-    myClNote: 'حصصك الأسبوعية من جدول المدرسة. عند تشغيل الإشعارات يصلك تنبيه قبل كل حصة.',
+    myClNote: 'حصصك الأسبوعية من جدول المدرسة. عند تشغيل الإشعارات يصلك تنبيه قبل كل حصة بـ 3 دقائق.',
     myClSched: 'تم جدولة {n} تنبيه حصص لـ {t} معلم — {d}',
     myClAlready: 'تنبيهات {d} مجدولة بالفعل — لن يتكرر شيء.',
     notifOldBackend: ' ← الإصلاح: doPost في Apps Script يجب أن يستدعي notifyDoPost لـ view=notify، ثم Deploy ← Manage deployments ← New version ← Deploy',
@@ -4104,7 +4136,7 @@ $('setSave').addEventListener('click', () => {
   saveTeacher(tn);
   $('printerName').value = tn;
   updateNameUI();
-  notifSyncIdentity(tn);
+  notifSyncIdentity();
   const gu = $('setGas').value.trim();
   if (/^https:\/\/script\.google\.com\//.test(gu) || gu === GAS_URL_DEFAULT) {
     GAS_URL = gu || GAS_URL_DEFAULT;
@@ -4139,6 +4171,7 @@ const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
 const LS_NOTIF_REG   = 'rls_pwa_notify_reg_v1';   /* last silent-register time */
 const LS_NOTIF_DIS   = 'rls_pwa_notify_dis_v1';  /* teacher explicitly turned it off */
+const LS_TEACHER_ID  = 'rls_pwa_teacher_id_v1'; /* v1.2: portal login ID — the real identity */
 let notifMode   = 'all';     /* 'all' | 'names' | 'grades' | 'classes' | 'segments' */
 let notifValues = [];        /* selected chips for the current mode */
 let notifAdminOpen = false;
@@ -4195,23 +4228,35 @@ function loadOneSignal() {
   });
   return notifOsSdk;
 }
-/* keep the OneSignal identity in sync with the name typed in the app.
- * v1.1.4: the external_id must have NO spaces — OneSignal rejects alias
- * values like "Mahmoud Gomaa" (invalid_aliases error). Teachers log in
- * with a slug ("mahmoud-gomaa"); the real name stays as a tag. */
+/* keep the OneSignal identity in sync with the PORTAL LOGIN ID.
+ * v1.2: the identity is the ID the teacher logs into the portal with —
+ * NOT the name. The name is only a display tag. The ID must have no
+ * spaces (OneSignal rejects alias values with spaces), so it is
+ * slugified exactly like the backend does (notifySlug_). */
 function notifSlug(s) {
   s = String(s || '').toLowerCase().trim();
   s = s.replace(/[^a-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
   return (s || 'teacher').slice(0, 64);
 }
-async function notifSyncIdentity(name) {
+/* the portal login ID saved on this phone */
+function notifTeacherId() {
+  try { return String(localStorage.getItem(LS_TEACHER_ID) || '').trim(); } catch (e) { return ''; }
+}
+/* identity used for notifications: portal ID first, name fallback */
+function notifIdentity() {
+  return notifTeacherId() || notifCurrentName();
+}
+async function notifSyncIdentity() {
   try {
     if (!window.OneSignal || !window.OneSignal.User) return;
-    const nm = normPersonName(sanitizePrinterName(name || ''));
-    if (!nm) return;
-    if (window.OneSignal.login) await window.OneSignal.login(notifSlug(nm));
+    const id = notifTeacherId();
+    const nm = normPersonName(sanitizePrinterName($('printerName').value || ''));
+    const ident = id || nm;
+    if (!ident) return;
+    if (window.OneSignal.login) await window.OneSignal.login(notifSlug(ident));
     window.OneSignal.User.addTag('role', 'teacher');
-    window.OneSignal.User.addTag('name', nm);
+    if (id) window.OneSignal.User.addTag('tid', id);
+    if (nm) window.OneSignal.User.addTag('name', nm);
   } catch (e) { /* best effort */ }
 }
 
@@ -4222,7 +4267,7 @@ async function notifSyncIdentity(name) {
 function notifCurrentName() {
   return normPersonName(sanitizePrinterName($('printerName').value || ''));
 }
-async function notifRegister(name) {
+async function notifRegister() {
   let osid = '';
   try {
     if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.onesignalId) {
@@ -4231,7 +4276,8 @@ async function notifRegister(name) {
   } catch (e) {}
   return notifyPost({
     action: 'register',
-    name: name,
+    id: notifTeacherId(),
+    name: notifCurrentName(),
     role: 'teacher',
     oneSignalId: osid
   });
@@ -4240,13 +4286,13 @@ async function notifRegisterSilent() {
   /* fire-and-forget; at most once per 30 minutes per phone */
   try {
     if (localStorage.getItem(LS_NOTIF_ON) !== '1') return;
-    const nm = notifCurrentName();
-    if (!nm) return;
+    const ident = notifIdentity();
+    if (!ident) return;
     let last = 0;
     try { last = Number(localStorage.getItem(LS_NOTIF_REG) || 0); } catch (e) {}
     if (Date.now() - last < 30 * 60 * 1000) return;
     try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e) {}
-    const r = await notifRegister(nm);
+    const r = await notifRegister();
     if (r && r.ok) appLog('info', 'notify: registered on sheet (' + (r.registered || 'ok') + ')');
   } catch (e) { /* never disturb the user for this */ }
 }
@@ -4308,7 +4354,7 @@ async function notifDisable() {
  *    automatic prompt on app open) ── */
 async function notifFinishEnable() {
   const OS = window.OneSignal;
-  await notifSyncIdentity($('printerName').value);
+  await notifSyncIdentity();
   const sub = OS.User.pushSubscription;
   try { if (sub && !sub.optedIn) sub.optIn(); } catch (eOp) {}
   let opted = !!(sub && sub.optedIn), subId = (sub && sub.id) || '';
@@ -4320,8 +4366,9 @@ async function notifFinishEnable() {
   if (opted) {
     /* register this teacher on the NotifyUsers sheet (name + OneSignal ID) */
     try {
-      const nm = notifCurrentName();
-      if (nm) { const rr = await notifRegister(nm); try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e2) {} if (rr && rr.ok) appLog('info', 'notify: registered on sheet'); }
+      const rr = await notifRegister();
+      try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e2) {}
+      if (rr && rr.ok) appLog('info', 'notify: registered on sheet');
     } catch (e3) { /* best effort */ }
     try { notifMyClassesLoad(true); } catch (e4) {}
   }
@@ -4382,21 +4429,26 @@ function notifBlockedDialog() {
   $('notifBlkOk').addEventListener('click', () => ov.remove());
   ov.addEventListener('click', (e2) => { if (e2.target === ov) ov.remove(); });
 }
-/* ── v1.2: my classes — the teacher's weekly timetable from the school ── */
+/* ── v1.2: my classes — the teacher's weekly timetable from the school,
+ *    matched by the PORTAL LOGIN ID (name fallback only) ── */
 let myClLoadedFor = '';
 async function notifMyClassesLoad(force) {
   const list = $('myClList');
   if (!list) return;
+  const id = notifTeacherId();
   const nm = notifCurrentName();
-  if (!nm) { list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedName')) + '</div>'; return; }
-  if (!force && myClLoadedFor === nm && list.dataset.done === '1') return;
-  myClLoadedFor = nm;
+  if (!id && !nm) { list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedId')) + '</div>'; return; }
+  if (!force && myClLoadedFor === (id + '|' + nm) && list.dataset.done === '1') return;
+  myClLoadedFor = id + '|' + nm;
   list.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
   try {
-    const r = await notifyGet('action=mytimetable&name=' + encodeURIComponent(nm));
+    const r = await notifyGet('action=mytimetable&id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(nm));
     if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
     const days = (r && r.days) || [];
-    if (!days.length) { list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone')) + '</div>'; list.dataset.done = '1'; return; }
+    if (!days.length) {
+      list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
+      list.dataset.done = '1'; return;
+    }
     const rtl = document.documentElement.dir === 'rtl';
     const todayNum = new Date().getDay();
     const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
@@ -4435,6 +4487,88 @@ async function notifScheduleReminders() {
 $('notifRemindBtn').addEventListener('click', notifScheduleReminders);
 $('myClRefresh').addEventListener('click', () => notifMyClassesLoad(true));
 
+/* ── v1.2: teacher-facing test — sends the REAL class-reminder message
+ *    for their next upcoming lesson right now. Works even on a day with
+ *    no classes (Friday): it previews exactly what next week looks like. ── */
+async function notifTestReminder() {
+  const btn = $('myClTestBtn');
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const r = await notifyPost({ action: 'testreminder', id: notifTeacherId(), name: notifCurrentName() });
+    if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
+    toast(t('myClTestSent'), 'ok');
+    appLog('info', 'notify: test reminder sent' + (r.next ? ' (next lesson ' + r.next + ')' : ''));
+  } catch (e) {
+    toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
+  }
+  btn.disabled = false;
+}
+$('myClTestBtn').addEventListener('click', notifTestReminder);
+
+/* ── v1.2 admin: preview the exact messages that WOULD be scheduled ── */
+function notifTodayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+async function notifPreviewReminders() {
+  const btn = $('notifPreviewBtn');
+  const token = $('notifToken').value.trim();
+  if (!token) return notifOutMsg(t('notifNeedToken'));
+  btn.disabled = true;
+  notifOutMsg(t('notifSending'));
+  try {
+    const r = await notifyGet('action=previewreminders&token=' + encodeURIComponent(token));
+    if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
+    const items = r.items || [];
+    if (!items.length) notifOutMsg(t('notifPreviewNone', { d: r.date || '' }));
+    else {
+      const rows = items.slice(0, 60).map((it) =>
+        '<div class="nq-row"><b>' + escapeHtml(it.time || '') + '</b> — ' + escapeHtml(it.message || '') +
+        ' <span style="opacity:.65">· ' + escapeHtml(it.teacher || '') +
+        (it.id ? ' (' + escapeHtml(it.id) + ')' : '') + '</span></div>').join('');
+      const more = items.length > 60 ? '<div class="nq-row" style="opacity:.65">… +' + (items.length - 60) + '</div>' : '';
+      notifOutMsg('<b>' + escapeHtml(t('notifPreviewCount', { n: String(items.length), d: r.date || '', min: String(r.minutes || 3) })) + '</b>' + rows + more);
+    }
+  } catch (e) {
+    notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
+  }
+  btn.disabled = false;
+}
+/* ── v1.2 admin: force-schedule TODAY's remaining classes right now
+ *    (ignores the done-map — the "push my schedule to OneSignal" test) ── */
+async function notifForceReminders() {
+  const btn = $('notifForceBtn');
+  const token = $('notifToken').value.trim();
+  if (!token) return notifOutMsg(t('notifNeedToken'));
+  btn.disabled = true;
+  notifOutMsg(t('notifSending'));
+  try {
+    const r = await notifyPost({ action: 'sendclassreminders', token: token, date: notifTodayIso(), force: true });
+    if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
+    notifOutMsg(t('myClSched', { n: String(r.scheduled || 0), t: String(r.teachers || 0), d: r.date || '' }));
+  } catch (e) {
+    notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
+  }
+  btn.disabled = false;
+}
+$('notifPreviewBtn').addEventListener('click', notifPreviewReminders);
+$('notifForceBtn').addEventListener('click', notifForceReminders);
+
+/* ── v1.2: portal login ID input — saved on this phone, sent with every
+ *    register call; changing it re-links identity + classes instantly ── */
+function notifIdSave() {
+  let v = '';
+  try { v = String($('notifTeacherId').value || '').trim(); } catch (e) {}
+  try { localStorage.setItem(LS_TEACHER_ID, v); } catch (e2) {}
+  myClLoadedFor = '';
+  notifSyncIdentity();
+  try { notifRegister(); } catch (e3) {}   /* immediate, unthrottled */
+  try { notifMyClassesLoad(true); } catch (e4) {}
+}
+$('notifTeacherId').addEventListener('change', notifIdSave);
+$('notifTeacherId').addEventListener('blur', notifIdSave);
+
 /* v1.1.2 — diagnose: runs every check that can block notifications and
  * prints the report right on the phone, so nothing stays hidden. */
 function notifErrHint(msg) {
@@ -4461,6 +4595,8 @@ async function notifDiag() {
   const standalone = navigator.standalone === true ||
                      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   if (isIos && !standalone) add('er', t('diagIosHint'));
+  const tid = notifTeacherId();
+  add(tid ? 'ok' : 'na', tid ? ('Portal login ID: ' + tid) : t('diagNoTid'));
   const hasSdk = !!(window.OneSignal && window.OneSignal.User);
   if (!hasSdk) add('er', t('diagSdkNotLoaded'));
   else {
@@ -4515,7 +4651,12 @@ function notifApplyTexts() {
   $('notifAdminLbl').textContent = t('notifAdminLbl');
   $('myClHd').textContent = t('myClHd');
   $('myClRefreshLbl').textContent = t('myClRefresh');
+  $('myClTestLbl').textContent = t('myClTestLbl');
   $('myClNote').textContent = t('myClNote');
+  $('notifIdLbl').textContent = t('notifIdLbl');
+  $('notifIdNote').textContent = t('notifIdNote');
+  try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
+  try { if (!$('notifTeacherId').value) $('notifTeacherId').value = notifTeacherId(); } catch (e7b) {}
   try { notifMyClassesLoad(); } catch (e8) {}
   $('notifUrlLbl').textContent = t('notifUrlLbl');
   $('notifTokenLbl').textContent = t('notifTokenLbl');
@@ -4527,6 +4668,9 @@ function notifApplyTexts() {
   $('notifSendLbl').textContent = t('notifSendLbl');
   $('notifSchedLbl').textContent = t('notifSchedLbl');
   $('notifQueueLbl').textContent = t('notifQueueLbl');
+  $('notifRemindLbl').textContent = t('notifRemindLbl');
+  $('notifPreviewLbl').textContent = t('notifPreviewLbl');
+  $('notifForceLbl').textContent = t('notifForceLbl');
   $('notifNote').textContent = t('notifNote');
   renderNotifModes();
   renderNotifValues();
