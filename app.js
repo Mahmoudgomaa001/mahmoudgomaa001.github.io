@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.1.4';
+const APP_VERSION   = '1.2.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -427,6 +427,19 @@ const T = {
     diagOldBackend: 'OLD backend — in the Apps Script editor make sure doPost routes view=notify to notifyDoPost (NOT notifyDoGet), then Save, then Deploy → Manage deployments → New version',
     diagLocalOn: 'App switch',
     diagSwitchHint: 'press Enable notifications to subscribe',
+    notifBlkTitle: 'Notifications are blocked',
+    dlgOk: 'OK',
+    notifRemindLbl: 'Schedule class reminders (tomorrow)',
+    myClHd: 'My classes — this week',
+    myClToday: 'Today',
+    myClNeedName: 'Type your name in Settings first.',
+    myClNone: 'No classes found for your name — make sure it matches the Teacher sheet at school.',
+    myClLoading: 'Loading your timetable…',
+    myClErr: 'Could not load the timetable',
+    myClRefresh: 'Refresh',
+    myClNote: 'Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.',
+    myClSched: 'Scheduled {n} class reminders for {t} teacher(s) — {d}',
+    myClAlready: 'Reminders for {d} were already scheduled — nothing duplicated.',
     notifOldBackend: ' → fix: Apps Script editor, doPost must call notifyDoPost for view=notify, then Deploy → Manage deployments → New version → Deploy',
     notifBlockedHow: 'Notifications are blocked in the browser. Android: tap the icon left of the address bar → Site settings → Notifications → Allow, then press Enable again. iPhone: open the app from the Home screen icon.',
 
@@ -799,6 +812,19 @@ const T = {
     diagOldBackend: 'السيرفر قديم — تأكد أن doPost في Apps Script يستدعي notifyDoPost لـ view=notify (وليس notifyDoGet)، احفظ ثم انشر إصدارًا جديدًا',
     diagLocalOn: 'مفتاح التطبيق',
     diagSwitchHint: 'اضغط تشغيل الإشعارات للاشتراك',
+    notifBlkTitle: 'الإشعارات محظورة',
+    dlgOk: 'حسناً',
+    notifRemindLbl: 'جدولة تنبيهات الحصص (غداً)',
+    myClHd: 'حصصي — هذا الأسبوع',
+    myClToday: 'اليوم',
+    myClNeedName: 'اكتب اسمك في الإعدادات أولاً.',
+    myClNone: 'لا توجد حصص بهذا الاسم — تأكد أنه يطابق اسم المعلم في شيت المدرسة.',
+    myClLoading: 'جارٍ تحميل الجدول…',
+    myClErr: 'تعذر تحميل الجدول',
+    myClRefresh: 'تحديث',
+    myClNote: 'حصصك الأسبوعية من جدول المدرسة. عند تشغيل الإشعارات يصلك تنبيه قبل كل حصة.',
+    myClSched: 'تم جدولة {n} تنبيه حصص لـ {t} معلم — {d}',
+    myClAlready: 'تنبيهات {d} مجدولة بالفعل — لن يتكرر شيء.',
     notifOldBackend: ' ← الإصلاح: doPost في Apps Script يجب أن يستدعي notifyDoPost لـ view=notify، ثم Deploy ← Manage deployments ← New version ← Deploy',
     notifBlockedHow: 'الإشعارات محجوبة من المتصفح. أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح ثم اضغط تشغيل مرة أخرى. آيفون: افتح التطبيق من أيقونة الشاشة الرئيسية.',
 
@@ -4112,6 +4138,7 @@ const LS_NOTIF_GAS   = 'rls_pwa_notify_gas_v1';
 const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
 const LS_NOTIF_REG   = 'rls_pwa_notify_reg_v1';   /* last silent-register time */
+const LS_NOTIF_DIS   = 'rls_pwa_notify_dis_v1';  /* teacher explicitly turned it off */
 let notifMode   = 'all';     /* 'all' | 'names' | 'grades' | 'classes' | 'segments' */
 let notifValues = [];        /* selected chips for the current mode */
 let notifAdminOpen = false;
@@ -4255,29 +4282,11 @@ async function notifEnable() {
         throw new Error('permission denied');
       }
     }
-    await notifSyncIdentity($('printerName').value);
-    /* v1.1.4: permission alone is NOT a subscription — explicitly opt in,
-     * then wait (max ~6 s) for OneSignal to hand out the subscription id. */
-    const sub = OS.User.pushSubscription;
-    try { if (sub && !sub.optedIn) sub.optIn(); } catch (eOp) {}
-    let opted = !!(sub && sub.optedIn), subId = (sub && sub.id) || '';
-    for (let i = 0; i < 12 && (!opted || !subId); i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      try { opted = !!(sub && sub.optedIn); subId = (sub && sub.id) || ''; } catch (eP) {}
-    }
-    try { localStorage.setItem(LS_NOTIF_ON, opted ? '1' : '0'); } catch (e) {}
-    if (opted) {
-      /* register this teacher on the NotifyUsers sheet (name + OneSignal ID) */
-      try {
-        const nm = notifCurrentName();
-        if (nm) { const rr = await notifRegister(nm); try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e2) {} if (rr && rr.ok) appLog('info', 'notify: registered on sheet'); }
-      } catch (e3) { /* best effort */ }
-    }
-    renderNotifStatus();
+    const opted = await notifFinishEnable();
     toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
   } catch (e) {
     const m = e && e.message ? e.message : String(e || '');
-    if (m === 'BLOCKED_IN_BROWSER') toast(t('notifBlockedHow'), 'er');
+    if (m === 'BLOCKED_IN_BROWSER') { toast(t('notifBlockedHow'), 'er'); notifBlockedDialog(); }
     else toast(t('notifFail') + ' — ' + m, 'er');
     renderNotifStatus();
   }
@@ -4290,9 +4299,142 @@ async function notifDisable() {
     }
   } catch (e) { /* still flip the local flag */ }
   try { localStorage.setItem(LS_NOTIF_ON, '0'); } catch (e) {}
+  try { localStorage.setItem(LS_NOTIF_DIS, '1'); } catch (e7) {}
   renderNotifStatus();
   toast(t('notifOffToast'), 'ok');
 }
+
+/* ── v1.2: shared finish-enable flow (used by the Enable button AND the
+ *    automatic prompt on app open) ── */
+async function notifFinishEnable() {
+  const OS = window.OneSignal;
+  await notifSyncIdentity($('printerName').value);
+  const sub = OS.User.pushSubscription;
+  try { if (sub && !sub.optedIn) sub.optIn(); } catch (eOp) {}
+  let opted = !!(sub && sub.optedIn), subId = (sub && sub.id) || '';
+  for (let i = 0; i < 12 && (!opted || !subId); i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    try { opted = !!(sub && sub.optedIn); subId = (sub && sub.id) || ''; } catch (eP) {}
+  }
+  try { localStorage.setItem(LS_NOTIF_ON, opted ? '1' : '0'); } catch (e) {}
+  if (opted) {
+    /* register this teacher on the NotifyUsers sheet (name + OneSignal ID) */
+    try {
+      const nm = notifCurrentName();
+      if (nm) { const rr = await notifRegister(nm); try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e2) {} if (rr && rr.ok) appLog('info', 'notify: registered on sheet'); }
+    } catch (e3) { /* best effort */ }
+    try { notifMyClassesLoad(true); } catch (e4) {}
+  }
+  renderNotifStatus();
+  return opted;
+}
+/* ── v1.2: ask for the notification permission automatically on app open.
+ *    permission 'default' → the browser prompt shows by itself.
+ *    permission 'granted' → finish the opt-in silently (old installs that
+ *                           never got a subscription).
+ *    permission 'denied'  → browsers NEVER re-show the native prompt after
+ *                           a refusal, so show our own instructions dialog. ── */
+let notifAutoBusy = false;
+async function notifAutoPrompt() {
+  if (notifAutoBusy || !notifSecure()) return;
+  try { if (localStorage.getItem(LS_NOTIF_ON) === '1') return; } catch (e) { return; }
+  try { if (localStorage.getItem(LS_NOTIF_DIS) === '1') return; } catch (e9) {}
+  let perm = 'unsupported';
+  try { perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e0) { return; }
+  if (perm === 'unsupported') return;
+  notifAutoBusy = true;
+  try {
+    if (perm === 'denied') { notifBlockedDialog(); return; }
+    if (perm === 'granted') {
+      const opted = await notifFinishEnable();
+      if (opted) appLog('info', 'notify: auto-subscribed on open');
+      return;
+    }
+    const OS = await loadOneSignal();
+    if (OS.Notifications && OS.Notifications.permission === false) {
+      const ok = await OS.Notifications.requestPermission();
+      if (ok) {
+        const opted = await notifFinishEnable();
+        toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
+      } else {
+        renderNotifStatus();
+        if (window.Notification && Notification.permission === 'denied') notifBlockedDialog();
+      }
+    }
+  } catch (e) { /* quiet — the Settings card still offers Enable */ }
+  finally { notifAutoBusy = false; }
+}
+/* ── v1.2: in-app dialog with the un-block steps. Shows again on every
+ *    open while notifications are denied (the browser cannot re-ask). ── */
+function notifBlockedDialog() {
+  if ($('notifBlockedOv')) return;
+  const ov = document.createElement('div');
+  ov.id = 'notifBlockedOv';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border-radius:16px;max-width:420px;width:100%;padding:18px 16px;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  card.innerHTML =
+    '<div style="font-weight:700;font-size:16px;margin-bottom:8px">' + escapeHtml(t('notifBlkTitle')) + '</div>' +
+    '<div style="font-size:13px;line-height:1.6;white-space:pre-line">' + escapeHtml(t('notifBlockedHow')) + '</div>' +
+    '<button id="notifBlkOk" class="btn2 primary" type="button" style="margin-top:12px;width:100%">' + escapeHtml(t('dlgOk')) + '</button>';
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  $('notifBlkOk').addEventListener('click', () => ov.remove());
+  ov.addEventListener('click', (e2) => { if (e2.target === ov) ov.remove(); });
+}
+/* ── v1.2: my classes — the teacher's weekly timetable from the school ── */
+let myClLoadedFor = '';
+async function notifMyClassesLoad(force) {
+  const list = $('myClList');
+  if (!list) return;
+  const nm = notifCurrentName();
+  if (!nm) { list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedName')) + '</div>'; return; }
+  if (!force && myClLoadedFor === nm && list.dataset.done === '1') return;
+  myClLoadedFor = nm;
+  list.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
+  try {
+    const r = await notifyGet('action=mytimetable&name=' + encodeURIComponent(nm));
+    if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
+    const days = (r && r.days) || [];
+    if (!days.length) { list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone')) + '</div>'; list.dataset.done = '1'; return; }
+    const rtl = document.documentElement.dir === 'rtl';
+    const todayNum = new Date().getDay();
+    const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
+    list.innerHTML = ordered.map((d) => {
+      const isToday = d.dayNum === todayNum;
+      const rows = (d.sessions || []).map((s) => {
+        const subj = rtl ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
+        return '<div class="nq-row"><b>' + escapeHtml(s.time || '') + '</b> — ' + escapeHtml(subj) +
+               ' · ' + escapeHtml(s['class'] || '') + '</div>';
+      }).join('');
+      return '<div style="margin-top:8px"><b>' + escapeHtml(d.day || '') +
+             (isToday ? ' · ' + escapeHtml(t('myClToday')) : '') + '</b>' + rows + '</div>';
+    }).join('');
+    list.dataset.done = '1';
+  } catch (e) {
+    list.innerHTML = '<div class="empty">' + escapeHtml(t('myClErr') + ((e && e.message) ? ' — ' + e.message : '')) + '</div>';
+  }
+}
+/* ── v1.2 admin: schedule tomorrow's class reminders for everyone ── */
+async function notifScheduleReminders() {
+  const btn = $('notifRemindBtn');
+  const token = $('notifToken').value.trim();
+  if (!token) return notifOutMsg(t('notifNeedToken'));
+  btn.disabled = true;
+  notifOutMsg(t('notifSending'));
+  try {
+    const r = await notifyPost({ action: 'sendclassreminders', token: token });
+    if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
+    if (r.already) notifOutMsg(t('myClAlready', { d: r.date || '' }));
+    else notifOutMsg(t('myClSched', { n: String(r.scheduled || 0), t: String(r.teachers || 0), d: r.date || '' }));
+  } catch (e) {
+    notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
+  }
+  btn.disabled = false;
+}
+$('notifRemindBtn').addEventListener('click', notifScheduleReminders);
+$('myClRefresh').addEventListener('click', () => notifMyClassesLoad(true));
+
 /* v1.1.2 — diagnose: runs every check that can block notifications and
  * prints the report right on the phone, so nothing stays hidden. */
 function notifErrHint(msg) {
@@ -4371,6 +4513,10 @@ function notifApplyTexts() {
   $('notifTestLbl').textContent = t('notifTestLbl');
   $('notifDiagLbl').textContent = t('notifDiagLbl');
   $('notifAdminLbl').textContent = t('notifAdminLbl');
+  $('myClHd').textContent = t('myClHd');
+  $('myClRefreshLbl').textContent = t('myClRefresh');
+  $('myClNote').textContent = t('myClNote');
+  try { notifMyClassesLoad(); } catch (e8) {}
   $('notifUrlLbl').textContent = t('notifUrlLbl');
   $('notifTokenLbl').textContent = t('notifTokenLbl');
   $('notifToken').placeholder = t('notifTokenLbl');
@@ -5064,6 +5210,9 @@ $('uploadBtn').addEventListener('click', async () => {
   /* notifications: silently refresh this teacher's row on the NotifyUsers
      sheet (name + last seen) — v1.1 "register on login" */
   notifRegisterSilent();
+
+  /* v1.2: ask for notification permission right when the app opens */
+  setTimeout(() => { notifAutoPrompt(); }, 1200);
 
   /* load config from GAS */
   try {

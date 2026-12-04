@@ -1258,9 +1258,22 @@
             <button class="btn2" id="notifSched" type="button"><svg class="ic"><use href="#i-clock"/></svg> <span id="notifSchedLbl">Schedule</span></button>
             <button class="btn2" id="notifQueueBtn" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="notifQueueLbl">Refresh queue</span></button>
           </div>
+          <div class="set-actions" style="margin-top:8px">
+            <button class="btn2" id="notifRemindBtn" type="button"><svg class="ic"><use href="#i-clock"/></svg> <span id="notifRemindLbl">Schedule class reminders (tomorrow)</span></button>
+          </div>
           <div class="test-out" id="notifOut" style="display:none"></div>
           <div id="notifQueue" style="margin-top:8px"></div>
         </div>
+      </div>
+
+
+      <div class="set-card">
+        <div class="set-hd"><svg class="ic"><use href="#i-clock"/></svg><span id="myClHd">My classes — this week</span></div>
+        <div id="myClList" class="subtext"></div>
+        <div class="set-actions" style="margin-top:8px">
+          <button class="btn2" id="myClRefresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="myClRefreshLbl">Refresh</span></button>
+        </div>
+        <div class="set-note" id="myClNote">Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.</div>
       </div>
 
       <div class="set-card">
@@ -1338,6 +1351,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=37"></script>
+<script src="/app.js?v=38"></script>
 </body>
 </html>
