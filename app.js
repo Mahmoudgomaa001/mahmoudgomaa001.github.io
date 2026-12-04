@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.1.2';
+const APP_VERSION   = '1.1.4';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -426,6 +426,7 @@ const T = {
     diagNoRestKey: 'OneSignal REST key is MISSING on the server — paste it in Notifications.gs (ONE_SIGNAL_REST_KEY), then Deploy → Manage deployments → New version',
     diagOldBackend: 'OLD backend — in the Apps Script editor make sure doPost routes view=notify to notifyDoPost (NOT notifyDoGet), then Save, then Deploy → Manage deployments → New version',
     diagLocalOn: 'App switch',
+    diagSwitchHint: 'press Enable notifications to subscribe',
     notifOldBackend: ' → fix: Apps Script editor, doPost must call notifyDoPost for view=notify, then Deploy → Manage deployments → New version → Deploy',
     notifBlockedHow: 'Notifications are blocked in the browser. Android: tap the icon left of the address bar → Site settings → Notifications → Allow, then press Enable again. iPhone: open the app from the Home screen icon.',
 
@@ -797,6 +798,7 @@ const T = {
     diagNoRestKey: 'مفتاح OneSignal REST غير موجود على السيرفر — ضعه في Notifications.gs (ONE_SIGNAL_REST_KEY) ثم انشر إصدارًا جديدًا',
     diagOldBackend: 'السيرفر قديم — تأكد أن doPost في Apps Script يستدعي notifyDoPost لـ view=notify (وليس notifyDoGet)، احفظ ثم انشر إصدارًا جديدًا',
     diagLocalOn: 'مفتاح التطبيق',
+    diagSwitchHint: 'اضغط تشغيل الإشعارات للاشتراك',
     notifOldBackend: ' ← الإصلاح: doPost في Apps Script يجب أن يستدعي notifyDoPost لـ view=notify، ثم Deploy ← Manage deployments ← New version ← Deploy',
     notifBlockedHow: 'الإشعارات محجوبة من المتصفح. أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح ثم اضغط تشغيل مرة أخرى. آيفون: افتح التطبيق من أيقونة الشاشة الرئيسية.',
 
@@ -4166,13 +4168,21 @@ function loadOneSignal() {
   });
   return notifOsSdk;
 }
-/* keep the OneSignal identity in sync with the name typed in the app */
+/* keep the OneSignal identity in sync with the name typed in the app.
+ * v1.1.4: the external_id must have NO spaces — OneSignal rejects alias
+ * values like "Mahmoud Gomaa" (invalid_aliases error). Teachers log in
+ * with a slug ("mahmoud-gomaa"); the real name stays as a tag. */
+function notifSlug(s) {
+  s = String(s || '').toLowerCase().trim();
+  s = s.replace(/[^a-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
+  return (s || 'teacher').slice(0, 64);
+}
 async function notifSyncIdentity(name) {
   try {
     if (!window.OneSignal || !window.OneSignal.User) return;
     const nm = normPersonName(sanitizePrinterName(name || ''));
     if (!nm) return;
-    if (window.OneSignal.login) await window.OneSignal.login(nm);
+    if (window.OneSignal.login) await window.OneSignal.login(notifSlug(nm));
     window.OneSignal.User.addTag('role', 'teacher');
     window.OneSignal.User.addTag('name', nm);
   } catch (e) { /* best effort */ }
@@ -4246,7 +4256,15 @@ async function notifEnable() {
       }
     }
     await notifSyncIdentity($('printerName').value);
-    const opted = !!(OS.User.pushSubscription && OS.User.pushSubscription.optedIn);
+    /* v1.1.4: permission alone is NOT a subscription — explicitly opt in,
+     * then wait (max ~6 s) for OneSignal to hand out the subscription id. */
+    const sub = OS.User.pushSubscription;
+    try { if (sub && !sub.optedIn) sub.optIn(); } catch (eOp) {}
+    let opted = !!(sub && sub.optedIn), subId = (sub && sub.id) || '';
+    for (let i = 0; i < 12 && (!opted || !subId); i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try { opted = !!(sub && sub.optedIn); subId = (sub && sub.id) || ''; } catch (eP) {}
+    }
     try { localStorage.setItem(LS_NOTIF_ON, opted ? '1' : '0'); } catch (e) {}
     if (opted) {
       /* register this teacher on the NotifyUsers sheet (name + OneSignal ID) */
@@ -4330,7 +4348,7 @@ async function notifDiag() {
   } catch (e5) { add('er', t('diagBackendErr', { e: (e5 && e5.message) || 'network error' })); }
   let flag = 'OFF';
   try { flag = localStorage.getItem(LS_NOTIF_ON) === '1' ? 'ON' : 'OFF'; } catch (e6) {}
-  add('na', t('diagLocalOn') + ': ' + flag + (flag === 'OFF' ? ' — ' + t('diagPermDefault') : ''));
+  add('na', t('diagLocalOn') + ': ' + flag + (flag === 'OFF' ? ' — ' + t('diagSwitchHint') : ''));
   box.innerHTML = '<b>' + escapeHtml(t('diagHd')) + '</b>' + lines.join('');
 }
 async function notifTest() {
