@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.2.0';
+const APP_VERSION   = '1.3.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -133,17 +133,36 @@ function downloadFile(url, filename) {
   }
 }
 function openPortal() {
-  /* v1.2: link the portal session to this teacher — the portal login ID
-   * is passed as a parameter (the name is only extra info, never used
-   * for matching) */
+  /* v1.3 — THE identity moment. The first time a teacher opens the portal
+   * from the app they are asked for their teacher code (كود المعلم) ONCE.
+   * It is checked against the Teacher sheet on the server, saved on this
+   * phone, and from then on the portal, the notifications and "My classes"
+   * all link automatically — everyday use never sees this dialog again. */
+  if (!notifTeacherId()) { teacherCodeDialog(() => openPortal()); return; }
+  /* v1.2: link the portal session to this teacher (portal login ID only —
+   * the name is extra info, never used for matching).
+   * v1.2.1: the URL now ALSO carries osid = OneSignal USER id and
+   * push = push subscription id. Code.gs can read them and bind the
+   * OneSignal object to the real logged-in teacher FROM THE PORTAL side
+   * (notifyPortalLogin_), without trusting the PWA at all. */
   let u = portalUrl();
   const id = notifTeacherId();
   const nm = notifCurrentName();
+  let osid = '', push = '';
+  try {
+    if (window.OneSignal && window.OneSignal.User) {
+      osid = String(window.OneSignal.User.onesignalId || '');
+      push = String((window.OneSignal.User.pushSubscription && window.OneSignal.User.pushSubscription.id) || '');
+    }
+  } catch (e0) {}
+  if (!window.OneSignal) { try { loadOneSignal(); } catch (e1) {} }  /* ready for next open */
   const extra = [];
+  if (osid) extra.push('osid=' + encodeURIComponent(osid));
+  if (push) extra.push('push=' + encodeURIComponent(push));
   if (id) extra.push('teacher=' + encodeURIComponent(id));
   if (nm) extra.push('name=' + encodeURIComponent(nm));
   extra.push('src=rlsapp');
-  if (extra.length) u += (u.indexOf('?') === -1 ? '?' : '&') + extra.join('&');
+  u += (u.indexOf('?') === -1 ? '?' : '&') + extra.join('&');
   const win = window.open(u, '_blank');
   if (!win) location.href = u;
 }
@@ -401,6 +420,7 @@ const T = {
     notifStatusBlocked: 'Blocked in the browser — Android: tap the icon left of the address bar → Site settings → Notifications → Allow, then press Enable again. iPhone: re-add the app to the Home Screen and allow.',
     notifStatusOff: 'Off — turn on to get session reminders and announcements',
     notifStatusHttp: 'Push works in the installed app over HTTPS — not on this Wi-Fi preview',
+    notifStatusStale: 'Enabled — but this browser lost its push subscription. Press "Enable notifications" once to repair it (silent, one second).',
     notifNote: 'Get session reminders and school announcements here — even when the app is closed. iPhone: install the app to the Home screen first, then enable.',
     notifOnToast: 'Notifications are ON ✓',
     notifOffToast: 'Notifications turned off',
@@ -437,24 +457,46 @@ const T = {
     diagOldBackend: 'OLD backend — in the Apps Script editor make sure doPost routes view=notify to notifyDoPost (NOT notifyDoGet), then Save, then Deploy → Manage deployments → New version',
     diagLocalOn: 'App switch',
     diagSwitchHint: 'press Enable notifications to subscribe',
+    diagSheetOk: 'NotifyUsers sheet: row saved ✓ OneSignal ID stored (last seen {d})',
+    diagSheetNoOsid: 'NotifyUsers sheet: row exists but the OneSignal ID is missing — press Enable, then Diagnose again',
+    diagSheetNone: 'NotifyUsers sheet: no row for you yet — press Enable notifications once, then Diagnose again',
+    diagSheetErr: 'NotifyUsers sheet check failed: {e}',
+    diagAlias: 'Send key (external ID): {a}{fb}',
+    diagTtLinked: 'Timetable: linked to teacher {id} — {n} sessions/week',
+    diagTtNone: 'Timetable: no teacher matched — the portal login ID must equal an ID in the Teacher sheet',
+    diagTtNext: 'Next class: {x}',
     notifBlkTitle: 'Notifications are blocked',
     dlgOk: 'OK',
     notifRemindLbl: 'Schedule class reminders (tomorrow)',
     myClHd: 'My classes — this week',
     myClToday: 'Today',
     myClNeedName: 'Type your name in Settings first.',
-    myClNeedId: 'Type your portal login ID above (or your name) so your classes can be found.',
+    myClNeedId: 'Add your teacher code كود المعلم first — open the portal from the app or press Enable notifications; it is asked once and saved.',
     myClNone: 'No classes found for this ID — make sure it matches the Teacher sheet at school.',
     myClTestLbl: 'Test my class reminder',
     myClTestSent: 'TEST reminder sent — check your phone',
-    notifIdLbl: 'Portal login ID',
+    notifIdLbl: 'Teacher code — كود المعلم',
     notifIdPh: 'e.g. T-1023',
-    notifIdNote: 'The same ID you log into the teacher portal with. This links your notifications, your classes and the portal automatically — your name is never used for matching.',
-    notifPreviewLbl: 'Preview tomorrow’s messages',
+    notifIdNote: 'Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.',
+    tcTitle: 'Teacher code — كود المعلم',
+    tcNote: 'Enter your teacher code from the school — the same code you log into the teacher portal with. You do this once on this phone.',
+    tcPh: 'Teacher code…',
+    tcSave: 'Save',
+    tcCancel: 'Cancel',
+    tcChecking: 'Checking the code…',
+    tcOk: 'Saved ✓ {n}',
+    tcBad: 'Wrong code — ask the school admin for your teacher code.',
+    tcOffline: 'No internet — the code was saved and will be checked automatically on the next open.',
+    tcOldBackend: 'The server is still on the old version — update Notifications.gs to v1.3, then try again.',
+    tcEmpty: 'Type your teacher code first.',
+    tcStatOk: 'Verified ✓ {n} — linked to the school sheet.',
+    tcStatUnver: 'Saved — not verified yet (checked automatically when internet is available).',
+    notifPreviewLbl: 'Preview messages for a day',
+    notifPreviewDateLbl: 'Preview date — pick any day to see its exact messages (empty = tomorrow)',
     notifForceLbl: 'Force schedule now (today)',
     notifPreviewNone: 'No class reminders for {d}.',
     notifPreviewCount: '{n} reminders would be sent for {d} — {min} min before each class:',
-    diagNoTid: 'No portal login ID saved — classes will be matched by name only. Type it above for exact linking.',
+    diagNoTid: 'No teacher code saved yet — open the portal from the app (or press Enable notifications) and you will be asked once.',
     myClLoading: 'Loading your timetable…',
     myClErr: 'Could not load the timetable',
     myClRefresh: 'Refresh',
@@ -797,6 +839,7 @@ const T = {
     notifStatusBlocked: 'محجوبة من المتصفح — أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح ثم اضغط تشغيل مرة أخرى. آيفون: أعد إضافة التطبيق للشاشة الرئيسية واسمح بالإشعارات.',
     notifStatusOff: 'مُغلقة — شغّلها لتصلك تذكيرات الحصص والتعاميم',
     notifStatusHttp: 'الإشعارات تعمل في التطبيق المثبَّت عبر HTTPS — لا في معاينة الواي فاي',
+    notifStatusStale: 'مُشغّلة — لكن هذا المتصفح فقد اشتراك الإشعارات. اضغط «تشغيل الإشعارات» مرة واحدة للإصلاح (صامت وسريع).',
     notifNote: 'توصلك هنا تذكيرات الحصص والتعاميم المدرسية — حتى والتطبيق مغلق. آيفون: ثبّت التطبيق على الشاشة الرئيسية أولاً ثم شغّل الإشعارات.',
     notifOnToast: 'الإشعارات مُشغّلة ✓',
     notifOffToast: 'تم إيقاف الإشعارات',
@@ -833,24 +876,46 @@ const T = {
     diagOldBackend: 'السيرفر قديم — تأكد أن doPost في Apps Script يستدعي notifyDoPost لـ view=notify (وليس notifyDoGet)، احفظ ثم انشر إصدارًا جديدًا',
     diagLocalOn: 'مفتاح التطبيق',
     diagSwitchHint: 'اضغط تشغيل الإشعارات للاشتراك',
+    diagSheetOk: 'ورقة NotifyUsers: الصف محفوظ ✓ ومعرّف OneSignal محفوظ (آخر ظهور {d})',
+    diagSheetNoOsid: 'ورقة NotifyUsers: الصف موجود لكن معرّف OneSignal ناقص — اضغط تشغيل الإشعارات ثم Diagnose مرة أخرى',
+    diagSheetNone: 'ورقة NotifyUsers: لا يوجد صف لك بعد — اضغط تشغيل الإشعارات مرة واحدة ثم Diagnose',
+    diagSheetErr: 'فشل التحقق من ورقة NotifyUsers: {e}',
+    diagAlias: 'مفتاح الإرسال (external ID): {a}{fb}',
+    diagTtLinked: 'الجدول: مرتبط بالمعلم {id} — {n} حصة في الأسبوع',
+    diagTtNone: 'الجدول: لم يتم مطابقة معلم — معرّف البوابة يجب أن يساوي معرّفًا في ورقة Teacher',
+    diagTtNext: 'الحصة القادمة: {x}',
     notifBlkTitle: 'الإشعارات محظورة',
     dlgOk: 'حسناً',
     notifRemindLbl: 'جدولة تنبيهات الحصص (غداً)',
     myClHd: 'حصصي — هذا الأسبوع',
     myClToday: 'اليوم',
     myClNeedName: 'اكتب اسمك في الإعدادات أولاً.',
-    myClNeedId: 'اكتب معرّف الدخول للبوابة بالأعلى (أو اسمك) حتى يتم العثور على حصصك.',
+    myClNeedId: 'أضف كود المعلم أولاً — افتح البوابة من التطبيق أو اضغط «تشغيل الإشعارات»؛ سيُطلب مرة واحدة ويُحفظ.',
     myClNone: 'لا توجد حصص لهذا المعرّف — تأكد أنه يطابق المعرّف في شيت المدرسة.',
     myClTestLbl: 'تجربة تنبيه الحصة',
     myClTestSent: 'تم إرسال تنبيه تجريبي — تحقق من هاتفك',
-    notifIdLbl: 'معرّف الدخول للبوابة',
+    notifIdLbl: 'كود المعلم',
     notifIdPh: 'مثال: T-1023',
-    notifIdNote: 'نفس المعرّف الذي تدخل به بوابة المعلم. يربط إشعاراتك وحصصك والبوابة تلقائيًا — الاسم لا يُستخدم للمطابقة إطلاقًا.',
-    notifPreviewLbl: 'معاينة رسائل الغد',
+    notifIdNote: 'كودك من المدرسة — نفس الكود الذي تدخل به بوابة المعلم. يُطلب مرة واحدة على هذا الجهاز؛ بعدها تُربط الإشعارات وحصصك والبوابة تلقائيًا. الاسم الحقيقي يأتي من شيت المدرسة.',
+    tcTitle: 'كود المعلم',
+    tcNote: 'أدخل كود المعلم من المدرسة — نفس الكود الذي تدخل به بوابة المعلم. تُفعل ذلك مرة واحدة على هذا الجهاز فقط.',
+    tcPh: 'كود المعلم…',
+    tcSave: 'حفظ',
+    tcCancel: 'إلغاء',
+    tcChecking: 'جارٍ التحقق من الكود…',
+    tcOk: 'تم الحفظ ✓ {n}',
+    tcBad: 'الكود غير صحيح — تأكد من كود المعلم من إدارة المدرسة.',
+    tcOffline: 'لا يوجد إنترنت — تم حفظ الكود وسيتم التحقق تلقائيًا عند الفتح القادم.',
+    tcOldBackend: 'السيرفر ما زال على الإصدار القديم — حدّث Notifications.gs إلى v1.3 ثم أعد المحاولة.',
+    tcEmpty: 'اكتب كود المعلم أولاً.',
+    tcStatOk: 'تم التحقق ✓ {n} — مرتبط بشيت المدرسة.',
+    tcStatUnver: 'محفوظ — لم يُتحقق منه بعد (سيتم التحقق تلقائيًا عند توفر الإنترنت).',
+    notifPreviewLbl: 'معاينة رسائل يوم محدد',
+    notifPreviewDateLbl: 'تاريخ المعاينة — اختر أي يوم لرؤية رسائله بالتفصيل (فارغ = الغد)',
     notifForceLbl: 'جدولة اليوم الآن (إجباري)',
     notifPreviewNone: 'لا توجد تنبيهات حصص لـ {d}.',
     notifPreviewCount: '{n} تنبيه سيتم إرساله لـ {d} — قبل كل حصة بـ {min} دقيقة:',
-    diagNoTid: 'لم يتم حفظ معرّف الدخول للبوابة — سيتم المطابقة بالاسم فقط. اكتب المعرّف بالأعلى للربط الدقيق.',
+    diagNoTid: 'لم يُحفظ كود المعلم بعد — افتح البوابة من التطبيق أو اضغط «تشغيل الإشعارات» وسيُطلب مرة واحدة.',
     myClLoading: 'جارٍ تحميل الجدول…',
     myClErr: 'تعذر تحميل الجدول',
     myClRefresh: 'تحديث',
@@ -4171,7 +4236,11 @@ const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
 const LS_NOTIF_REG   = 'rls_pwa_notify_reg_v1';   /* last silent-register time */
 const LS_NOTIF_DIS   = 'rls_pwa_notify_dis_v1';  /* teacher explicitly turned it off */
-const LS_TEACHER_ID  = 'rls_pwa_teacher_id_v1'; /* v1.2: portal login ID — the real identity */
+const LS_NOTIF_OSID  = 'rls_pwa_notify_osid_v1'; /* v1.2.1: last OneSignal user id registered */
+const LS_NOTIF_LOGIN = 'rls_pwa_notify_login_v1';/* v1.2.1: last external_id used for OneSignal.login */
+const LS_TEACHER_ID   = 'rls_pwa_teacher_id_v1';  /* v1.2/1.3: teacher code (كود المعلم) — the real identity */
+const LS_TEACHER_NAME = 'rls_pwa_teacher_name_v1';/* v1.3: real name the server returned for that code */
+const LS_TEACHER_VER  = 'rls_pwa_teacher_ver_v1'; /* v1.3: '1' once the code passed server verification */
 let notifMode   = 'all';     /* 'all' | 'names' | 'grades' | 'classes' | 'segments' */
 let notifValues = [];        /* selected chips for the current mode */
 let notifAdminOpen = false;
@@ -4238,22 +4307,173 @@ function notifSlug(s) {
   s = s.replace(/[^a-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
   return (s || 'teacher').slice(0, 64);
 }
-/* the portal login ID saved on this phone */
+/* the teacher code saved on this phone (same code as the portal login) */
 function notifTeacherId() {
   try { return String(localStorage.getItem(LS_TEACHER_ID) || '').trim(); } catch (e) { return ''; }
 }
-/* identity used for notifications: portal ID first, name fallback */
+/* v1.3: the REAL name the server returned for that code (Teacher sheet) */
+function notifVerifiedName() {
+  try { return normPersonName(sanitizePrinterName(String(localStorage.getItem(LS_TEACHER_NAME) || ''))); } catch (e) { return ''; }
+}
+/* identity used for notifications: teacher code first, name fallback */
 function notifIdentity() {
   return notifTeacherId() || notifCurrentName();
+}
+/* v1.3: save a verified code + its real name and re-link everything at once */
+function notifSaveCode(code, name, verified) {
+  const c = String(code || '').trim();
+  try { localStorage.setItem(LS_TEACHER_ID, c); } catch (e) {}
+  try { localStorage.setItem(LS_TEACHER_NAME, String(name || '')); } catch (e2) {}
+  try { localStorage.setItem(LS_TEACHER_VER, verified ? '1' : ''); } catch (e3) {}
+  myClLoadedFor = '';
+  try { notifSyncIdentity(); } catch (e4) {}
+  try { notifRegister(); } catch (e5) {}        /* immediate, unthrottled */
+  try { notifMyClassesLoad(true); } catch (e6) {}
+  try { if ($('notifTeacherId')) $('notifTeacherId').value = c; } catch (e7) {}
+}
+/* v1.3: remove the saved code (used when the field is cleared) */
+function notifClearCode() {
+  try { localStorage.removeItem(LS_TEACHER_ID); } catch (e) {}
+  try { localStorage.removeItem(LS_TEACHER_NAME); } catch (e2) {}
+  try { localStorage.removeItem(LS_TEACHER_VER); } catch (e3) {}
+  try { localStorage.removeItem(LS_NOTIF_LOGIN); } catch (e4) {}
+  myClLoadedFor = '';
+}
+/* v1.3: ask the server if this teacher code exists in the Teacher sheet.
+ * ok:true + verified:true + id + name  → valid code, real name attached
+ * ok:false + oldBackend:true           → Notifications.gs not updated yet
+ * ok:false + offline:true              → no internet right now            */
+async function notifVerifyCode(code) {
+  const c = String(code || '').trim();
+  if (!c) return { ok: false, error: 'empty' };
+  try {
+    const r = await notifyGet('action=verifyteacher&code=' + encodeURIComponent(c));
+    if (r && r.ok && r.verified) return r;
+    const err = (r && r.error) || 'not verified';
+    return { ok: false, error: err,
+             oldBackend: String(err).indexOf('Unknown action') !== -1 };
+  } catch (e) {
+    return { ok: false, offline: true, error: (e && e.message) || 'network error' };
+  }
+}
+/* v1.3: the small status line under the teacher-code field in Settings */
+function notifIdStatShow(kind, msg) {
+  const el = $('notifIdStat');
+  if (!el) return;
+  const id = notifTeacherId();
+  if (!id) { el.style.display = 'none'; return; }
+  let ver = false;
+  try { ver = localStorage.getItem(LS_TEACHER_VER) === '1'; } catch (e) {}
+  const nm = notifVerifiedName();
+  if (msg) {
+    el.textContent = msg;
+    el.style.color = kind === 'ok' ? '#0f766e' : kind === 'er' ? '#b3261e' : '#555';
+  } else if (ver && nm) {
+    el.textContent = t('tcStatOk', { n: nm });
+    el.style.color = '#0f766e';
+  } else {
+    el.textContent = t('tcStatUnver');
+    el.style.color = '#555';
+  }
+  el.style.display = 'block';
+}
+/* ── v1.3: the ONE-TIME teacher-code dialog (كود المعلم).
+ * Shown when a phone without a saved code opens the portal or enables
+ * notifications. The code is checked against the Teacher sheet on the
+ * server; the real name comes back and is saved — the app never asks
+ * for (or trusts) a typed name again. ── */
+function teacherCodeDialog(after) {
+  if ($('tcOv')) return;
+  const ov = document.createElement('div');
+  ov.id = 'tcOv';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border-radius:16px;max-width:420px;width:100%;padding:18px 16px;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  card.innerHTML =
+    '<div style="font-weight:700;font-size:16px;margin-bottom:4px">' + escapeHtml(t('tcTitle')) + '</div>' +
+    '<div style="font-size:12.5px;line-height:1.6;opacity:.85;margin-bottom:10px">' + escapeHtml(t('tcNote')) + '</div>' +
+    '<input id="tcInput" type="text" autocomplete="off" spellcheck="false" dir="ltr" placeholder="' + escapeHtml(t('tcPh')) + '" style="width:100%;box-sizing:border-box;padding:10px 12px;font-size:15px;border:1px solid #cbd5e1;border-radius:10px;outline:none">' +
+    '<div id="tcStat" style="font-size:12.5px;line-height:1.5;margin-top:8px;display:none"></div>' +
+    '<div style="display:flex;gap:8px;margin-top:12px">' +
+    '<button id="tcSave" class="btn2 primary" type="button" style="flex:1">' + escapeHtml(t('tcSave')) + '</button>' +
+    '<button id="tcCancel" class="btn2" type="button">' + escapeHtml(t('tcCancel')) + '</button>' +
+    '</div>';
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  const inp = $('tcInput'), stat = $('tcStat'), save = $('tcSave');
+  const close = () => { try { ov.remove(); } catch (e) {} };
+  const showStat = (txt, kind) => {
+    stat.style.display = 'block';
+    stat.style.color = kind === 'ok' ? '#0f766e' : kind === 'er' ? '#b3261e' : '#555';
+    stat.textContent = txt;
+  };
+  const done = async () => {
+    const v = String(inp.value || '').trim();
+    if (!v) { showStat(t('tcEmpty'), 'er'); return; }
+    save.disabled = true; inp.disabled = true;
+    showStat(t('tcChecking'), '');
+    const r = await notifVerifyCode(v);
+    inp.disabled = false; save.disabled = false;
+    if (r && r.ok && r.verified) {
+      notifSaveCode(r.id || v, r.name || '', true);
+      try { notifIdStatShow('ok'); } catch (e2) {}
+      showStat(t('tcOk', { n: r.name || v }), 'ok');
+      setTimeout(() => { close(); if (typeof after === 'function') after(); }, 650);
+      return;
+    }
+    if (r && r.offline) {
+      /* no internet: keep the code (unverified) — it will be checked on
+         the next open by notifVerifySaved() */
+      notifSaveCode(v, '', false);
+      showStat(t('tcOffline'), '');
+      setTimeout(() => { close(); if (typeof after === 'function') after(); }, 1200);
+      return;
+    }
+    showStat(r && r.oldBackend ? t('tcOldBackend') : t('tcBad'), 'er');
+  };
+  save.addEventListener('click', done);
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); done(); } });
+  $('tcCancel').addEventListener('click', close);
+  ov.addEventListener('click', (e2) => { if (e2.target === ov) close(); });
+  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 150);
+}
+/* v1.3: quiet check for phones that saved a code while offline (or that
+ * upgraded from v1.2 with an unverified ID): once the server confirms it,
+ * the real name is stored and every row/tag/link refreshes itself. */
+async function notifVerifySaved() {
+  try {
+    const id = notifTeacherId();
+    if (!id) return;
+    let ver = false;
+    try { ver = localStorage.getItem(LS_TEACHER_VER) === '1'; } catch (e0) {}
+    if (ver) return;
+    const r = await notifVerifyCode(id);
+    if (r && r.ok && r.verified) {
+      notifSaveCode(r.id || id, r.name || '', true);
+      appLog('info', 'notify: teacher code verified (' + (r.name || id) + ')');
+    }
+  } catch (e) { /* quiet — never disturb app open */ }
 }
 async function notifSyncIdentity() {
   try {
     if (!window.OneSignal || !window.OneSignal.User) return;
     const id = notifTeacherId();
     const nm = normPersonName(sanitizePrinterName($('printerName').value || ''));
-    const ident = id || nm;
-    if (!ident) return;
-    if (window.OneSignal.login) await window.OneSignal.login(notifSlug(ident));
+    /* v1.2.1: the external_id is ONLY the portal login ID — the name is
+     * never an identity any more (it stays a display tag). If no ID is
+     * saved yet we leave the alias alone: the backend binds external_id
+     * = slug(ID) server-side from the sheet / portal login, and every
+     * reminder ALSO matches by the server-set tags (tid / name) as a
+     * fallback, so old phones keep working while the ID is missing. */
+    if (id && window.OneSignal.login) {
+      const cur = notifSlug(id);
+      let prev = '';
+      try { prev = localStorage.getItem(LS_NOTIF_LOGIN) || ''; } catch (e0) {}
+      if (prev !== cur) {
+        await window.OneSignal.login(cur);
+        try { localStorage.setItem(LS_NOTIF_LOGIN, cur); } catch (e1) {}
+      }
+    }
     window.OneSignal.User.addTag('role', 'teacher');
     if (id) window.OneSignal.User.addTag('tid', id);
     if (nm) window.OneSignal.User.addTag('name', nm);
@@ -4265,53 +4485,89 @@ async function notifSyncIdentity() {
  *    seen). Called when notifications are enabled and silently on every
  *    app open — the admin can then group-send by grade or class. ── */
 function notifCurrentName() {
+  /* v1.3: the server-verified name (from the Teacher sheet) wins — it is
+   * stored when the teacher code is checked, so the notification name is
+   * never something a phone made up. The printer-name field is only the
+   * fallback. */
+  const v = notifVerifiedName();
+  if (v) return v;
   return normPersonName(sanitizePrinterName($('printerName').value || ''));
 }
 async function notifRegister() {
   let osid = '';
-  try {
-    if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.onesignalId) {
-      osid = window.OneSignal.User.onesignalId;
+  try { if (window.OneSignal && window.OneSignal.User) osid = String(window.OneSignal.User.onesignalId || ''); } catch (e0) {}
+  if (!osid && window.OneSignal && window.OneSignal.User) {
+    /* the user id appears right after init — give it a moment so the
+       NotifyUsers sheet never keeps an empty OneSignalID column */
+    for (let i = 0; i < 10 && !osid; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try { osid = String(window.OneSignal.User.onesignalId || ''); } catch (e1) {}
     }
-  } catch (e) {}
-  return notifyPost({
+  }
+  const r = await notifyPost({
     action: 'register',
     id: notifTeacherId(),
     name: notifCurrentName(),
     role: 'teacher',
     oneSignalId: osid
   });
+  try { if (r && r.ok && osid) localStorage.setItem(LS_NOTIF_OSID, osid); } catch (e2) {}
+  return r;
 }
 async function notifRegisterSilent() {
-  /* fire-and-forget; at most once per 30 minutes per phone */
+  /* fire-and-forget; at most once per 30 minutes per phone — EXCEPT when
+   * the OneSignal user id changed (subscription repaired / rotated): then
+   * the sheet row is refreshed immediately so the backend always sends to
+   * the right OneSignal object. */
   try {
-    if (localStorage.getItem(LS_NOTIF_ON) !== '1') return;
+    let on = false;
+    try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e0) {}
+    let liveOptedIn = false;
+    try { liveOptedIn = !!(window.OneSignal && window.OneSignal.User && window.OneSignal.User.pushSubscription && window.OneSignal.User.pushSubscription.optedIn); } catch (e1) {}
+    if (!on && !liveOptedIn) return;
     const ident = notifIdentity();
     if (!ident) return;
+    let osid = '';
+    try { osid = String((window.OneSignal && window.OneSignal.User && window.OneSignal.User.onesignalId) || ''); } catch (e2) {}
+    let lastOsid = '';
+    try { lastOsid = localStorage.getItem(LS_NOTIF_OSID) || ''; } catch (e3) {}
+    const changed = !!osid && osid !== lastOsid;
     let last = 0;
-    try { last = Number(localStorage.getItem(LS_NOTIF_REG) || 0); } catch (e) {}
-    if (Date.now() - last < 30 * 60 * 1000) return;
-    try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e) {}
+    try { last = Number(localStorage.getItem(LS_NOTIF_REG) || 0); } catch (e4) {}
+    if (!changed && Date.now() - last < 30 * 60 * 1000) return;
+    try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e5) {}
     const r = await notifRegister();
-    if (r && r.ok) appLog('info', 'notify: registered on sheet (' + (r.registered || 'ok') + ')');
+    if (r && r.ok) appLog('info', 'notify: registered on sheet (' + (r.registered || 'ok') + ')' + (changed ? ' — OneSignal id updated' : ''));
   } catch (e) { /* never disturb the user for this */ }
 }
 function renderNotifStatus() {
   const box = $('notifStatus');
   let on = false;
   try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e) {}
+  /* v1.2.1: flag says ON but the browser really has no subscription
+   * any more (cleared data / iOS re-install / rotation) — say so instead
+   * of showing a fake green state. This was the root of the endless
+   * "Push subscription MISSING" loop. */
+  let stale = false;
+  if (on && notifSecure() && window.OneSignal && window.OneSignal.User && window.OneSignal.User.pushSubscription) {
+    try { stale = !window.OneSignal.User.pushSubscription.optedIn; } catch (e5) {}
+  }
   let key = 'notifStatusOff';
   if (!notifSecure()) key = 'notifStatusHttp';
+  else if (stale) key = 'notifStatusStale';
   else if (on) key = 'notifStatusOn';
   else if (window.OneSignal && window.OneSignal.Notifications &&
            window.OneSignal.Notifications.permission === false &&
            window.OneSignal.Notifications.isPushSupported()) key = 'notifStatusBlocked';
   box.textContent = t(key);
   box.style.display = 'block';
-  $('notifEnable').style.display  = (on || !notifSecure()) ? 'none' : '';
+  $('notifEnable').style.display  = ((on && !stale) || !notifSecure()) ? 'none' : '';
   $('notifDisable').style.display = on ? '' : 'none';
 }
 async function notifEnable() {
+  /* v1.3: no teacher code on this phone yet → ask for it ONCE; the rest
+   * of the enable flow continues by itself right after it is saved. */
+  if (!notifTeacherId()) { teacherCodeDialog(() => notifEnable()); return; }
   const btn = $('notifEnable');
   btn.disabled = true;
   try {
@@ -4371,9 +4627,66 @@ async function notifFinishEnable() {
       if (rr && rr.ok) appLog('info', 'notify: registered on sheet');
     } catch (e3) { /* best effort */ }
     try { notifMyClassesLoad(true); } catch (e4) {}
+    notifWatchSubscription();
   }
   renderNotifStatus();
   return opted;
+}
+
+/* v1.2.1 — re-register whenever OneSignal rotates the subscription id */
+let notifWatched = false;
+function notifWatchSubscription() {
+  if (notifWatched || !window.OneSignal || !window.OneSignal.User || !window.OneSignal.User.pushSubscription) return;
+  try {
+    window.OneSignal.User.pushSubscription.addEventListener('change', () => {
+      try {
+        const cur = window.OneSignal.User.pushSubscription;
+        if (cur && cur.optedIn && cur.id) notifRegister();
+      } catch (e) {}
+    });
+    notifWatched = true;
+  } catch (e) { /* older SDK build without the listener */ }
+}
+
+/* v1.2.1 — THE "Push subscription MISSING" killer.
+ * Runs on EVERY app open, even when the app flag says ON. If the browser
+ * lost its web-push subscription (cleared site data, iOS re-install of
+ * the PWA, subscription rotation), permission is still granted, so we
+ * opt-in again SILENTLY (no prompt), wait for the subscription id, and
+ * re-register. OneSignal then always has a live subscription to deliver
+ * to — the sheet and the alias never go stale. */
+let notifHealBusy = false;
+async function notifHealthCheck() {
+  if (notifHealBusy || !notifSecure()) return;
+  if (!(window.Notification && Notification.permission === 'granted')) return;
+  notifHealBusy = true;
+  try {
+    const OS = await loadOneSignal();
+    await notifSyncIdentity();
+    const sub = OS.User && OS.User.pushSubscription;
+    let opted = !!(sub && sub.optedIn), subId = (sub && sub.id) || '';
+    if (!opted || !subId) {
+      try { if (sub && !sub.optedIn) sub.optIn(); } catch (e0) {}
+      for (let i = 0; i < 16 && (!opted || !subId); i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        try {
+          opted = !!(OS.User.pushSubscription && OS.User.pushSubscription.optedIn);
+          subId = (OS.User.pushSubscription && OS.User.pushSubscription.id) || '';
+        } catch (e1) {}
+      }
+      if (opted && subId) appLog('info', 'notify: lost subscription repaired on open');
+    }
+    try {
+      const prev = localStorage.getItem(LS_NOTIF_ON);
+      localStorage.setItem(LS_NOTIF_ON, opted ? '1' : (prev || '0'));
+    } catch (e2) {}
+    if (opted) {
+      notifRegisterSilent();          /* throttled, or instant if the id changed */
+      try { notifMyClassesLoad(); } catch (e3) {}
+    }
+    renderNotifStatus();
+  } catch (e4) { /* quiet — the Settings card still offers Enable */ }
+  finally { notifHealBusy = false; }
 }
 /* ── v1.2: ask for the notification permission automatically on app open.
  *    permission 'default' → the browser prompt shows by itself.
@@ -4518,7 +4831,10 @@ async function notifPreviewReminders() {
   btn.disabled = true;
   notifOutMsg(t('notifSending'));
   try {
-    const r = await notifyGet('action=previewreminders&token=' + encodeURIComponent(token));
+    let pv = '';
+    try { pv = String($('notifPreviewDate').value || ''); } catch (e0) {}
+    const r = await notifyGet('action=previewreminders&token=' + encodeURIComponent(token) +
+                              (/^\d{4}-\d{2}-\d{2}$/.test(pv) ? '&date=' + encodeURIComponent(pv) : ''));
     if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
     const items = r.items || [];
     if (!items.length) notifOutMsg(t('notifPreviewNone', { d: r.date || '' }));
@@ -4555,16 +4871,39 @@ async function notifForceReminders() {
 $('notifPreviewBtn').addEventListener('click', notifPreviewReminders);
 $('notifForceBtn').addEventListener('click', notifForceReminders);
 
-/* ── v1.2: portal login ID input — saved on this phone, sent with every
- *    register call; changing it re-links identity + classes instantly ── */
-function notifIdSave() {
+/* ── v1.3: teacher-code input in Settings — the code is VERIFIED against
+ *    the Teacher sheet before it is saved; wrong codes are rejected here
+ *    instead of silently breaking the classes/reminders later ── */
+let notifIdBusy = false;
+async function notifIdSave() {
+  if (notifIdBusy) return;
   let v = '';
   try { v = String($('notifTeacherId').value || '').trim(); } catch (e) {}
-  try { localStorage.setItem(LS_TEACHER_ID, v); } catch (e2) {}
-  myClLoadedFor = '';
-  notifSyncIdentity();
-  try { notifRegister(); } catch (e3) {}   /* immediate, unthrottled */
-  try { notifMyClassesLoad(true); } catch (e4) {}
+  const cur = notifTeacherId();
+  if (!v) {
+    if (cur) notifClearCode();
+    notifIdStatShow();
+    notifSyncIdentity();
+    return;
+  }
+  if (cur && v.toLowerCase() === cur.toLowerCase()) { notifIdStatShow(); return; }
+  notifIdBusy = true;
+  notifIdStatShow('', t('tcChecking'));
+  const r = await notifVerifyCode(v);
+  notifIdBusy = false;
+  if (r && r.ok && r.verified) {
+    notifSaveCode(r.id || v, r.name || '', true);
+    notifIdStatShow('ok');
+    return;
+  }
+  if (r && r.offline) {
+    notifSaveCode(v, '', false);
+    notifIdStatShow('', t('tcOffline'));
+    return;
+  }
+  /* wrong code (or old backend) → keep the previous value on the phone */
+  try { $('notifTeacherId').value = cur; } catch (e2) {}
+  notifIdStatShow('er', r && r.oldBackend ? t('tcOldBackend') : t('tcBad'));
 }
 $('notifTeacherId').addEventListener('change', notifIdSave);
 $('notifTeacherId').addEventListener('blur', notifIdSave);
@@ -4596,7 +4935,8 @@ async function notifDiag() {
                      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   if (isIos && !standalone) add('er', t('diagIosHint'));
   const tid = notifTeacherId();
-  add(tid ? 'ok' : 'na', tid ? ('Portal login ID: ' + tid) : t('diagNoTid'));
+  const tidNm = notifVerifiedName();
+  add(tid ? 'ok' : 'na', tid ? ('Teacher code: ' + tid + (tidNm ? ' · ' + tidNm : ' · ' + t('tcStatUnver'))) : t('diagNoTid'));
   const hasSdk = !!(window.OneSignal && window.OneSignal.User);
   if (!hasSdk) add('er', t('diagSdkNotLoaded'));
   else {
@@ -4624,6 +4964,22 @@ async function notifDiag() {
       add('er', notifErrHint((cfg && cfg.error) || 'bad response'));
     }
   } catch (e5) { add('er', t('diagBackendErr', { e: (e5 && e5.message) || 'network error' })); }
+  /* v1.2.1: prove the FULL chain on the server — NotifyUsers row saved,
+   * OneSignal ID stored, which alias the reminders use, timetable link. */
+  try {
+    const wr = await notifyGet('action=whoami&id=' + encodeURIComponent(tid) + '&name=' + encodeURIComponent(notifCurrentName()));
+    if (wr && wr.ok) {
+      if (!wr.found) add('er', t('diagSheetNone'));
+      else {
+        add(wr.oneSignalIdSaved ? 'ok' : 'er',
+            wr.oneSignalIdSaved ? t('diagSheetOk', { d: String(wr.lastSeen || '').replace('T', ' ').slice(0, 16) || '?' }) : t('diagSheetNoOsid'));
+        add('na', t('diagAlias', { a: wr.alias || '', fb: wr.aliasLegacy ? (' + ' + wr.aliasLegacy) : '' }));
+        const tt = wr.timetable || {};
+        add(tt.linked ? 'ok' : 'er', tt.linked ? t('diagTtLinked', { id: tt.teacherId || '?', n: String(tt.sessions || 0) }) : t('diagTtNone'));
+        if (tt.next) add('ok', t('diagTtNext', { x: tt.next }));
+      }
+    }
+  } catch (e7) { add('er', t('diagSheetErr', { e: (e7 && e7.message) || 'network error' })); }
   let flag = 'OFF';
   try { flag = localStorage.getItem(LS_NOTIF_ON) === '1' ? 'ON' : 'OFF'; } catch (e6) {}
   add('na', t('diagLocalOn') + ': ' + flag + (flag === 'OFF' ? ' — ' + t('diagSwitchHint') : ''));
@@ -4657,6 +5013,7 @@ function notifApplyTexts() {
   $('notifIdNote').textContent = t('notifIdNote');
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
   try { if (!$('notifTeacherId').value) $('notifTeacherId').value = notifTeacherId(); } catch (e7b) {}
+  try { notifIdStatShow(); } catch (e7c) {}
   try { notifMyClassesLoad(); } catch (e8) {}
   $('notifUrlLbl').textContent = t('notifUrlLbl');
   $('notifTokenLbl').textContent = t('notifTokenLbl');
@@ -4670,6 +5027,7 @@ function notifApplyTexts() {
   $('notifQueueLbl').textContent = t('notifQueueLbl');
   $('notifRemindLbl').textContent = t('notifRemindLbl');
   $('notifPreviewLbl').textContent = t('notifPreviewLbl');
+  try { $('notifPreviewDateLbl').textContent = t('notifPreviewDateLbl'); } catch (eX) {}
   $('notifForceLbl').textContent = t('notifForceLbl');
   $('notifNote').textContent = t('notifNote');
   renderNotifModes();
@@ -5355,8 +5713,15 @@ $('uploadBtn').addEventListener('click', async () => {
      sheet (name + last seen) — v1.1 "register on login" */
   notifRegisterSilent();
 
-  /* v1.2: ask for notification permission right when the app opens */
-  setTimeout(() => { notifAutoPrompt(); }, 1200);
+  /* v1.3: a code saved while offline (or upgraded from v1.2 unverified)
+     gets checked quietly on open — the real name arrives and every
+     row / tag / link refreshes itself, still with zero user work */
+  setTimeout(() => { notifVerifySaved(); }, 2500);
+
+  /* v1.2: ask for permission automatically when the app opens.
+   * v1.2.1: notifHealthCheck() runs FIRST and repairs a lost push
+   * subscription on every open (permission already granted -> silent). */
+  setTimeout(() => { notifHealthCheck(); notifAutoPrompt(); }, 1200);
 
   /* load config from GAS */
   try {

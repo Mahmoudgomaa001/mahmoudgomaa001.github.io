@@ -1230,9 +1230,10 @@
       <div class="set-card">
         <div class="set-hd"><svg class="ic"><use href="#i-bell"/></svg><span id="notifHd">Notifications</span></div>
         <div class="test-out" id="notifStatus" style="display:block"></div>
-        <label class="nf-lbl" id="notifIdLbl" style="margin-top:8px">Portal login ID</label>
+        <label class="nf-lbl" id="notifIdLbl" style="margin-top:8px">Teacher code — كود المعلم</label>
         <input type="text" id="notifTeacherId" placeholder="e.g. T-1023" autocomplete="off" spellcheck="false" dir="ltr">
-        <div class="set-note" id="notifIdNote">The same ID you log into the teacher portal with. This links your notifications, your classes and the portal automatically — your name is never used for matching.</div>
+        <div class="set-note" id="notifIdNote">Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.</div>
+        <div class="set-note" id="notifIdStat" style="display:none;margin-top:5px;font-weight:600"></div>
         <div class="set-actions" style="margin-top:8px">
           <button class="btn2 primary" id="notifEnable" type="button"><svg class="ic"><use href="#i-bell"/></svg> <span id="notifEnableLbl">Enable notifications</span></button>
           <button class="btn2" id="notifDisable" type="button" style="display:none"><svg class="ic"><use href="#i-x"/></svg> <span id="notifDisableLbl">Turn off</span></button>
@@ -1264,6 +1265,8 @@
           <div class="set-actions" style="margin-top:8px">
             <button class="btn2" id="notifRemindBtn" type="button"><svg class="ic"><use href="#i-clock"/></svg> <span id="notifRemindLbl">Schedule class reminders (tomorrow)</span></button>
           </div>
+          <label class="nf-lbl" id="notifPreviewDateLbl" style="margin-top:8px">Preview date — pick any day to see its exact messages (empty = tomorrow)</label>
+          <input type="date" id="notifPreviewDate">
           <div class="set-actions" style="margin-top:8px">
             <button class="btn2" id="notifPreviewBtn" type="button"><svg class="ic"><use href="#i-search"/></svg> <span id="notifPreviewLbl">Preview tomorrow’s messages</span></button>
             <button class="btn2" id="notifForceBtn" type="button"><svg class="ic"><use href="#i-alert"/></svg> <span id="notifForceLbl">Force schedule now (today)</span></button>
@@ -1359,6 +1362,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=38"></script>
+<script src="/app.js?v=40"></script>
 </body>
 </html>
