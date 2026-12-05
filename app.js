@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.3.0';
+const APP_VERSION   = '1.4.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -496,6 +496,10 @@ const T = {
     notifForceLbl: 'Force schedule now (today)',
     notifPreviewNone: 'No class reminders for {d}.',
     notifPreviewCount: '{n} reminders would be sent for {d} — {min} min before each class:',
+    wsLbl: 'Week engine — whole week auto-scheduled',
+    wsStatusBtn: 'Week status',
+    wsBuildBtn: 'Build week now',
+    wsBuildDone: 'Week {w} is being built — {n} pushes created in the first batch ({t} subscribed). The wsTick trigger continues the rest automatically.',
     diagNoTid: 'No teacher code saved yet — open the portal from the app (or press Enable notifications) and you will be asked once.',
     myClLoading: 'Loading your timetable…',
     myClErr: 'Could not load the timetable',
@@ -915,6 +919,10 @@ const T = {
     notifForceLbl: 'جدولة اليوم الآن (إجباري)',
     notifPreviewNone: 'لا توجد تنبيهات حصص لـ {d}.',
     notifPreviewCount: '{n} تنبيه سيتم إرساله لـ {d} — قبل كل حصة بـ {min} دقيقة:',
+    wsLbl: 'محرك الأسبوع — جدولة الأسبوع بالكامل تلقائيًا',
+    wsStatusBtn: 'حالة الأسبوع',
+    wsBuildBtn: 'بناء الأسبوع الآن',
+    wsBuildDone: 'جارٍ بناء أسبوع {w} — تم إنشاء {n} إشعارًا في الدفعة الأولى ({t} مشترك). يكمل wsTick الباقي تلقائيًا.',
     diagNoTid: 'لم يُحفظ كود المعلم بعد — افتح البوابة من التطبيق أو اضغط «تشغيل الإشعارات» وسيُطلب مرة واحدة.',
     myClLoading: 'جارٍ تحميل الجدول…',
     myClErr: 'تعذر تحميل الجدول',
@@ -4328,6 +4336,7 @@ function notifSaveCode(code, name, verified) {
   myClLoadedFor = '';
   try { notifSyncIdentity(); } catch (e4) {}
   try { notifRegister(); } catch (e5) {}        /* immediate, unthrottled */
+  try { notifHeartbeat(); } catch (e5b) {}      /* v1.4: kick the week engine */
   try { notifMyClassesLoad(true); } catch (e6) {}
   try { if ($('notifTeacherId')) $('notifTeacherId').value = c; } catch (e7) {}
 }
@@ -4451,8 +4460,19 @@ async function notifVerifySaved() {
     if (r && r.ok && r.verified) {
       notifSaveCode(r.id || id, r.name || '', true);
       appLog('info', 'notify: teacher code verified (' + (r.name || id) + ')');
+      try { notifHeartbeat(); } catch (e1b) {}
     }
   } catch (e) { /* quiet — never disturb app open */ }
+}
+/* ── v1.4: THE HEARTBEAT — every app open pings the week engine.
+ * Fire-and-forget: the first login of a week (or the first login after
+ * any timetable change) makes the backend schedule that week for ALL
+ * subscribed teachers; when everything is already set the backend just
+ * tops-up THIS teacher. Costs the app nothing — never awaited. ── */
+async function notifHeartbeat() {
+  const id = notifTeacherId();
+  if (!id || !notifSecure()) return;
+  try { notifyGet('action=heartbeat&id=' + encodeURIComponent(id)).catch(() => {}); } catch (e) {}
 }
 async function notifSyncIdentity() {
   try {
@@ -4625,6 +4645,7 @@ async function notifFinishEnable() {
       const rr = await notifRegister();
       try { localStorage.setItem(LS_NOTIF_REG, String(Date.now())); } catch (e2) {}
       if (rr && rr.ok) appLog('info', 'notify: registered on sheet');
+      try { notifHeartbeat(); } catch (e2b) {}    /* v1.4: kick the week engine */
     } catch (e3) { /* best effort */ }
     try { notifMyClassesLoad(true); } catch (e4) {}
     notifWatchSubscription();
@@ -4871,6 +4892,55 @@ async function notifForceReminders() {
 $('notifPreviewBtn').addEventListener('click', notifPreviewReminders);
 $('notifForceBtn').addEventListener('click', notifForceReminders);
 
+/* ── v1.4 admin: the WEEK ENGINE — see what is scheduled, build/rebuild ── */
+async function notifWeekStatus() {
+  const btn = $('wsStatusBtn');
+  const token = $('notifToken').value.trim();
+  if (!token) return notifOutMsg(t('notifNeedToken'));
+  btn.disabled = true;
+  notifOutMsg(t('notifSending'));
+  try {
+    const r = await notifyGet('action=weekstatus&token=' + encodeURIComponent(token));
+    if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
+    const st = r.state || {};
+    const lines = [
+      '<b>Week ' + escapeHtml(r.week || '') + '</b> · engine ' + escapeHtml(r.engine || '') +
+        (r.tickInstalled ? '' : ' — ⚠ wsTick trigger NOT installed (run setupWeekScheduleTriggers once)'),
+      'subscribed: <b>' + String(r.subscribed || 0) + '</b> · digest ' + escapeHtml(r.digestTime || '') +
+        ' · reminder −' + String(r.reminderMinutes || 0) + ' min',
+      'scheduled now: <b>' + String((r.counts && r.counts.scheduled) || 0) + '</b> · failed ' +
+        String((r.counts && r.counts.failed) || 0) + ' · sent ' + String((r.counts && r.counts.sent) || 0) +
+        ' · canceled ' + String((r.counts && r.counts.canceled) || 0),
+      'state: ' + escapeHtml(String(st.status || '')) +
+        (String(st.status) === 'building' ? ' (' + String(st.cursor || 0) + '/' + String(r.subscribed || 0) + ' teachers)' : '') +
+        (st.builtAt ? ' · built ' + escapeHtml(String(st.builtAt).slice(0, 16).replace('T', ' ')) : '')
+    ];
+    (r.events || []).slice(0, 8).forEach((e1) => lines.push('<span style="opacity:.7">' + escapeHtml(e1) + '</span>'));
+    notifOutMsg(lines.map((l) => '<div class="nq-row">' + l + '</div>').join(''));
+  } catch (e) {
+    notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
+  }
+  btn.disabled = false;
+}
+async function notifWeekBuild(next) {
+  const btn = $('wsBuildBtn');
+  const token = $('notifToken').value.trim();
+  if (!token) return notifOutMsg(t('notifNeedToken'));
+  btn.disabled = true;
+  notifOutMsg(t('notifSending'));
+  try {
+    const r = await notifyPost({ action: 'buildweek', token: token, next: next ? '1' : '', force: '1' });
+    if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
+    const c = r.chunk || {};
+    notifOutMsg(t('wsBuildDone', { w: r.week || '', n: String(c.created || 0), t: String(c.total || 0) }));
+  } catch (e) {
+    notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
+  }
+  btn.disabled = false;
+}
+$('wsStatusBtn').addEventListener('click', notifWeekStatus);
+$('wsBuildBtn').addEventListener('click', () => notifWeekBuild(false));
+
 /* ── v1.3: teacher-code input in Settings — the code is VERIFIED against
  *    the Teacher sheet before it is saved; wrong codes are rejected here
  *    instead of silently breaking the classes/reminders later ── */
@@ -5029,6 +5099,9 @@ function notifApplyTexts() {
   $('notifPreviewLbl').textContent = t('notifPreviewLbl');
   try { $('notifPreviewDateLbl').textContent = t('notifPreviewDateLbl'); } catch (eX) {}
   $('notifForceLbl').textContent = t('notifForceLbl');
+  try { $('wsLbl').textContent = t('wsLbl'); } catch (eW0) {}
+  try { $('wsStatusLblBtn').textContent = t('wsStatusBtn'); } catch (eW1) {}
+  try { $('wsBuildLbl').textContent = t('wsBuildBtn'); } catch (eW2) {}
   $('notifNote').textContent = t('notifNote');
   renderNotifModes();
   renderNotifValues();
@@ -5716,7 +5789,7 @@ $('uploadBtn').addEventListener('click', async () => {
   /* v1.3: a code saved while offline (or upgraded from v1.2 unverified)
      gets checked quietly on open — the real name arrives and every
      row / tag / link refreshes itself, still with zero user work */
-  setTimeout(() => { notifVerifySaved(); }, 2500);
+  setTimeout(() => { notifVerifySaved(); notifHeartbeat(); }, 2500);
 
   /* v1.2: ask for permission automatically when the app opens.
    * v1.2.1: notifHealthCheck() runs FIRST and repairs a lost push
