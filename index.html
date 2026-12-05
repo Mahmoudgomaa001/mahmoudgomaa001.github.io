@@ -701,6 +701,41 @@
     font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px}
   .mm-here:disabled{background:var(--b3);color:var(--t2);cursor:default}
 
+  /* ── v1.4.2: the theme CONSISTENT close button — one base style that
+     works everywhere (My-schedule modal, banners, dialogs). The scoped
+     variants below still override size/shape where they need to. ── */
+  .bclose{width:34px;height:34px;flex:0 0 auto;border-radius:10px;border:1px solid var(--bd);
+    background:var(--b2);color:var(--t1);font-family:inherit;font-size:14px;font-weight:600;
+    line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:color .15s,border-color .15s}
+  .bclose:hover{color:var(--t0);border-color:var(--bd2)}
+
+  /* ── v1.4.2: “My schedule” modal + compact chip grid (theme-aware) ── */
+  .ms-ov{position:fixed;inset:0;background:rgba(4,5,8,.62);backdrop-filter:blur(3px);
+    z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
+  .ms-card{background:var(--b2);border:1px solid var(--bd2);border-radius:18px;box-shadow:var(--sh2);
+    width:min(480px,94vw);max-height:82vh;display:flex;flex-direction:column;padding:14px 14px 12px;color:var(--t0)}
+  .ms-hd{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;color:var(--t0);flex-shrink:0}
+  .ms-hd .ic{width:17px;height:17px;color:var(--bl)}
+  .ms-hd .bclose{margin-inline-start:auto}
+  .ms-list{overflow-y:auto;margin-top:10px;flex:1;min-height:100px;-webkit-overflow-scrolling:touch}
+  .ms-day{margin-top:10px}
+  .ms-day:first-child{margin-top:2px}
+  .ms-day-hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--t1);margin-bottom:6px}
+  .ms-day-hd .tdy{font-size:10px;font-weight:700;color:var(--bl);border:1px solid var(--bd2);
+    border-radius:99px;padding:1px 8px}
+  .ms-day-hd .cnt{margin-inline-start:auto;font-size:10.5px;font-weight:600;color:var(--t2);
+    background:var(--b3);border-radius:99px;padding:1px 8px}
+  .ms-day.today .ms-day-hd{color:var(--t0)}
+  .ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .ms-chip{background:var(--b1);border:1px solid var(--bd);border-radius:10px;padding:6px 9px;min-width:0}
+  .ms-chip .tm{font-size:12px;font-weight:700;color:var(--bl);letter-spacing:.01em}
+  .ms-chip .sb{font-size:11.5px;color:var(--t1);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ms-chip .sb .cl{color:var(--t2)}
+  .ms-day.today .ms-chip{background:var(--acc-soft);border-color:var(--bd2)}
+  .ms-day.today .ms-chip .tm{color:var(--t0)}
+  .ms-foot{display:flex;gap:8px;margin-top:12px;flex-shrink:0}
+
   /* "sent before" note on queue rows */
   .st .st-note{margin-inline-start:6px;font-size:10px;color:var(--t2);
     border:1px solid var(--bd);border-radius:99px;padding:1px 7px;font-weight:600;vertical-align:middle}
@@ -979,7 +1014,7 @@
       <!-- v1.4.1: my schedule — one tap from home, no settings needed -->
       <button class="portal-btn focus-hide" id="mySchedBtn" type="button">
         <svg class="ic"><use href="#i-clock"/></svg>
-        <span class="pt"><span id="mySchedLbl">My schedule — جدولي</span><small class="ps" id="mySchedSub">This week's classes — one tap from home, no settings</small></span>
+        <span class="pt"><span id="mySchedLbl">My schedule — جدولي</span><small class="ps" id="mySchedSub">This week's classes</small></span>
         <svg class="ic ext"><use href="#i-clock"/></svg>
       </button>
 
@@ -1375,6 +1410,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=42"></script>
+<script src="/app.js?v=43"></script>
 </body>
 </html>

@@ -25,7 +25,10 @@ function defaultServers() {
   if (location.protocol !== 'https:' && location.origin.indexOf('http') === 0 && location.port) {
     return [{ name: 'This PC', url: location.origin, teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF }];
   }
-  return [{ name: 'School PC', url: 'http://rls.local:8080', teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF }];
+  /* v1.4.2 — the default PC is the school bridge's REAL address.
+   * rls.local needs mDNS, which many Android phones cannot resolve —
+   * the plain IP just works. */
+  return [{ name: 'School PC', url: 'http://192.168.1.220:8080', teacherFolder: SRV_DEF_TF, schoolFolder: SRV_DEF_SF }];
 }
 function loadServers() {
   try {
@@ -97,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.4.1';
+const APP_VERSION   = '1.4.2';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -476,7 +479,7 @@ const T = {
     myClTestLbl: 'Test my class reminder',
     myClTestSent: 'TEST reminder sent — check your phone',
     mySchedLbl: 'My schedule — جدولي',
-    mySchedSub: 'This week’s classes — one tap from home, no settings',
+    mySchedSub: 'This week’s classes',
     mySchedTitle: 'My schedule — this week',
     notifIdLbl: 'Teacher code — كود المعلم',
     notifIdPh: 'e.g. T-1023',
@@ -504,6 +507,9 @@ const T = {
     wsBuildBtn: 'Build week now',
     wsBuildStarted: 'Week {w}: build started ✓ — the engine schedules every batch by itself (a few minutes). Check Week status or the Events tab.',
     wsBuildNextBtn: 'Build NEXT week',
+    wsPlanCount: '{n} message(s) scheduled for week {w} — the exact texts OneSignal will fire:',
+    wsPlanNone: 'Nothing scheduled for week {w} yet — the build may still be batching; press Week status again in a minute.',
+    wsPlanFetching: '<span style="opacity:.75">Checking what was created…</span>',
     wsDisabledNote: 'The week engine owns scheduling now — this button is not needed. Use the Week engine buttons (or nothing at all: it runs itself).',
     diagNoTid: 'No teacher code saved yet — open the portal from the app (or press Enable notifications) and you will be asked once.',
     myClLoading: 'Loading your timetable…',
@@ -904,7 +910,7 @@ const T = {
     myClTestLbl: 'تجربة تنبيه الحصة',
     myClTestSent: 'تم إرسال تنبيه تجريبي — تحقق من هاتفك',
     mySchedLbl: 'جدولي',
-    mySchedSub: 'حصص هذا الأسبوع — بضغطة واحدة من الشاشة الرئيسية',
+    mySchedSub: 'حصص هذا الأسبوع',
     mySchedTitle: 'جدولي — هذا الأسبوع',
     notifIdLbl: 'كود المعلم',
     notifIdPh: 'مثال: T-1023',
@@ -932,6 +938,9 @@ const T = {
     wsBuildBtn: 'بناء الأسبوع الآن',
     wsBuildStarted: 'أسبوع {w}: بدأ البناء ✓ — المحرك يكمل كل الدفعات تلقائيًا خلال دقائق. تحقق من «حالة الأسبوع» أو تبويب Events.',
     wsBuildNextBtn: 'بناء الأسبوع القادم',
+    wsPlanCount: '{n} رسالة مجدولة للأسبوع {w} — نفس النصوص التي سترسلها OneSignal:',
+    wsPlanNone: 'لا توجد رسائل مجدولة للأسبوع {w} بعد — قد يكون البناء ما زال يعمل؛ اضغط «حالة الأسبوع» بعد قليل.',
+    wsPlanFetching: '<span style="opacity:.75">جارٍ التحقق مما تم إنشاؤه…</span>',
     wsDisabledNote: 'محرك الأسبوع يتولى الجدولة الآن — هذا الزر لم يعد ضروريًا. استخدم أزرار «محرك الأسبوع» بالأسفل (والتطبيق يعمل تلقائيًا).',
     diagNoTid: 'لم يُحفظ كود المعلم بعد — افتح البوابة من التطبيق أو اضغط «تشغيل الإشعارات» وسيُطلب مرة واحدة.',
     myClLoading: 'جارٍ تحميل الجدول…',
@@ -4776,21 +4785,42 @@ function notifBlockedDialog() {
 /* ── v1.2: my classes — the teacher's weekly timetable from the school,
  *    matched by the PORTAL LOGIN ID (name fallback only) ── */
 let myClLoadedFor = '';
-/* v1.4.1: shared pieces used by BOTH the Settings card and the home
- * “My schedule” modal — one renderer, one fetch. */
+/* v1.4.1: shared pieces used by BOTH the Settings card and the home-screen
+ * modal — one renderer, one fetch.
+ * v1.4.2 — 12-hour clock everywhere: "07:30" → "7:30 ص" (Arabic UI) or
+ * "7:30 AM" (English UI) — matches the push texts the backend now sends. */
+function fmtTime12(v) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim());
+  if (!m) return String(v || '');
+  const h = Number(m[1]);
+  const h12 = h % 12 || 12;
+  return h12 + ':' + m[2] + ' ' + (h >= 12 ? (LANG === 'ar' ? 'م' : 'PM') : (LANG === 'ar' ? 'ص' : 'AM'));
+}
+const TT_DAY_NAMES = {
+  ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+};
+/* “My schedule” — v1.4.2 COMPACT renderer: a 2-column chip grid per day
+ * (a 24-session week fits without endless scrolling), localized day
+ * names, 12-hour times, today highlighted — fully theme-aware. */
 function myScheduleHtml(days) {
-  const rtl = document.documentElement.dir === 'rtl';
   const todayNum = new Date().getDay();
+  const names = TT_DAY_NAMES[LANG === 'ar' ? 'ar' : 'en'];
   const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
   return ordered.map((d) => {
     const isToday = d.dayNum === todayNum;
-    const rows = (d.sessions || []).map((s) => {
-      const subj = rtl ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
-      return '<div class="nq-row"><b>' + escapeHtml(s.time || '') + '</b> — ' + escapeHtml(subj) +
-             ' · ' + escapeHtml(s['class'] || '') + '</div>';
+    const chips = (d.sessions || []).map((s) => {
+      const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
+      return '<div class="ms-chip"><div class="tm">' + escapeHtml(fmtTime12(s.time)) + '</div>' +
+             '<div class="sb">' + escapeHtml(subj) +
+             (s['class'] ? ' <span class="cl">· ' + escapeHtml(s['class']) + '</span>' : '') + '</div></div>';
     }).join('');
-    return '<div style="margin-top:8px"><b>' + escapeHtml(d.day || '') +
-           (isToday ? ' · ' + escapeHtml(t('myClToday')) : '') + '</b>' + rows + '</div>';
+    const dayName = names[Number(d.dayNum)] || d.day || '';
+    return '<div class="ms-day' + (isToday ? ' today' : '') + '">' +
+           '<div class="ms-day-hd"><span>' + escapeHtml(dayName) + '</span>' +
+           (isToday ? '<span class="tdy">' + escapeHtml(t('myClToday')) + '</span>' : '') +
+           '<span class="cnt">' + ((d.sessions || []).length) + '</span></div>' +
+           '<div class="ms-grid">' + chips + '</div></div>';
   }).join('');
 }
 async function fetchMyTimetable() {
@@ -4822,23 +4852,25 @@ async function notifMyClassesLoad(force) {
   }
 }
 /* ── v1.4.1: “My schedule” on the HOME screen — one tap, no settings.
- *    Same data as the Settings card, plus Refresh and the self-test
- *    button (no admin token — it only ever reaches this phone). ── */
+ *    v1.4.2: fully theme-aware (uses the app's CSS variables — works in
+ *    dark AND light themes), compact chip grid, 12-hour times. Same data
+ *    as the Settings card, plus Refresh and the self-test button (no
+ *    admin token — it only ever reaches this phone). ── */
 function myScheduleModal() {
   if ($('msOv')) return;
   const ov = document.createElement('div');
   ov.id = 'msOv';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.className = 'ms-ov';
   const card = document.createElement('div');
-  card.style.cssText = 'background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:82vh;display:flex;flex-direction:column;padding:16px;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  card.className = 'ms-card';
   card.innerHTML =
-    '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">' +
-      '<svg class="ic" style="width:20px;height:20px"><use href="#i-clock"/></svg>' +
-      '<b style="font-size:16px;flex:1">' + escapeHtml(t('mySchedTitle')) + '</b>' +
+    '<div class="ms-hd">' +
+      '<svg class="ic"><use href="#i-clock"/></svg>' +
+      '<b style="flex:1">' + escapeHtml(t('mySchedTitle')) + '</b>' +
       '<button id="msClose" class="bclose" type="button">✕</button>' +
     '</div>' +
-    '<div id="msList" class="subtext" style="overflow-y:auto;margin-top:8px;flex:1;min-height:120px"></div>' +
-    '<div style="display:flex;gap:8px;margin-top:12px;flex-shrink:0">' +
+    '<div id="msList" class="ms-list"><div class="empty">' + escapeHtml(t('myClLoading')) + '</div></div>' +
+    '<div class="ms-foot">' +
       '<button id="msRefresh" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-refresh"/></svg> ' + escapeHtml(t('myClRefresh')) + '</button>' +
       '<button id="msTest" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-flask"/></svg> ' + escapeHtml(t('myClTestLbl')) + '</button>' +
     '</div>';
@@ -4937,7 +4969,7 @@ async function notifPreviewReminders() {
     if (!items.length) notifOutMsg(t('notifPreviewNone', { d: r.date || '' }));
     else {
       const rows = items.slice(0, 60).map((it) =>
-        '<div class="nq-row"><b>' + escapeHtml(it.time || '') + '</b> — ' + escapeHtml(it.message || '') +
+        '<div class="nq-row"><b>' + escapeHtml(fmtTime12(it.time || '')) + '</b> — ' + escapeHtml(it.message || '') +
         ' <span style="opacity:.65">· ' + escapeHtml(it.teacher || '') +
         (it.id ? ' (' + escapeHtml(it.id) + ')' : '') + '</span></div>').join('');
       const more = items.length > 60 ? '<div class="nq-row" style="opacity:.65">… +' + (items.length - 60) + '</div>' : '';
@@ -4980,13 +5012,17 @@ async function notifWeekStatus() {
     const r = await notifyGet('action=weekstatus&token=' + encodeURIComponent(token));
     if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
     const st = r.state || {};
+    const pw = r.perWeek || {};
+    const cnt = (w) => String(pw[w] || 0);
     const lines = [
       '<b>Week ' + escapeHtml(r.week || '') + '</b> · engine ' + escapeHtml(r.engine || '') +
         (r.tickInstalled ? '' : ' — ⚠ wsTick trigger NOT installed (run setupWeekScheduleTriggers once)'),
-      'subscribed: <b>' + String(r.subscribed || 0) + '</b> · digest ' + escapeHtml(r.digestTime || '') +
+      'active week: <b>' + escapeHtml(r.activeWeek || r.week || '') + '</b> · next: <b>' + escapeHtml(r.nextWeek || '') + '</b>',
+      'subscribed: <b>' + String(r.subscribed || 0) + '</b> · digest ' + escapeHtml(fmtTime12(r.digestTime)) +
         ' · reminder −' + String(r.reminderMinutes || 0) + ' min',
-      'scheduled now: <b>' + String((r.counts && r.counts.scheduled) || 0) + '</b> · failed ' +
-        String((r.counts && r.counts.failed) || 0) + ' · sent ' + String((r.counts && r.counts.sent) || 0) +
+      'this week ' + escapeHtml(r.week || '') + ': <b>' + cnt(r.week) + '</b> scheduled · next week ' +
+        escapeHtml(r.nextWeek || '') + ': <b>' + cnt(r.nextWeek) + '</b>',
+      'failed ' + String((r.counts && r.counts.failed) || 0) + ' · sent ' + String((r.counts && r.counts.sent) || 0) +
         ' · canceled ' + String((r.counts && r.counts.canceled) || 0),
       'state: ' + escapeHtml(String(st.status || '')) +
         (String(st.status) === 'building' ? ' (' + String(st.cursor || 0) + '/' + String(r.subscribed || 0) + ' teachers)' : '') +
@@ -5012,12 +5048,39 @@ async function notifWeekBuild(next) {
      * Sunday-start week, and the build finishes by itself. */
     const r = await notifyPost({ action: 'buildweek', token: token, next: next ? '1' : '', force: '1' });
     if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
-    notifOutMsg(t('wsBuildStarted', { w: r.week || '' }));
+    const wk = r.week || '';
+    const head = t('wsBuildStarted', { w: wk });
+    notifOutMsg(head + '<div class="nq-row">' + t('wsPlanFetching') + '</div>');
+    /* v1.4.2: SHOW the created messages right here — twice, so the
+     * batches that finish a few seconds apart are both visible. No
+     * OneSignal dashboard needed; the same list is in the Scheduled tab. */
+    const pull = async () => {
+      try {
+        const pl = await notifyGet('action=weekplan&token=' + encodeURIComponent(token) +
+                                   '&week=' + encodeURIComponent(wk));
+        if (pl && pl.ok) notifOutMsg(head + notifWeekPlanHtml(pl));
+      } catch (e) { /* keep the build-started message */ }
+    };
+    setTimeout(pull, 6000);
+    setTimeout(pull, 30000);
   } catch (e) {
     notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
   }
   if (btn) btn.disabled = false;
   if (btn2) btn2.disabled = false;
+}
+/* v1.4.2: render one week's scheduled pushes (12-hour times) — what the
+ * Week engine created, exactly as OneSignal will fire it. */
+function notifWeekPlanHtml(pl) {
+  const items = pl.items || [];
+  if (!items.length) return '<div class="nq-row">' + escapeHtml(t('wsPlanNone', { w: pl.week || '' })) + '</div>';
+  const rows = items.slice(0, 40).map((it) =>
+    '<div class="nq-row"><b>' + escapeHtml(fmtTime12(it.time || '')) + '</b> · ' + escapeHtml(it.date || '') +
+    ' — ' + escapeHtml(it.message || '') +
+    ' <span style="opacity:.65">· ' + escapeHtml(it.name || it.teacher || '') +
+    ' (' + escapeHtml(it.type || '') + (it.status ? ' · ' + it.status : '') + ')</span></div>').join('');
+  const more = items.length > 40 ? '<div class="nq-row" style="opacity:.65">… +' + (items.length - 40) + '</div>' : '';
+  return '<b>' + escapeHtml(t('wsPlanCount', { n: String(pl.count || items.length), w: pl.week || '' })) + '</b>' + rows + more;
 }
 $('wsStatusBtn').addEventListener('click', notifWeekStatus);
 $('wsBuildBtn').addEventListener('click', () => notifWeekBuild(false));
