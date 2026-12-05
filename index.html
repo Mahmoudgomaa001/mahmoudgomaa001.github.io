@@ -710,6 +710,32 @@
     transition:color .15s,border-color .15s}
   .bclose:hover{color:var(--t0);border-color:var(--bd2)}
 
+  /* ── v1.4.3: themed DIALOGS (the teacher-code ask + the blocked
+     notifications help). The old dialogs were hardcoded WHITE cards:
+     in the dark theme the global input style painted the teacher-code
+     input near-BLACK — a black input on a white card. These classes
+     follow the app theme exactly like every other card. ── */
+  .dlg-ov{position:fixed;inset:0;background:rgba(4,5,8,.62);backdrop-filter:blur(3px);
+    -webkit-backdrop-filter:blur(3px);z-index:95;display:flex;align-items:center;justify-content:center;padding:16px}
+  .dlg-card{background:var(--b2);border:1px solid var(--bd2);border-radius:18px;box-shadow:var(--sh2);
+    width:min(430px,94vw);max-height:84vh;overflow-y:auto;padding:16px;color:var(--t0)}
+  .dlg-title{font-size:15.5px;font-weight:700;letter-spacing:-.01em;color:var(--t0);
+    display:flex;align-items:center;gap:9px}
+  .dlg-title .ic{width:17px;height:17px;color:var(--bl);flex-shrink:0}
+  .dlg-note{font-size:12.5px;line-height:1.6;color:var(--t1);margin-top:4px}
+  /* .dlg-card input must BEAT the global `select,input[type=text]` rule
+     (that one gives the page's dark input background) — hence the
+     class + element + attribute specificity here */
+  .dlg-card input[type=text]{width:100%;min-height:48px;box-sizing:border-box;
+    background:var(--b1);border:1px solid var(--bd2);color:var(--t0);
+    padding:0 14px;font-size:16px;font-family:inherit;font-weight:500;border-radius:12px;
+    outline:none;margin-top:12px;transition:.15s;-webkit-appearance:none;appearance:none}
+  .dlg-card input[type=text]:focus{border-color:var(--bl);box-shadow:var(--ring)}
+  .dlg-stat{font-size:12.5px;line-height:1.5;margin-top:8px;display:none;color:var(--t1)}
+  .dlg-actions{display:flex;gap:8px;margin-top:12px}
+  .dlg-actions .btn2{flex:1}
+  .dlg-body{font-size:13px;line-height:1.65;color:var(--t1);white-space:pre-line}
+
   /* ── v1.4.2: “My schedule” modal + compact chip grid (theme-aware) ── */
   .ms-ov{position:fixed;inset:0;background:rgba(4,5,8,.62);backdrop-filter:blur(3px);
     z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -718,23 +744,28 @@
   .ms-hd{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;color:var(--t0);flex-shrink:0}
   .ms-hd .ic{width:17px;height:17px;color:var(--bl)}
   .ms-hd .bclose{margin-inline-start:auto}
-  .ms-list{overflow-y:auto;margin-top:10px;flex:1;min-height:100px;-webkit-overflow-scrolling:touch}
-  .ms-day{margin-top:10px}
+  .ms-list{overflow-y:auto;margin-top:8px;flex:1;min-height:100px;-webkit-overflow-scrolling:touch}
+  .ms-day{margin-top:8px}
   .ms-day:first-child{margin-top:2px}
-  .ms-day-hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--t1);margin-bottom:6px}
-  .ms-day-hd .tdy{font-size:10px;font-weight:700;color:var(--bl);border:1px solid var(--bd2);
-    border-radius:99px;padding:1px 8px}
-  .ms-day-hd .cnt{margin-inline-start:auto;font-size:10.5px;font-weight:600;color:var(--t2);
-    background:var(--b3);border-radius:99px;padding:1px 8px}
+  .ms-day-hd{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--t1);margin-bottom:4px}
+  .ms-day-hd .tdy{font-size:9.5px;font-weight:700;color:var(--bl);border:1px solid var(--bd2);
+    border-radius:99px;padding:0 7px}
+  .ms-day-hd .cnt{margin-inline-start:auto;font-size:10px;font-weight:600;color:var(--t2);
+    background:var(--b3);border-radius:99px;padding:0 7px}
   .ms-day.today .ms-day-hd{color:var(--t0)}
-  .ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .ms-chip{background:var(--b1);border:1px solid var(--bd);border-radius:10px;padding:6px 9px;min-width:0}
-  .ms-chip .tm{font-size:12px;font-weight:700;color:var(--bl);letter-spacing:.01em}
-  .ms-chip .sb{font-size:11.5px;color:var(--t1);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* v1.4.3 — COMPRESSED even more: 3 single-line chips per row (was 2
+     two-line chips) — a 24-session week now needs about a third of the
+     height. Time and subject share ONE line; long subjects get ellipsis. */
+  .ms-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  .ms-chip{background:var(--b1);border:1px solid var(--bd);border-radius:8px;padding:3px 6px;min-width:0;
+    display:flex;align-items:center;gap:4px}
+  .ms-chip .tm{font-size:10.5px;font-weight:700;color:var(--bl);white-space:nowrap;flex-shrink:0}
+  .ms-chip .sb{font-size:10.5px;color:var(--t1);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
   .ms-chip .sb .cl{color:var(--t2)}
   .ms-day.today .ms-chip{background:var(--acc-soft);border-color:var(--bd2)}
   .ms-day.today .ms-chip .tm{color:var(--t0)}
-  .ms-foot{display:flex;gap:8px;margin-top:12px;flex-shrink:0}
+  @media (max-width:380px){.ms-grid{grid-template-columns:1fr 1fr}.ms-chip .sb{font-size:11px}}
+  .ms-foot{display:flex;gap:8px;margin-top:10px;flex-shrink:0}
 
   /* "sent before" note on queue rows */
   .st .st-note{margin-inline-start:6px;font-size:10px;color:var(--t2);
@@ -1014,7 +1045,7 @@
       <!-- v1.4.1: my schedule — one tap from home, no settings needed -->
       <button class="portal-btn focus-hide" id="mySchedBtn" type="button">
         <svg class="ic"><use href="#i-clock"/></svg>
-        <span class="pt"><span id="mySchedLbl">My schedule — جدولي</span><small class="ps" id="mySchedSub">This week's classes</small></span>
+        <span class="pt"><span id="mySchedLbl">My schedule</span><small class="ps" id="mySchedSub">This week's classes</small></span>
         <svg class="ic ext"><use href="#i-clock"/></svg>
       </button>
 
@@ -1272,7 +1303,7 @@
       <div class="set-card">
         <div class="set-hd"><svg class="ic"><use href="#i-bell"/></svg><span id="notifHd">Notifications</span></div>
         <div class="test-out" id="notifStatus" style="display:block"></div>
-        <label class="nf-lbl" id="notifIdLbl" style="margin-top:8px">Teacher code — كود المعلم</label>
+        <label class="nf-lbl" id="notifIdLbl" style="margin-top:8px">Teacher code</label>
         <input type="text" id="notifTeacherId" placeholder="e.g. T-1023" autocomplete="off" spellcheck="false" dir="ltr">
         <div class="set-note" id="notifIdNote">Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.</div>
         <div class="set-note" id="notifIdStat" style="display:none;margin-top:5px;font-weight:600"></div>
@@ -1286,6 +1317,10 @@
         <div class="set-note" id="notifNote">Get session reminders and school announcements here — even when the app is closed. iPhone: install the app to the Home screen first, then enable.</div>
 
         <button class="btn2" id="notifAdminBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-lock"/></svg> <span id="notifAdminLbl">Admin — send & schedule</span></button>
+        <!-- v1.4.3: the full message manager — a page served by the Apps
+             Script backend itself (<gas-url>?view=manager): add / edit /
+             remove / bulk / filter + JSON import-export for EVERY message -->
+        <button class="btn2" id="notifMgrBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-external"/></svg> <span id="notifMgrLbl">Open the message manager</span></button>
         <div id="notifAdmin" style="display:none">
           <label class="nf-lbl" id="notifUrlLbl">Notifications server (Apps Script URL)</label>
           <input type="text" id="notifUrl" spellcheck="false" style="font-size:12px" dir="ltr">
@@ -1410,6 +1445,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=43"></script>
+<script src="/app.js?v=44"></script>
 </body>
 </html>

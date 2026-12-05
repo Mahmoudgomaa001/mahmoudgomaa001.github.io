@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.4.2';
+const APP_VERSION   = '1.4.3';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -430,6 +430,8 @@ const T = {
     notifWaitToast: 'Saved — you will get notifications once the browser confirms',
     notifFail: 'Could not enable',
     notifTestSent: 'Test notification sent — check your phone',
+    notifZeroHint: 'No device answered — press "Enable notifications" first, wait for the ✓, then test again.',
+    notifMgrLbl: 'Open the message manager',
     notifNeedToken: 'Enter the admin token first',
     notifNeedText: 'Write a title or a message first',
     notifNeedDate: 'Pick the date & time to schedule',
@@ -474,17 +476,17 @@ const T = {
     myClHd: 'My classes — this week',
     myClToday: 'Today',
     myClNeedName: 'Type your name in Settings first.',
-    myClNeedId: 'Add your teacher code كود المعلم first — open the portal from the app or press Enable notifications; it is asked once and saved.',
+    myClNeedId: 'Add your teacher code first — open the portal from the app or press Enable notifications; it is asked once and saved.',
     myClNone: 'No classes found for this ID — make sure it matches the Teacher sheet at school.',
     myClTestLbl: 'Test my class reminder',
     myClTestSent: 'TEST reminder sent — check your phone',
-    mySchedLbl: 'My schedule — جدولي',
+    mySchedLbl: 'My schedule',
     mySchedSub: 'This week’s classes',
     mySchedTitle: 'My schedule — this week',
-    notifIdLbl: 'Teacher code — كود المعلم',
+    notifIdLbl: 'Teacher code',
     notifIdPh: 'e.g. T-1023',
     notifIdNote: 'Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.',
-    tcTitle: 'Teacher code — كود المعلم',
+    tcTitle: 'Teacher code',
     tcNote: 'Enter your teacher code from the school — the same code you log into the teacher portal with. You do this once on this phone.',
     tcPh: 'Teacher code…',
     tcSave: 'Save',
@@ -861,6 +863,8 @@ const T = {
     notifWaitToast: 'تم الحفظ — ستصلك الإشعارات عندما يؤكدها المتصفح',
     notifFail: 'تعذر التشغيل',
     notifTestSent: 'أُرسل إشعار تجربة — تحقق من هاتفك',
+    notifZeroHint: 'لم يستجب أي جهاز — اضغط «تشغيل الإشعارات» أولاً وانتظر علامة ✓ ثم أعد المحاولة.',
+    notifMgrLbl: 'فتح مدير الرسائل',
     notifNeedToken: 'أدخل رمز الإدارة أولاً',
     notifNeedText: 'اكتب عنوانًا أو رسالة أولاً',
     notifNeedDate: 'اختر التاريخ والوقت للجدولة',
@@ -4395,13 +4399,13 @@ function notifIdStatShow(kind, msg) {
   const nm = notifVerifiedName();
   if (msg) {
     el.textContent = msg;
-    el.style.color = kind === 'ok' ? '#0f766e' : kind === 'er' ? '#b3261e' : '#555';
+    el.style.color = kind === 'ok' ? 'var(--gn)' : kind === 'er' ? 'var(--rd)' : 'var(--t1)';
   } else if (ver && nm) {
     el.textContent = t('tcStatOk', { n: nm });
-    el.style.color = '#0f766e';
+    el.style.color = 'var(--gn)';
   } else {
     el.textContent = t('tcStatUnver');
-    el.style.color = '#555';
+    el.style.color = 'var(--t1)';
   }
   el.style.display = 'block';
 }
@@ -4409,20 +4413,25 @@ function notifIdStatShow(kind, msg) {
  * Shown when a phone without a saved code opens the portal or enables
  * notifications. The code is checked against the Teacher sheet on the
  * server; the real name comes back and is saved — the app never asks
- * for (or trusts) a typed name again. ── */
+ * for (or trusts) a typed name again.
+ * v1.4.3 — the dialog now follows the app theme (dlg-ov / dlg-card in
+ * index.html). The old one was a hardcoded WHITE card: in the dark
+ * theme the page's input style painted the code input near-BLACK —
+ * a black input box on a white card. Now it looks like every other
+ * card in both themes. ── */
 function teacherCodeDialog(after) {
   if ($('tcOv')) return;
   const ov = document.createElement('div');
   ov.id = 'tcOv';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px';
+  ov.className = 'dlg-ov';
   const card = document.createElement('div');
-  card.style.cssText = 'background:#fff;border-radius:16px;max-width:420px;width:100%;padding:18px 16px;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  card.className = 'dlg-card';
   card.innerHTML =
-    '<div style="font-weight:700;font-size:16px;margin-bottom:4px">' + escapeHtml(t('tcTitle')) + '</div>' +
-    '<div style="font-size:12.5px;line-height:1.6;opacity:.85;margin-bottom:10px">' + escapeHtml(t('tcNote')) + '</div>' +
-    '<input id="tcInput" type="text" autocomplete="off" spellcheck="false" dir="ltr" placeholder="' + escapeHtml(t('tcPh')) + '" style="width:100%;box-sizing:border-box;padding:10px 12px;font-size:15px;border:1px solid #cbd5e1;border-radius:10px;outline:none">' +
-    '<div id="tcStat" style="font-size:12.5px;line-height:1.5;margin-top:8px;display:none"></div>' +
-    '<div style="display:flex;gap:8px;margin-top:12px">' +
+    '<div class="dlg-title"><svg class="ic"><use href="#i-key"/></svg>' + escapeHtml(t('tcTitle')) + '</div>' +
+    '<div class="dlg-note">' + escapeHtml(t('tcNote')) + '</div>' +
+    '<input id="tcInput" type="text" autocomplete="off" spellcheck="false" dir="ltr" placeholder="' + escapeHtml(t('tcPh')) + '">' +
+    '<div id="tcStat" class="dlg-stat"></div>' +
+    '<div class="dlg-actions">' +
     '<button id="tcSave" class="btn2 primary" type="button" style="flex:1">' + escapeHtml(t('tcSave')) + '</button>' +
     '<button id="tcCancel" class="btn2" type="button">' + escapeHtml(t('tcCancel')) + '</button>' +
     '</div>';
@@ -4432,7 +4441,7 @@ function teacherCodeDialog(after) {
   const close = () => { try { ov.remove(); } catch (e) {} };
   const showStat = (txt, kind) => {
     stat.style.display = 'block';
-    stat.style.color = kind === 'ok' ? '#0f766e' : kind === 'er' ? '#b3261e' : '#555';
+    stat.style.color = kind === 'ok' ? 'var(--gn)' : kind === 'er' ? 'var(--rd)' : 'var(--t1)';
     stat.textContent = txt;
   };
   const done = async () => {
@@ -4770,12 +4779,12 @@ function notifBlockedDialog() {
   if ($('notifBlockedOv')) return;
   const ov = document.createElement('div');
   ov.id = 'notifBlockedOv';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px';
+  ov.className = 'dlg-ov';
   const card = document.createElement('div');
-  card.style.cssText = 'background:#fff;border-radius:16px;max-width:420px;width:100%;padding:18px 16px;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  card.className = 'dlg-card';
   card.innerHTML =
-    '<div style="font-weight:700;font-size:16px;margin-bottom:8px">' + escapeHtml(t('notifBlkTitle')) + '</div>' +
-    '<div style="font-size:13px;line-height:1.6;white-space:pre-line">' + escapeHtml(t('notifBlockedHow')) + '</div>' +
+    '<div class="dlg-title"><svg class="ic"><use href="#i-bell"/></svg>' + escapeHtml(t('notifBlkTitle')) + '</div>' +
+    '<div class="dlg-body" style="margin-top:8px">' + escapeHtml(t('notifBlockedHow')) + '</div>' +
     '<button id="notifBlkOk" class="btn2 primary" type="button" style="margin-top:12px;width:100%">' + escapeHtml(t('dlgOk')) + '</button>';
   ov.appendChild(card);
   document.body.appendChild(ov);
@@ -4942,7 +4951,9 @@ async function notifTestReminder(btnId) {
     toast(t('myClTestSent'), 'ok');
     appLog('info', 'notify: test reminder sent' + (r.next ? ' (next lesson ' + r.next + ')' : ''));
   } catch (e) {
-    toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
+    /* v1.4.3 — a clear, actionable hint when no device answered */
+    const m = String((e && e.message) || e);
+    toast(m.indexOf('0 recipients') !== -1 ? t('notifZeroHint') : t('notifFail') + ' — ' + m, 'er');
   }
   btn.disabled = false;
 }
@@ -5212,7 +5223,9 @@ async function notifTest() {
       toast(t('notifTestSent') + (r.delivered ? ' · ' + r.delivered + ' ✓' : ''), 'ok');
       appLog('info', 'notify: test sent' + (r.next ? ' — next lesson ' + r.next : ''));
     } else {
-      toast(notifErrHint((r && r.error) || t('notifFail')), 'er');
+      /* v1.4.3 — a clear, actionable hint when no device answered */
+      const er = String((r && r.error) || t('notifFail'));
+      toast(er.indexOf('0 recipients') !== -1 ? t('notifZeroHint') : notifErrHint(er), 'er');
     }
   } catch (e) {
     toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
@@ -5227,6 +5240,7 @@ function notifApplyTexts() {
   $('notifTestLbl').textContent = t('notifTestLbl');
   $('notifDiagLbl').textContent = t('notifDiagLbl');
   $('notifAdminLbl').textContent = t('notifAdminLbl');
+  try { $('notifMgrLbl').textContent = t('notifMgrLbl'); } catch (eM0) {}
   $('myClHd').textContent = t('myClHd');
   $('myClRefreshLbl').textContent = t('myClRefresh');
   $('myClTestLbl').textContent = t('myClTestLbl');
@@ -5447,6 +5461,13 @@ $('notifDisable').addEventListener('click', notifDisable);
 $('notifTest').addEventListener('click', notifTest);
 $('notifDiagBtn').addEventListener('click', notifDiag);
 $('notifAdminBtn').addEventListener('click', notifAdminToggle);
+/* v1.4.3 — the full MESSAGE MANAGER is served by the Apps Script backend
+ * itself (backend/Manager.html at <gas-url>?view=manager), so it works
+ * from ANY browser — this button just opens it in a new tab. Add / edit /
+ * remove / bulk / filter every scheduled message + JSON import-export. */
+$('notifMgrBtn').addEventListener('click', () => {
+  window.open(notifGasUrl() + '?view=manager', '_blank');
+});
 $('notifSend').addEventListener('click', () => notifSendOrSchedule(false));
 $('notifSched').addEventListener('click', () => notifSendOrSchedule(true));
 $('notifQueueBtn').addEventListener('click', notifLoadQueue);
