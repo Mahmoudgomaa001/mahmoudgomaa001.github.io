@@ -133,16 +133,13 @@ function downloadFile(url, filename) {
   }
 }
 function openPortal() {
-  /* v1.3: the OneSignal user id rides along on the portal link — when the
-   * teacher logs in there, the portal saves it against THEIR account, so
-   * notifications + class reminders are linked with zero typing. The
-   * portal login ID / name are still passed when saved (extra info only). */
+  /* v1.2: link the portal session to this teacher — the portal login ID
+   * is passed as a parameter (the name is only extra info, never used
+   * for matching) */
   let u = portalUrl();
-  const osid = notifSavedOsId();
   const id = notifTeacherId();
   const nm = notifCurrentName();
   const extra = [];
-  if (osid) extra.push('onesignalid=' + encodeURIComponent(osid));
   if (id) extra.push('teacher=' + encodeURIComponent(id));
   if (nm) extra.push('name=' + encodeURIComponent(nm));
   extra.push('src=rlsapp');
@@ -4174,7 +4171,6 @@ const LS_NOTIF_ADMIN = 'rls_pwa_notify_admin_v1';
 const LS_NOTIF_ON    = 'rls_pwa_notify_on_v1';
 const LS_NOTIF_REG   = 'rls_pwa_notify_reg_v1';   /* last silent-register time */
 const LS_NOTIF_DIS   = 'rls_pwa_notify_dis_v1';  /* teacher explicitly turned it off */
-const LS_NOTIF_OSID  = 'rls_pwa_notify_osid_v1'; /* OneSignal user id — passed to the portal */
 const LS_TEACHER_ID  = 'rls_pwa_teacher_id_v1'; /* v1.2: portal login ID — the real identity */
 let notifMode   = 'all';     /* 'all' | 'names' | 'grades' | 'classes' | 'segments' */
 let notifValues = [];        /* selected chips for the current mode */
@@ -4255,11 +4251,9 @@ async function notifSyncIdentity() {
     if (!window.OneSignal || !window.OneSignal.User) return;
     const id = notifTeacherId();
     const nm = normPersonName(sanitizePrinterName($('printerName').value || ''));
-    /* v1.3: claim the external_id alias ONLY with the portal login ID.
-     * When the ID is unknown, the PORTAL binds it (server-side, from the
-     * onesignalid param on the link) — calling login(name) here would
-     * overwrite that alias every time and break the ID-based targeting. */
-    if (id && window.OneSignal.login) await window.OneSignal.login(notifSlug(id));
+    const ident = id || nm;
+    if (!ident) return;
+    if (window.OneSignal.login) await window.OneSignal.login(notifSlug(ident));
     window.OneSignal.User.addTag('role', 'teacher');
     if (id) window.OneSignal.User.addTag('tid', id);
     if (nm) window.OneSignal.User.addTag('name', nm);
@@ -4280,11 +4274,6 @@ async function notifRegister() {
       osid = window.OneSignal.User.onesignalId;
     }
   } catch (e) {}
-  /* keep the OneSignal id on the phone — openPortal() attaches it to the
-     portal link so the portal can bind it to the logged-in teacher */
-  if (osid) {
-    try { localStorage.setItem(LS_NOTIF_OSID, osid); } catch (eOs) {}
-  }
   return notifyPost({
     action: 'register',
     id: notifTeacherId(),
@@ -4292,14 +4281,6 @@ async function notifRegister() {
     role: 'teacher',
     oneSignalId: osid
   });
-}
-/* saved OneSignal id (live value first, saved copy as fallback) */
-function notifSavedOsId() {
-  try {
-    const live = window.OneSignal && window.OneSignal.User && window.OneSignal.User.onesignalId;
-    if (live) return String(live);
-    return String(localStorage.getItem(LS_NOTIF_OSID) || '').trim();
-  } catch (e) { return ''; }
 }
 async function notifRegisterSilent() {
   /* fire-and-forget; at most once per 30 minutes per phone */
