@@ -431,6 +431,7 @@ const T = {
     notifFail: 'Could not enable',
     notifTestSent: 'Test notification sent — check your phone',
     notifZeroHint: 'No device answered — press "Enable notifications" first, wait for the ✓, then test again.',
+    notifTestOldBackend: 'The server still runs the OLD backend, where the test wrongly asked for the admin token. Replace BOTH backend files (WeekSchedule.gs + Notifications.gs from SETUP-v1.4.3) and deploy a new version — then the test needs NO token at all.',
     notifMgrLbl: 'Open the message manager',
     notifNeedToken: 'Enter the admin token first',
     notifNeedText: 'Write a title or a message first',
@@ -864,6 +865,7 @@ const T = {
     notifFail: 'تعذر التشغيل',
     notifTestSent: 'أُرسل إشعار تجربة — تحقق من هاتفك',
     notifZeroHint: 'لم يستجب أي جهاز — اضغط «تشغيل الإشعارات» أولاً وانتظر علامة ✓ ثم أعد المحاولة.',
+    notifTestOldBackend: 'السيرفر ما زال على النسخة القديمة التي تطلب رمز الإدارة للتجربة خطأً. استبدل ملفي الباكند (WeekSchedule.gs + Notifications.gs من SETUP-v1.4.3) وانشر نسخة جديدة — بعدها التجربة بدون أي رمز نهائيًا.',
     notifMgrLbl: 'فتح مدير الرسائل',
     notifNeedToken: 'أدخل رمز الإدارة أولاً',
     notifNeedText: 'اكتب عنوانًا أو رسالة أولاً',
@@ -4951,9 +4953,12 @@ async function notifTestReminder(btnId) {
     toast(t('myClTestSent'), 'ok');
     appLog('info', 'notify: test reminder sent' + (r.next ? ' (next lesson ' + r.next + ')' : ''));
   } catch (e) {
-    /* v1.4.3 — a clear, actionable hint when no device answered */
+    /* v1.4.3 — clear, actionable hints: no device answered / old backend
+       still asking for the admin token on tests */
     const m = String((e && e.message) || e);
-    toast(m.indexOf('0 recipients') !== -1 ? t('notifZeroHint') : t('notifFail') + ' — ' + m, 'er');
+    toast(m.indexOf('0 recipients') !== -1 ? t('notifZeroHint')
+      : /token/i.test(m) ? t('notifTestOldBackend')
+      : t('notifFail') + ' — ' + m, 'er');
   }
   btn.disabled = false;
 }
@@ -5223,9 +5228,12 @@ async function notifTest() {
       toast(t('notifTestSent') + (r.delivered ? ' · ' + r.delivered + ' ✓' : ''), 'ok');
       appLog('info', 'notify: test sent' + (r.next ? ' — next lesson ' + r.next : ''));
     } else {
-      /* v1.4.3 — a clear, actionable hint when no device answered */
+      /* v1.4.3 — clear, actionable hints: no device answered / old
+         backend still asking for the admin token on tests */
       const er = String((r && r.error) || t('notifFail'));
-      toast(er.indexOf('0 recipients') !== -1 ? t('notifZeroHint') : notifErrHint(er), 'er');
+      toast(er.indexOf('0 recipients') !== -1 ? t('notifZeroHint')
+        : /token/i.test(er) ? t('notifTestOldBackend')
+        : notifErrHint(er), 'er');
     }
   } catch (e) {
     toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
