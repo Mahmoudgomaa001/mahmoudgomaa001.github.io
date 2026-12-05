@@ -97,7 +97,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.4.0';
+const APP_VERSION   = '1.4.1';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -475,6 +475,9 @@ const T = {
     myClNone: 'No classes found for this ID — make sure it matches the Teacher sheet at school.',
     myClTestLbl: 'Test my class reminder',
     myClTestSent: 'TEST reminder sent — check your phone',
+    mySchedLbl: 'My schedule — جدولي',
+    mySchedSub: 'This week’s classes — one tap from home, no settings',
+    mySchedTitle: 'My schedule — this week',
     notifIdLbl: 'Teacher code — كود المعلم',
     notifIdPh: 'e.g. T-1023',
     notifIdNote: 'Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.',
@@ -499,7 +502,9 @@ const T = {
     wsLbl: 'Week engine — whole week auto-scheduled',
     wsStatusBtn: 'Week status',
     wsBuildBtn: 'Build week now',
-    wsBuildDone: 'Week {w} is being built — {n} pushes created in the first batch ({t} subscribed). The wsTick trigger continues the rest automatically.',
+    wsBuildStarted: 'Week {w}: build started ✓ — the engine schedules every batch by itself (a few minutes). Check Week status or the Events tab.',
+    wsBuildNextBtn: 'Build NEXT week',
+    wsDisabledNote: 'The week engine owns scheduling now — this button is not needed. Use the Week engine buttons (or nothing at all: it runs itself).',
     diagNoTid: 'No teacher code saved yet — open the portal from the app (or press Enable notifications) and you will be asked once.',
     myClLoading: 'Loading your timetable…',
     myClErr: 'Could not load the timetable',
@@ -898,6 +903,9 @@ const T = {
     myClNone: 'لا توجد حصص لهذا المعرّف — تأكد أنه يطابق المعرّف في شيت المدرسة.',
     myClTestLbl: 'تجربة تنبيه الحصة',
     myClTestSent: 'تم إرسال تنبيه تجريبي — تحقق من هاتفك',
+    mySchedLbl: 'جدولي',
+    mySchedSub: 'حصص هذا الأسبوع — بضغطة واحدة من الشاشة الرئيسية',
+    mySchedTitle: 'جدولي — هذا الأسبوع',
     notifIdLbl: 'كود المعلم',
     notifIdPh: 'مثال: T-1023',
     notifIdNote: 'كودك من المدرسة — نفس الكود الذي تدخل به بوابة المعلم. يُطلب مرة واحدة على هذا الجهاز؛ بعدها تُربط الإشعارات وحصصك والبوابة تلقائيًا. الاسم الحقيقي يأتي من شيت المدرسة.',
@@ -922,7 +930,9 @@ const T = {
     wsLbl: 'محرك الأسبوع — جدولة الأسبوع بالكامل تلقائيًا',
     wsStatusBtn: 'حالة الأسبوع',
     wsBuildBtn: 'بناء الأسبوع الآن',
-    wsBuildDone: 'جارٍ بناء أسبوع {w} — تم إنشاء {n} إشعارًا في الدفعة الأولى ({t} مشترك). يكمل wsTick الباقي تلقائيًا.',
+    wsBuildStarted: 'أسبوع {w}: بدأ البناء ✓ — المحرك يكمل كل الدفعات تلقائيًا خلال دقائق. تحقق من «حالة الأسبوع» أو تبويب Events.',
+    wsBuildNextBtn: 'بناء الأسبوع القادم',
+    wsDisabledNote: 'محرك الأسبوع يتولى الجدولة الآن — هذا الزر لم يعد ضروريًا. استخدم أزرار «محرك الأسبوع» بالأسفل (والتطبيق يعمل تلقائيًا).',
     diagNoTid: 'لم يُحفظ كود المعلم بعد — افتح البوابة من التطبيق أو اضغط «تشغيل الإشعارات» وسيُطلب مرة واحدة.',
     myClLoading: 'جارٍ تحميل الجدول…',
     myClErr: 'تعذر تحميل الجدول',
@@ -4766,6 +4776,28 @@ function notifBlockedDialog() {
 /* ── v1.2: my classes — the teacher's weekly timetable from the school,
  *    matched by the PORTAL LOGIN ID (name fallback only) ── */
 let myClLoadedFor = '';
+/* v1.4.1: shared pieces used by BOTH the Settings card and the home
+ * “My schedule” modal — one renderer, one fetch. */
+function myScheduleHtml(days) {
+  const rtl = document.documentElement.dir === 'rtl';
+  const todayNum = new Date().getDay();
+  const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
+  return ordered.map((d) => {
+    const isToday = d.dayNum === todayNum;
+    const rows = (d.sessions || []).map((s) => {
+      const subj = rtl ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
+      return '<div class="nq-row"><b>' + escapeHtml(s.time || '') + '</b> — ' + escapeHtml(subj) +
+             ' · ' + escapeHtml(s['class'] || '') + '</div>';
+    }).join('');
+    return '<div style="margin-top:8px"><b>' + escapeHtml(d.day || '') +
+           (isToday ? ' · ' + escapeHtml(t('myClToday')) : '') + '</b>' + rows + '</div>';
+  }).join('');
+}
+async function fetchMyTimetable() {
+  const id = notifTeacherId();
+  const nm = notifCurrentName();
+  return notifyGet('action=mytimetable&id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(nm));
+}
 async function notifMyClassesLoad(force) {
   const list = $('myClList');
   if (!list) return;
@@ -4776,29 +4808,72 @@ async function notifMyClassesLoad(force) {
   myClLoadedFor = id + '|' + nm;
   list.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
   try {
-    const r = await notifyGet('action=mytimetable&id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(nm));
+    const r = await fetchMyTimetable();
     if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
     const days = (r && r.days) || [];
     if (!days.length) {
       list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
       list.dataset.done = '1'; return;
     }
-    const rtl = document.documentElement.dir === 'rtl';
-    const todayNum = new Date().getDay();
-    const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
-    list.innerHTML = ordered.map((d) => {
-      const isToday = d.dayNum === todayNum;
-      const rows = (d.sessions || []).map((s) => {
-        const subj = rtl ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
-        return '<div class="nq-row"><b>' + escapeHtml(s.time || '') + '</b> — ' + escapeHtml(subj) +
-               ' · ' + escapeHtml(s['class'] || '') + '</div>';
-      }).join('');
-      return '<div style="margin-top:8px"><b>' + escapeHtml(d.day || '') +
-             (isToday ? ' · ' + escapeHtml(t('myClToday')) : '') + '</b>' + rows + '</div>';
-    }).join('');
+    list.innerHTML = myScheduleHtml(days);
     list.dataset.done = '1';
   } catch (e) {
     list.innerHTML = '<div class="empty">' + escapeHtml(t('myClErr') + ((e && e.message) ? ' — ' + e.message : '')) + '</div>';
+  }
+}
+/* ── v1.4.1: “My schedule” on the HOME screen — one tap, no settings.
+ *    Same data as the Settings card, plus Refresh and the self-test
+ *    button (no admin token — it only ever reaches this phone). ── */
+function myScheduleModal() {
+  if ($('msOv')) return;
+  const ov = document.createElement('div');
+  ov.id = 'msOv';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:82vh;display:flex;flex-direction:column;padding:16px;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+  card.innerHTML =
+    '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">' +
+      '<svg class="ic" style="width:20px;height:20px"><use href="#i-clock"/></svg>' +
+      '<b style="font-size:16px;flex:1">' + escapeHtml(t('mySchedTitle')) + '</b>' +
+      '<button id="msClose" class="bclose" type="button">✕</button>' +
+    '</div>' +
+    '<div id="msList" class="subtext" style="overflow-y:auto;margin-top:8px;flex:1;min-height:120px"></div>' +
+    '<div style="display:flex;gap:8px;margin-top:12px;flex-shrink:0">' +
+      '<button id="msRefresh" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-refresh"/></svg> ' + escapeHtml(t('myClRefresh')) + '</button>' +
+      '<button id="msTest" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-flask"/></svg> ' + escapeHtml(t('myClTestLbl')) + '</button>' +
+    '</div>';
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  $('msClose').addEventListener('click', () => { try { ov.remove(); } catch (e) {} });
+  ov.addEventListener('click', (e2) => { if (e2.target === ov) { try { ov.remove(); } catch (e) {} } });
+  $('msRefresh').addEventListener('click', () => loadMyScheduleBox(true));
+  $('msTest').addEventListener('click', () => notifTestReminder('msTest'));
+  loadMyScheduleBox(true);
+}
+/* home-screen button — one tap from the main view; asks for the teacher
+ * code once if this phone has none yet */
+$('mySchedBtn').addEventListener('click', () => {
+  if (!notifTeacherId() && !notifCurrentName()) { teacherCodeDialog(() => myScheduleModal()); return; }
+  myScheduleModal();
+});
+async function loadMyScheduleBox(force) {
+  const box = $('msList');
+  if (!box) return;
+  const id = notifTeacherId();
+  const nm = notifCurrentName();
+  if (!id && !nm) { box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedId')) + '</div>'; return; }
+  box.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
+  try {
+    const r = await fetchMyTimetable();
+    if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
+    const days = (r && r.days) || [];
+    if (!days.length) {
+      box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
+      return;
+    }
+    box.innerHTML = myScheduleHtml(days);
+  } catch (e) {
+    box.innerHTML = '<div class="empty">' + escapeHtml(t('myClErr') + ((e && e.message) ? ' — ' + e.message : '')) + '</div>';
   }
 }
 /* ── v1.2 admin: schedule tomorrow's class reminders for everyone ── */
@@ -4810,6 +4885,7 @@ async function notifScheduleReminders() {
   notifOutMsg(t('notifSending'));
   try {
     const r = await notifyPost({ action: 'sendclassreminders', token: token });
+    if (r && r.disabled) return notifOutMsg(t('wsDisabledNote'));
     if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
     if (r.already) notifOutMsg(t('myClAlready', { d: r.date || '' }));
     else notifOutMsg(t('myClSched', { n: String(r.scheduled || 0), t: String(r.teachers || 0), d: r.date || '' }));
@@ -4824,8 +4900,8 @@ $('myClRefresh').addEventListener('click', () => notifMyClassesLoad(true));
 /* ── v1.2: teacher-facing test — sends the REAL class-reminder message
  *    for their next upcoming lesson right now. Works even on a day with
  *    no classes (Friday): it previews exactly what next week looks like. ── */
-async function notifTestReminder() {
-  const btn = $('myClTestBtn');
+async function notifTestReminder(btnId) {
+  const btn = btnId ? $(btnId) : $('myClTestBtn');
   if (!btn) return;
   btn.disabled = true;
   try {
@@ -4838,7 +4914,7 @@ async function notifTestReminder() {
   }
   btn.disabled = false;
 }
-$('myClTestBtn').addEventListener('click', notifTestReminder);
+$('myClTestBtn').addEventListener('click', () => notifTestReminder());
 
 /* ── v1.2 admin: preview the exact messages that WOULD be scheduled ── */
 function notifTodayIso() {
@@ -4882,6 +4958,7 @@ async function notifForceReminders() {
   notifOutMsg(t('notifSending'));
   try {
     const r = await notifyPost({ action: 'sendclassreminders', token: token, date: notifTodayIso(), force: true });
+    if (r && r.disabled) return notifOutMsg(t('wsDisabledNote'));
     if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
     notifOutMsg(t('myClSched', { n: String(r.scheduled || 0), t: String(r.teachers || 0), d: r.date || '' }));
   } catch (e) {
@@ -4924,22 +5001,27 @@ async function notifWeekStatus() {
 }
 async function notifWeekBuild(next) {
   const btn = $('wsBuildBtn');
+  const btn2 = $('wsBuildNextBtn');
   const token = $('notifToken').value.trim();
   if (!token) return notifOutMsg(t('notifNeedToken'));
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
+  if (btn2) btn2.disabled = true;
   notifOutMsg(t('notifSending'));
   try {
+    /* v1.4.1: next=1 works on ANY day — it always means the COMING
+     * Sunday-start week, and the build finishes by itself. */
     const r = await notifyPost({ action: 'buildweek', token: token, next: next ? '1' : '', force: '1' });
     if (!r || !r.ok) return notifOutMsg(notifErrHint((r && r.error) || t('notifFail')));
-    const c = r.chunk || {};
-    notifOutMsg(t('wsBuildDone', { w: r.week || '', n: String(c.created || 0), t: String(c.total || 0) }));
+    notifOutMsg(t('wsBuildStarted', { w: r.week || '' }));
   } catch (e) {
     notifOutMsg(t('notifFail') + ' — ' + (e && e.message ? e.message : e));
   }
-  btn.disabled = false;
+  if (btn) btn.disabled = false;
+  if (btn2) btn2.disabled = false;
 }
 $('wsStatusBtn').addEventListener('click', notifWeekStatus);
 $('wsBuildBtn').addEventListener('click', () => notifWeekBuild(false));
+$('wsBuildNextBtn').addEventListener('click', () => notifWeekBuild(true));
 
 /* ── v1.3: teacher-code input in Settings — the code is VERIFIED against
  *    the Teacher sheet before it is saved; wrong codes are rejected here
@@ -5059,9 +5141,16 @@ async function notifTest() {
   const btn = $('notifTest');
   btn.disabled = true;
   try {
-    const nm = normPersonName(sanitizePrinterName($('printerName').value));
-    const r = await notifyPost({ action: 'test', name: nm, url: location.origin });
-    toast(r && r.ok ? t('notifTestSent') : notifErrHint((r && r.error) || t('notifFail')), r && r.ok ? 'ok' : 'er');
+    /* v1.4.1: the self test is targeted by TEACHER CODE (the real
+     * identity) — no typed name needed, no admin token, self-only.
+     * The old name-only test was why "send me a test" sometimes failed. */
+    const r = await notifyPost({ action: 'testreminder', id: notifTeacherId(), name: notifCurrentName() });
+    if (r && r.ok) {
+      toast(t('notifTestSent') + (r.delivered ? ' · ' + r.delivered + ' ✓' : ''), 'ok');
+      appLog('info', 'notify: test sent' + (r.next ? ' — next lesson ' + r.next : ''));
+    } else {
+      toast(notifErrHint((r && r.error) || t('notifFail')), 'er');
+    }
   } catch (e) {
     toast(t('notifFail') + ' — ' + (e && e.message ? e.message : e), 'er');
   }
@@ -5102,6 +5191,9 @@ function notifApplyTexts() {
   try { $('wsLbl').textContent = t('wsLbl'); } catch (eW0) {}
   try { $('wsStatusLblBtn').textContent = t('wsStatusBtn'); } catch (eW1) {}
   try { $('wsBuildLbl').textContent = t('wsBuildBtn'); } catch (eW2) {}
+  try { $('wsBuildNextLbl').textContent = t('wsBuildNextBtn'); } catch (eW3) {}
+  try { $('mySchedLbl').textContent = t('mySchedLbl'); } catch (eMS1) {}
+  try { $('mySchedSub').textContent = t('mySchedSub'); } catch (eMS2) {}
   $('notifNote').textContent = t('notifNote');
   renderNotifModes();
   renderNotifValues();

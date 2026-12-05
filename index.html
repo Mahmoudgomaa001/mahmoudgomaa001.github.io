@@ -976,6 +976,13 @@
         <svg class="ic ext"><use href="#i-external"/></svg>
       </button>
 
+      <!-- v1.4.1: my schedule — one tap from home, no settings needed -->
+      <button class="portal-btn focus-hide" id="mySchedBtn" type="button">
+        <svg class="ic"><use href="#i-clock"/></svg>
+        <span class="pt"><span id="mySchedLbl">My schedule — جدولي</span><small class="ps" id="mySchedSub">This week's classes — one tap from home, no settings</small></span>
+        <svg class="ic ext"><use href="#i-clock"/></svg>
+      </button>
+
       <p class="lbl focus-hide" id="step1Lbl"><span class="step-tag">1</span>Choose where to upload</p>
 
     <!-- ─────────── SCHOOL VIEW ─────────── -->
@@ -1275,6 +1282,7 @@
           <div class="set-actions" style="margin-top:6px">
             <button class="btn2" id="wsStatusBtn" type="button"><svg class="ic"><use href="#i-search"/></svg> <span id="wsStatusLblBtn">Week status</span></button>
             <button class="btn2" id="wsBuildBtn" type="button"><svg class="ic"><use href="#i-clock"/></svg> <span id="wsBuildLbl">Build week now</span></button>
+            <button class="btn2" id="wsBuildNextBtn" type="button"><svg class="ic"><use href="#i-clock"/></svg> <span id="wsBuildNextLbl">Build NEXT week</span></button>
           </div>
           <div class="test-out" id="notifOut" style="display:none"></div>
           <div id="notifQueue" style="margin-top:8px"></div>
@@ -1367,6 +1375,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=41"></script>
+<script src="/app.js?v=42"></script>
 </body>
 </html>
