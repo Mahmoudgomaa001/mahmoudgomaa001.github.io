@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.4.3';
+const APP_VERSION   = '1.5.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -119,21 +119,67 @@ function driveDlUrl(u) {
   } catch (e) {}
   return s;
 }
-/* Real download — the browser saves the file even inside the PWA.
-   same-origin (PC bridge)  -> anchor download forces a real save
-   Drive link               -> uc?export=download responds as attachment  */
-function downloadFile(url, filename) {
+/* ── v1.5 — BULLETPROOF DOWNLOAD ("make sure it downloads") ──
+   Old behaviour: a bare anchor click. For cross-origin links (Drive) the
+   `download` attribute is IGNORED by browsers, so a PDF opened in-tab
+   instead of saving — the "download button does not work" complaint.
+
+   New strategy, three layers so something ALWAYS saves:
+     1) FETCH → BLOB → a[download]. Works for the school PC bridge
+        (same-origin) and any CORS-friendly source. A blob: URL always
+        honours `download`, even cross-origin — a guaranteed real save
+        with the exact filename, zero navigation.
+     2) ANCHOR with target=_blank. For Drive (uc?export=download answers
+        with Content-Disposition: attachment) the click opens a NEW
+        browser tab / external browser — Android hands it to the system
+        download manager, iPhone shows the download sheet. The user sees
+        the file save in "another app".
+     3) LAST RESORT — window.open, else navigate this tab.
+   Toasts narrate every step so the teacher knows what just happened. */
+async function downloadFile(url, filename) {
+  const u = driveDlUrl(url);
+  const nm = String(filename || '').trim();
+  /* 1 — blob path (best: a real save, correct name, nothing navigates) */
+  try {
+    const res = await fetch(u, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
+    if (res && res.ok) {
+      const blob = await res.blob();
+      if (blob && blob.size > 0) {
+        const obj = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = obj;
+        if (nm) { try { a.download = nm; } catch (e0) {} }
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { try { a.remove(); URL.revokeObjectURL(obj); } catch (e1) {} }, 30000);
+        toast(nm ? t('dlSaved', { n: nm }) : t('dlStartedGeneric'), 'ok');
+        appLog('info', 'download: saved via blob — ' + (nm || u));
+        return true;
+      }
+    }
+  } catch (e) { /* cross-origin without CORS → layer 2 */ }
+  /* 2 — open in a NEW tab / another app: the system download manager or
+     the external browser takes over and the file actually saves */
   try {
     const a = document.createElement('a');
-    a.href = driveDlUrl(url);
-    if (filename) { try { a.download = filename; } catch (e) {} }
+    a.href = u;
+    if (nm) { try { a.download = nm; } catch (e2) {} }
+    a.target = '_blank';
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
-    setTimeout(() => { try { a.remove(); } catch (e) {} }, 4000);
-  } catch (e) {
-    window.open(driveDlUrl(url), '_blank');
-  }
+    setTimeout(() => { try { a.remove(); } catch (e3) {} }, 4000);
+    toast(nm ? t('dlStarted', { n: nm }) : t('dlStartedGeneric'), 'ok');
+    appLog('info', 'download: opened in a new tab — ' + (nm || u));
+    return true;
+  } catch (e4) { /* fall through to layer 3 */ }
+  /* 3 — last resort */
+  const win = window.open(u, '_blank');
+  if (!win) location.href = u;
+  toast(t('dlTabHint'), 'warn');
+  appLog('warn', 'download: fallback navigation — ' + (nm || u));
+  return true;
 }
 function openPortal() {
   /* v1.3 — THE identity moment. The first time a teacher opens the portal
@@ -446,7 +492,7 @@ const T = {
     notifDiagLbl: 'Diagnose',
     diagHd: 'Diagnostics — every line must be ✓:',
     diagHttpsOk: 'HTTPS secure connection',
-    diagHttpsBad: 'Not HTTPS — open the app at https://mahmoudgomaa001.github.io',
+    diagHttpsBad: 'Not HTTPS — open the app at https://rlsschools.github.io',
     diagPermGranted: 'Browser permission: allowed',
     diagPermDefault: 'Browser permission: not asked yet — press Enable',
     diagPermDenied: 'Browser permission: BLOCKED — Android: tap the icon left of the address bar → Site settings → Notifications → Allow; iPhone: remove the app from the Home Screen and re-add it, then allow notifications',
@@ -484,6 +530,24 @@ const T = {
     mySchedLbl: 'My schedule',
     mySchedSub: 'This week’s classes',
     mySchedTitle: 'My schedule — this week',
+    /* v1.5 — clear timetable + local saved copy */
+    myClSaved: 'Saved on this phone · updated {d}',
+    myClOffline: 'Offline — showing your saved timetable · updated {d}',
+    myClNow: 'NOW',
+    myClNext: 'NEXT',
+    /* v1.5 — notification status card titles */
+    notifStateOn: 'Notifications are ON',
+    notifStateOff: 'Notifications are OFF',
+    notifStateStale: 'Needs a one-tap repair',
+    notifStateBlocked: 'Blocked by the browser',
+    notifStateHttp: 'Preview mode — no push here',
+    /* v1.5 — bulletproof download toasts */
+    dlSaved: 'Saved: {n} — check your Downloads',
+    dlStarted: 'Downloading: {n} — opened in a new tab so it saves for sure',
+    dlStartedGeneric: 'Download started — opened in a new tab so it saves for sure',
+    dlTabHint: 'If nothing saved, allow pop-ups for this site or check your Downloads folder',
+    ftPriv: 'Privacy Policy',
+    ftTerms: 'Terms of Service',
     notifIdLbl: 'Teacher code',
     notifIdPh: 'e.g. T-1023',
     notifIdNote: 'Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.',
@@ -880,7 +944,7 @@ const T = {
     notifDiagLbl: 'تشخيص',
     diagHd: 'التشخيص — كل البنود يجب أن تكون ✓:',
     diagHttpsOk: 'اتصال HTTPS آمن',
-    diagHttpsBad: 'ليس HTTPS — افتح التطبيق من https://mahmoudgomaa001.github.io',
+    diagHttpsBad: 'ليس HTTPS — افتح التطبيق من https://rlsschools.github.io',
     diagPermGranted: 'إذن المتصفح: مسموح',
     diagPermDefault: 'إذن المتصفح: لم يُطلب بعد — اضغط تشغيل',
     diagPermDenied: 'إذن المتصفح: محجوب — أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح؛ آيفون: أعد إضافة التطبيق إلى الشاشة الرئيسية ثم اسمح بالإشعارات',
@@ -918,6 +982,24 @@ const T = {
     mySchedLbl: 'جدولي',
     mySchedSub: 'حصص هذا الأسبوع',
     mySchedTitle: 'جدولي — هذا الأسبوع',
+    /* v1.5 — الجدول الواضح + النسخة المحفوظة */
+    myClSaved: 'محفوظ على هذا الهاتف · تحديث {d}',
+    myClOffline: 'بدون إنترنت — يُعرض الجدول المحفوظ · تحديث {d}',
+    myClNow: 'الآن',
+    myClNext: 'التالية',
+    /* v1.5 — عناوين بطاقة حالة الإشعارات */
+    notifStateOn: 'الإشعارات مُشغّلة',
+    notifStateOff: 'الإشعارات مُغلقة',
+    notifStateStale: 'تحتاج إصلاحًا بضغطة واحدة',
+    notifStateBlocked: 'محجوبة من المتصفح',
+    notifStateHttp: 'وضع المعاينة — لا إشعارات هنا',
+    /* v1.5 — رسائل التنزيل المضمون */
+    dlSaved: 'تم الحفظ: {n} — تحقق من مجلد التنزيلات',
+    dlStarted: 'جارٍ التنزيل: {n} — فُتحت في تبويب جديد لضمان الحفظ',
+    dlStartedGeneric: 'بدأ التنزيل — فُتحت في تبويب جديد لضمان الحفظ',
+    dlTabHint: 'إن لم يُحفظ شيء، اسمح بالنوافذ المنبثقة لهذا الموقع أو تحقق من مجلد التنزيلات',
+    ftPriv: 'سياسة الخصوصية',
+    ftTerms: 'شروط الاستخدام',
     notifIdLbl: 'كود المعلم',
     notifIdPh: 'مثال: T-1023',
     notifIdNote: 'كودك من المدرسة — نفس الكود الذي تدخل به بوابة المعلم. يُطلب مرة واحدة على هذا الجهاز؛ بعدها تُربط الإشعارات وحصصك والبوابة تلقائيًا. الاسم الحقيقي يأتي من شيت المدرسة.',
@@ -1239,6 +1321,9 @@ function applyStaticTranslations() {
   $('cancelAllBtn').textContent = t('cancelAll');
   $('ftNote').textContent = t('ftNote');
   $('gasLink').textContent = t('gasLink');
+  /* v1.5: legal footer — localised labels for the privacy / terms links */
+  try { $('ftPriv').textContent = t('ftPriv'); } catch (e0) {}
+  try { $('ftTerms').textContent = t('ftTerms'); } catch (e1) {}
   updateNameUI();
   updatePathPreview();
 }
@@ -1934,7 +2019,7 @@ $('codeGo').addEventListener('click', resolveOta);
 $('codeEntry').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); resolveOta(); } });
 
 /* ── QR login — three accepted formats, all land in the paired Teacher Files folder:
-   1) path (new QR):  https://mahmoudgomaa001.github.io/192.168.1.220_YKMLOL
+   1) path (new QR):  https://rlsschools.github.io/192.168.1.220_YKMLOL
    2) hash (older QRs): /#tf=CODE&nt=NONCE&srv=http://192.168.1.220:8080
    3) PC follow link from pair.html: /#srv=...&tk=...&tn=NAME&tp=SUB/PATH
       (the PC browser that showed the QR redirects itself here, into the same
@@ -3652,7 +3737,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) auto
 /* ── v21: QR pairing modal — the old pair.html page is now a modal inside
    the app. Shows the QR for the phone, polls /pairstatus, and when a phone
    pairs it applies the pairing right here (no page hop, no redirect). ── */
-const PAIR_DEF_PWA = 'https://mahmoudgomaa001.github.io';
+const PAIR_DEF_PWA = 'https://rlsschools.github.io';
 const LS_PAIR_TOKEN = 'rls_pair_token', LS_PAIR_PWA = 'rls_pair_pwa', LS_PAIR_LAN = 'rls_pair_lan';
 let pairOpen = false, pairServer = '', pairTimer = null, pairSince = 0, pairFollowed = false;
 function pairLs(k, v) {
@@ -4010,7 +4095,8 @@ $('bulkDelete').addEventListener('click', deleteSelected);
 $('bulkClear').addEventListener('click', () => { selFiles.clear(); renderBrowse(lastBrowseData); });
 
 /* ── multi-download: each selected file starts as a real download ──
-   staggered 450 ms so the browser doesn't swallow them as popup spam */
+   v1.5: routed through the bulletproof downloadFile() (blob → new tab →
+   fallback). Staggered 450 ms so the browser doesn't swallow them. */
 $('bulkDownload').addEventListener('click', () => {
   const names = Array.from(selFiles);
   if (!names.length) return;
@@ -4018,14 +4104,8 @@ $('bulkDownload').addEventListener('click', () => {
   appLog('info', 'download: ' + names.length + ' file(s) from ' + (browseBase() || 'PC'));
   toast(t('dlStarting', { n: names.length }), 'ok');
   names.forEach((n, i) => setTimeout(() => {
-    try {
-      const a = document.createElement('a');
-      a.href = browseFileUrl(n);
-      a.download = n;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch (e) { appLog('err', 'download failed: ' + n + ' — ' + e.message); }
+    try { downloadFile(browseFileUrl(n), n); }
+    catch (e) { appLog('err', 'download failed: ' + n + ' — ' + e.message); }
   }, i * 450));
   selFiles.clear();
   renderBrowse(lastBrowseData);
@@ -4358,7 +4438,7 @@ function notifSaveCode(code, name, verified) {
   try { localStorage.setItem(LS_TEACHER_ID, c); } catch (e) {}
   try { localStorage.setItem(LS_TEACHER_NAME, String(name || '')); } catch (e2) {}
   try { localStorage.setItem(LS_TEACHER_VER, verified ? '1' : ''); } catch (e3) {}
-  myClLoadedFor = '';
+  try { ttCacheClearIfTeacher(c); } catch (e3b) {}   /* v1.5: drop the old teacher's saved timetable */
   try { notifSyncIdentity(); } catch (e4) {}
   try { notifRegister(); } catch (e5) {}        /* immediate, unthrottled */
   try { notifHeartbeat(); } catch (e5b) {}      /* v1.4: kick the week engine */
@@ -4371,7 +4451,7 @@ function notifClearCode() {
   try { localStorage.removeItem(LS_TEACHER_NAME); } catch (e2) {}
   try { localStorage.removeItem(LS_TEACHER_VER); } catch (e3) {}
   try { localStorage.removeItem(LS_NOTIF_LOGIN); } catch (e4) {}
-  myClLoadedFor = '';
+  try { ttCacheClearIfTeacher(''); } catch (e5) {}   /* v1.5: code cleared → no saved timetable for "nobody" */
 }
 /* v1.3: ask the server if this teacher code exists in the Teacher sheet.
  * ok:true + verified:true + id + name  → valid code, real name attached
@@ -4590,6 +4670,9 @@ async function notifRegisterSilent() {
     if (r && r.ok) appLog('info', 'notify: registered on sheet (' + (r.registered || 'ok') + ')' + (changed ? ' — OneSignal id updated' : ''));
   } catch (e) { /* never disturb the user for this */ }
 }
+/* v1.5 — notification STATUS CARD: one colored state (green ON / amber
+ * repair / red blocked / grey off) with a short title and a clear hint,
+ * instead of the old single line of text. */
 function renderNotifStatus() {
   const box = $('notifStatus');
   let on = false;
@@ -4609,7 +4692,23 @@ function renderNotifStatus() {
   else if (window.OneSignal && window.OneSignal.Notifications &&
            window.OneSignal.Notifications.permission === false &&
            window.OneSignal.Notifications.isPushSupported()) key = 'notifStatusBlocked';
-  box.textContent = t(key);
+  /* each state maps to: card colour class + big title + hint text */
+  const map = {
+    notifStatusOn:      { cls: 'ok',   state: 'notifStateOn' },
+    notifStatusStale:   { cls: 'warn', state: 'notifStateStale' },
+    notifStatusBlocked: { cls: 'err',  state: 'notifStateBlocked' },
+    notifStatusHttp:    { cls: 'warn', state: 'notifStateHttp' },
+    notifStatusOff:     { cls: 'idle', state: 'notifStateOff' }
+  };
+  const st = map[key] || map.notifStatusOff;
+  box.innerHTML =
+    '<div class="nstat ' + st.cls + '">' +
+      '<span class="nstat-dot"></span>' +
+      '<div style="min-width:0">' +
+        '<div class="nstat-t">' + escapeHtml(t(st.state)) + '</div>' +
+        '<div class="nstat-h">' + escapeHtml(t(key)) + '</div>' +
+      '</div>' +
+    '</div>';
   box.style.display = 'block';
   $('notifEnable').style.display  = ((on && !stale) || !notifSecure()) ? 'none' : '';
   $('notifDisable').style.display = on ? '' : 'none';
@@ -4795,7 +4894,6 @@ function notifBlockedDialog() {
 }
 /* ── v1.2: my classes — the teacher's weekly timetable from the school,
  *    matched by the PORTAL LOGIN ID (name fallback only) ── */
-let myClLoadedFor = '';
 /* v1.4.1: shared pieces used by BOTH the Settings card and the home-screen
  * modal — one renderer, one fetch.
  * v1.4.2 — 12-hour clock everywhere: "07:30" → "7:30 ص" (Arabic UI) or
@@ -4811,56 +4909,149 @@ const TT_DAY_NAMES = {
   ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 };
-/* “My schedule” — v1.4.2 COMPACT renderer: a 2-column chip grid per day
- * (a 24-session week fits without endless scrolling), localized day
- * names, 12-hour times, today highlighted — fully theme-aware. */
-function myScheduleHtml(days) {
+/* ── v1.5 — CLEAR TIMETABLE + LOCAL SAVE ─────────────────────────────
+ * The old renderer was a 3-column grid of 10.5px chips — unreadable.
+ * The new one is a set of day CARDS with:
+ *   • the real calendar date of the current week next to each day name
+ *   • one BIG row per class: 13.5px time · bold subject · class chip
+ *   • TODAY first, its current class marked NOW, its next class NEXT
+ *   • a saved-copy line: the whole timetable is kept in localStorage, so
+ *     the app shows it INSTANTLY on every open — even offline — until a
+ *     fresh fetch from the school succeeds and replaces it.
+ * Both the Settings card and the home-screen modal render from the same
+ * function and the same cache, so they always agree. */
+const LS_TT_CACHE = 'rls_pwa_ttcache_v1';
+function ttCacheGet() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_TT_CACHE) || 'null');
+    if (v && Array.isArray(v.days) && v.days.length) return v;
+  } catch (e) {}
+  return null;
+}
+function ttCacheSet(id, days) {
+  try { localStorage.setItem(LS_TT_CACHE, JSON.stringify({ ts: Date.now(), id: String(id || ''), days: days })); } catch (e) {}
+}
+function ttCacheClearIfTeacher(id) {
+  try {
+    const v = ttCacheGet();
+    if (v && v.id && String(v.id) !== String(id || '')) localStorage.removeItem(LS_TT_CACHE);
+  } catch (e) {}
+}
+function _ttMin(v) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim());
+  return m ? (Number(m[1]) * 60 + Number(m[2])) : -1;
+}
+function ttSavedLine(opts) {
+  if (!opts || !opts.savedTs) return '';
+  const d = new Date(opts.savedTs);
+  const when = d.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' }) + ' ' +
+               d.toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const txt = opts.offline ? t('myClOffline', { d: when }) : t('myClSaved', { d: when });
+  return '<div class="tt-meta ' + (opts.offline ? 'off' : 'saved') + '">' +
+         '<svg class="ic"><use href="#i-save"/></svg>' + escapeHtml(txt) + '</div>';
+}
+function myScheduleHtml(days, opts) {
+  opts = opts || {};
   const todayNum = new Date().getDay();
   const names = TT_DAY_NAMES[LANG === 'ar' ? 'ar' : 'en'];
+  /* Sunday that starts the CURRENT school week → real dates per day */
+  const ws = new Date();
+  ws.setDate(ws.getDate() - ws.getDay()); ws.setHours(0, 0, 0, 0);
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
   const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
-  return ordered.map((d) => {
-    const isToday = d.dayNum === todayNum;
-    const chips = (d.sessions || []).map((s) => {
+  const out = ordered.map((d) => {
+    const dayNum = Number(d.dayNum) || 0;
+    const isToday = dayNum === todayNum;
+    const dt = new Date(ws.getTime() + dayNum * 86400000);
+    const ddate = dt.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' });
+    const sessions = (d.sessions || []).slice().sort((a, b) => _ttMin(a.time) - _ttMin(b.time));
+    /* today: mark the class happening NOW and the NEXT one to start */
+    let nowIdx = -1, nextIdx = -1;
+    if (isToday) {
+      sessions.forEach((s, i) => {
+        const m = _ttMin(s.time);
+        if (m >= 0 && m <= nowMin && nowMin < m + 45 && nowIdx === -1) nowIdx = i;
+        if (m > nowMin && nextIdx === -1) nextIdx = i;
+      });
+    }
+    const rows = sessions.map((s, i) => {
       const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
-      return '<div class="ms-chip"><div class="tm">' + escapeHtml(fmtTime12(s.time)) + '</div>' +
-             '<div class="sb">' + escapeHtml(subj) +
-             (s['class'] ? ' <span class="cl">· ' + escapeHtml(s['class']) + '</span>' : '') + '</div></div>';
+      const badge = i === nowIdx ? '<span class="now">' + escapeHtml(t('myClNow')) + '</span>'
+                  : i === nextIdx ? '<span class="next">' + escapeHtml(t('myClNext')) + '</span>' : '';
+      return '<div class="tt-row' + (i === nowIdx ? ' is-now' : i === nextIdx ? ' is-next' : '') + '">' +
+             '<span class="tm">' + escapeHtml(fmtTime12(s.time)) + '</span>' +
+             '<span class="sb">' + escapeHtml(subj) + '</span>' +
+             badge +
+             (s['class'] ? '<span class="cl">' + escapeHtml(s['class']) + '</span>' : '') +
+             '</div>';
     }).join('');
-    const dayName = names[Number(d.dayNum)] || d.day || '';
-    return '<div class="ms-day' + (isToday ? ' today' : '') + '">' +
-           '<div class="ms-day-hd"><span>' + escapeHtml(dayName) + '</span>' +
+    return '<div class="tt-day' + (isToday ? ' today' : '') + '">' +
+           '<div class="tt-day-hd"><span class="dname">' + escapeHtml(names[dayNum] || d.day || '') + '</span>' +
+           '<span class="ddate">' + escapeHtml(ddate) + '</span>' +
            (isToday ? '<span class="tdy">' + escapeHtml(t('myClToday')) + '</span>' : '') +
-           '<span class="cnt">' + ((d.sessions || []).length) + '</span></div>' +
-           '<div class="ms-grid">' + chips + '</div></div>';
+           '<span class="cnt">' + sessions.length + '</span></div>' +
+           '<div class="tt-rows">' + (rows || '<div class="tt-empty">' + escapeHtml(t('myClNone')) + '</div>') + '</div></div>';
   }).join('');
+  return ttSavedLine(opts) + out;
 }
 async function fetchMyTimetable() {
   const id = notifTeacherId();
   const nm = notifCurrentName();
   return notifyGet('action=mytimetable&id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(nm));
 }
-async function notifMyClassesLoad(force) {
-  const list = $('myClList');
-  if (!list) return;
+/* v1.5: ONE shared loader for the Settings card (#myClList) and the
+ * home-screen modal (#msList) — cache-first:
+ *   1) if this phone already saved a copy for THIS teacher → paint it
+ *      instantly (with the "saved on this phone · updated …" line). It
+ *      opens with zero waiting and works fully OFFLINE.
+ *   2) then fetch fresh from the school in the background; on success the
+ *      saved copy is replaced (and re-saved with a new timestamp).
+ *   3) on failure the saved copy stays visible with an
+ *      "offline — showing your saved timetable" note instead of an error. */
+async function ttLoadInto(box, force) {
+  if (!box) return;
   const id = notifTeacherId();
   const nm = notifCurrentName();
-  if (!id && !nm) { list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedId')) + '</div>'; return; }
-  if (!force && myClLoadedFor === (id + '|' + nm) && list.dataset.done === '1') return;
-  myClLoadedFor = id + '|' + nm;
-  list.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
+  if (!id && !nm) { box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedId')) + '</div>'; return; }
+  const who = id + '|' + nm;
+  if (!force && box.dataset.who === who && box.dataset.done === '1') return;
+  box.dataset.who = who;
+  ttCacheClearIfTeacher(id);
+  const cache = ttCacheGet();
+  const cacheMine = !!(cache && String(cache.id || '') === String(id || ''));
+  if (cacheMine) {
+    box.innerHTML = myScheduleHtml(cache.days, { savedTs: cache.ts });
+    box.dataset.done = '1';
+  } else {
+    box.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
+  }
   try {
-    const r = await fetchMyTimetable();
+    /* 12 s race: if the school server is unreachable the saved copy keeps
+     * the screen useful quickly, instead of a spinner hanging forever. */
+    const r = await Promise.race([
+      fetchMyTimetable(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))
+    ]);
     if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
     const days = (r && r.days) || [];
     if (!days.length) {
-      list.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
-      list.dataset.done = '1'; return;
+      if (!cacheMine) box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
+      return;
     }
-    list.innerHTML = myScheduleHtml(days);
-    list.dataset.done = '1';
+    ttCacheSet(id, days);
+    box.innerHTML = myScheduleHtml(days, { savedTs: Date.now() });
+    box.dataset.done = '1';
   } catch (e) {
-    list.innerHTML = '<div class="empty">' + escapeHtml(t('myClErr') + ((e && e.message) ? ' — ' + e.message : '')) + '</div>';
+    if (!cacheMine) {
+      box.innerHTML = '<div class="empty">' + escapeHtml(t('myClErr') + ((e && e.message) ? ' — ' + e.message : '')) + '</div>';
+    } else if (force) {
+      /* an explicit refresh failed → keep showing the saved copy, marked offline */
+      box.innerHTML = myScheduleHtml(cache.days, { savedTs: cache.ts, offline: true });
+    }
   }
+}
+async function notifMyClassesLoad(force) {
+  await ttLoadInto($('myClList'), !!force);
 }
 /* ── v1.4.1: “My schedule” on the HOME screen — one tap, no settings.
  *    v1.4.2: fully theme-aware (uses the app's CSS variables — works in
@@ -4899,25 +5090,10 @@ $('mySchedBtn').addEventListener('click', () => {
   if (!notifTeacherId() && !notifCurrentName()) { teacherCodeDialog(() => myScheduleModal()); return; }
   myScheduleModal();
 });
+/* v1.5: the modal now uses the SAME cache-first loader as the settings
+ * card — opens instantly from the saved copy, refreshes in background. */
 async function loadMyScheduleBox(force) {
-  const box = $('msList');
-  if (!box) return;
-  const id = notifTeacherId();
-  const nm = notifCurrentName();
-  if (!id && !nm) { box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNeedId')) + '</div>'; return; }
-  box.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
-  try {
-    const r = await fetchMyTimetable();
-    if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
-    const days = (r && r.days) || [];
-    if (!days.length) {
-      box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
-      return;
-    }
-    box.innerHTML = myScheduleHtml(days);
-  } catch (e) {
-    box.innerHTML = '<div class="empty">' + escapeHtml(t('myClErr') + ((e && e.message) ? ' — ' + e.message : '')) + '</div>';
-  }
+  await ttLoadInto($('msList'), !!force);
 }
 /* ── v1.2 admin: schedule tomorrow's class reminders for everyone ── */
 async function notifScheduleReminders() {
