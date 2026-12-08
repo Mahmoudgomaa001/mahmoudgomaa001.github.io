@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.5.0';
+const APP_VERSION   = '1.5.1';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -541,6 +541,13 @@ const T = {
     notifStateStale: 'Needs a one-tap repair',
     notifStateBlocked: 'Blocked by the browser',
     notifStateHttp: 'Preview mode — no push here',
+    /* v1.5.1 — settings top bar + phone-side offline reminders */
+    setTopTitle: 'Settings',
+    remTrig: '{n} class reminder(s) armed on this phone — they fire at class time even offline, even with the app closed (while the browser is on)',
+    remOpen: '{n} class reminder(s) armed — they fire while the app is open on this phone, even with no internet',
+    remOff: 'Phone reminders are off — press Enable and they are armed from your saved timetable',
+    remNone: 'No upcoming classes left to arm right now',
+    remNotifTitle: 'Class reminder',
     /* v1.5 — bulletproof download toasts */
     dlSaved: 'Saved: {n} — check your Downloads',
     dlStarted: 'Downloading: {n} — opened in a new tab so it saves for sure',
@@ -993,6 +1000,13 @@ const T = {
     notifStateStale: 'تحتاج إصلاحًا بضغطة واحدة',
     notifStateBlocked: 'محجوبة من المتصفح',
     notifStateHttp: 'وضع المعاينة — لا إشعارات هنا',
+    /* v1.5.1 — شريط الإعدادات + تذكيرات الهاتف دون إنترنت */
+    setTopTitle: 'الإعدادات',
+    remTrig: '{n} تذكير حصة مُبرمَج على هذا الهاتف — يصل وقت الحصة حتى بدون إنترنت وحتى لو كان التطبيق مغلقًا (طالما المتصفح شغّال)',
+    remOpen: '{n} تذكير حصة مُبرمَج — يصل أثناء فتح التطبيق على هذا الهاتف، حتى بدون إنترنت',
+    remOff: 'تذكيرات الهاتف مغلقة — اضغط «تشغيل الإشعارات» وستُبرمَج من جدولك المحفوظ',
+    remNone: 'لا توجد حصص قادمة لبرمجة تذكيراتها الآن',
+    remNotifTitle: 'تذكير بحصة',
     /* v1.5 — رسائل التنزيل المضمون */
     dlSaved: 'تم الحفظ: {n} — تحقق من مجلد التنزيلات',
     dlStarted: 'جارٍ التنزيل: {n} — فُتحت في تبويب جديد لضمان الحفظ',
@@ -1315,6 +1329,7 @@ function applyStaticTranslations() {
   notifApplyTexts();
   $('setSaveLbl').textContent = t('setSaveLbl');
   $('setCancelLbl').textContent = t('setCancelLbl');
+  try { $('setTopTitle').textContent = t('setTopTitle'); } catch (eS1) {}
   $('printerName').placeholder = t('printNamePlaceholder');
   $('ncHint').textContent = t('printNameHint');
   $('uploadBtn').textContent = uploading ? t('uploadingSt') : uploadBtnLabel();
@@ -4277,6 +4292,8 @@ function closeSettings() {
 $('settingsBtn').addEventListener('click', openSettings);
 $('mask').addEventListener('click', closeSettings);
 $('setCancel').addEventListener('click', closeSettings);
+/* v1.5.1: the X button pinned at the top of the settings sheet */
+try { $('setCloseTop').addEventListener('click', closeSettings); } catch (eS0) {}
 $('srvAdd').addEventListener('click', () => {
   if (editServers.length >= 8) return;
   editServers.push({
@@ -4674,7 +4691,6 @@ async function notifRegisterSilent() {
  * repair / red blocked / grey off) with a short title and a clear hint,
  * instead of the old single line of text. */
 function renderNotifStatus() {
-  const box = $('notifStatus');
   let on = false;
   try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e) {}
   /* v1.2.1: flag says ON but the browser really has no subscription
@@ -4701,7 +4717,9 @@ function renderNotifStatus() {
     notifStatusOff:     { cls: 'idle', state: 'notifStateOff' }
   };
   const st = map[key] || map.notifStatusOff;
-  box.innerHTML =
+  /* v1.5.1: ONE card markup drives BOTH the settings card and the
+     home-screen notification card — they always agree */
+  const card =
     '<div class="nstat ' + st.cls + '">' +
       '<span class="nstat-dot"></span>' +
       '<div style="min-width:0">' +
@@ -4709,16 +4727,27 @@ function renderNotifStatus() {
         '<div class="nstat-h">' + escapeHtml(t(key)) + '</div>' +
       '</div>' +
     '</div>';
-  box.style.display = 'block';
-  $('notifEnable').style.display  = ((on && !stale) || !notifSecure()) ? 'none' : '';
-  $('notifDisable').style.display = on ? '' : 'none';
+  const box = $('notifStatus');
+  if (box) { box.innerHTML = card; box.style.display = 'block'; }
+  const hbox = $('notifHomeStatus');
+  if (hbox) { hbox.innerHTML = card; hbox.style.display = 'block'; }
+  const showEn = !((on && !stale) || !notifSecure());
+  const bEn = $('notifEnable'), bDis = $('notifDisable');
+  if (bEn) bEn.style.display = showEn ? '' : 'none';
+  if (bDis) bDis.style.display = on ? '' : 'none';
+  const hEn = $('notifHomeEnable'), hDis = $('notifHomeDisable');
+  if (hEn) hEn.style.display = showEn ? '' : 'none';
+  if (hDis) hDis.style.display = on ? '' : 'none';
+  /* the phone-reminder line under the buttons (home card + settings) */
+  try { ttRenderRemindLine(); } catch (eR1) {}
 }
 async function notifEnable() {
   /* v1.3: no teacher code on this phone yet → ask for it ONCE; the rest
    * of the enable flow continues by itself right after it is saved. */
   if (!notifTeacherId()) { teacherCodeDialog(() => notifEnable()); return; }
   const btn = $('notifEnable');
-  btn.disabled = true;
+  const hbtn = $('notifHomeEnable');
+  try { if (btn) btn.disabled = true; if (hbtn) hbtn.disabled = true; } catch (eB0) {}
   try {
     const OS = await loadOneSignal();
     if (OS.Notifications && OS.Notifications.permission === false) {
@@ -4735,13 +4764,15 @@ async function notifEnable() {
     }
     const opted = await notifFinishEnable();
     toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
+    /* v1.5.1: arm the offline phone reminders right away */
+    try { ttScheduleLocalReminders(); } catch (eL1) {}
   } catch (e) {
     const m = e && e.message ? e.message : String(e || '');
     if (m === 'BLOCKED_IN_BROWSER') { toast(t('notifBlockedHow'), 'er'); notifBlockedDialog(); }
     else toast(t('notifFail') + ' — ' + m, 'er');
     renderNotifStatus();
   }
-  btn.disabled = false;
+  try { if (btn) btn.disabled = false; if (hbtn) hbtn.disabled = false; } catch (eB9) {}
 }
 async function notifDisable() {
   try {
@@ -4753,6 +4784,8 @@ async function notifDisable() {
   try { localStorage.setItem(LS_NOTIF_DIS, '1'); } catch (e7) {}
   renderNotifStatus();
   toast(t('notifOffToast'), 'ok');
+  /* v1.5.1: disarm the phone reminders too */
+  try { ttScheduleLocalReminders(); } catch (eL2) {}
 }
 
 /* ── v1.2: shared finish-enable flow (used by the Enable button AND the
@@ -4937,6 +4970,138 @@ function ttCacheClearIfTeacher(id) {
     if (v && v.id && String(v.id) !== String(id || '')) localStorage.removeItem(LS_TT_CACHE);
   } catch (e) {}
 }
+/* ── v1.5.1 — PHONE-SIDE OFFLINE CLASS REMINDERS ─────────────────────
+ * A web/PWA has NO alarm API, so this does the best the platform can:
+ *   • Notification Triggers supported (showTrigger, Chrome desktop):
+ *     reminders are handed to the service worker with an exact
+ *     timestamp — they fire even when every app tab is closed and with
+ *     no internet (as long as the browser itself is running).
+ *   • Everywhere else (Android Chrome, iPhone): in-page timers — they
+ *     fire while the app is open on the phone, even completely offline.
+ * Everything is built from the timetable SAVED ON THIS PHONE
+ * (localStorage) — no network involved. The school server still sends
+ * its own pushes when the phone is online; these phone reminders are
+ * the OFFLINE backup. Re-armed on: app open, app foreground, timetable
+ * refresh, notifications enabled/disabled. */
+const LS_TT_REM = 'rls_pwa_ttreminders_v1';
+const TT_REMIND_BEFORE = 10 * 60000;   /* remind 10 minutes before the class */
+let ttRemindTimers = [];
+
+function ttTriggersSupported() {
+  try {
+    return ('showTrigger' in ServiceWorkerRegistration.prototype) &&
+           (typeof window.TimestampTrigger === 'function');
+  } catch (e) { return false; }
+}
+function ttRemSave(list) {
+  try { localStorage.setItem(LS_TT_REM, JSON.stringify({ ts: Date.now(), list: list })); } catch (e) {}
+}
+function ttRemGet() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_TT_REM) || 'null');
+    if (v && Array.isArray(v.list)) return v;
+  } catch (e) {}
+  return null;
+}
+/* the upcoming classes, built ONLY from the saved timetable (offline) */
+function ttBuildReminders() {
+  const cache = ttCacheGet();
+  if (!cache) return [];
+  const now = Date.now();
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const list = [];
+  (cache.days || []).forEach((d) => {
+    const dayNum = Number(d.dayNum);
+    if (isNaN(dayNum)) return;
+    const off = (dayNum - base.getDay() + 7) % 7;   /* real date this week */
+    const day = new Date(base.getTime() + off * 86400000);
+    (d.sessions || []).forEach((s) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
+      if (!m) return;
+      const ts = day.getTime() + Number(m[1]) * 3600000 + Number(m[2]) * 60000 - TT_REMIND_BEFORE;
+      if (ts <= now + 30000) return;                /* already passed */
+      list.push({
+        ts: ts,
+        time: s.time,
+        subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
+        cls: s['class'] || ''
+      });
+    });
+  });
+  return list.sort((a, b) => a.ts - b.ts).slice(0, 16);
+}
+function ttRemindBody(r) {
+  const bits = [r.subject, r.cls, fmtTime12(r.time)].filter(Boolean);
+  return bits.join(' · ');
+}
+async function ttScheduleLocalReminders() {
+  /* start clean every time: no double timers, no stale triggers */
+  ttRemindTimers.forEach((id) => { try { clearTimeout(id); } catch (eT) {} });
+  ttRemindTimers = [];
+  let on = false;
+  try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e0) {}
+  if (!on || !(window.Notification && Notification.permission === 'granted')) {
+    ttRemSave([]);
+    ttRenderRemindLine();
+    return;
+  }
+  const items = ttBuildReminders();
+  ttRemSave(items);
+  /* 1) service-worker triggers — survive closed tabs (where supported) */
+  if (ttTriggersSupported()) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        try {
+          const old = await reg.getNotifications({ includeTriggered: true });
+          old.forEach((n) => { if (n.tag && String(n.tag).indexOf('rls-class-') === 0) n.close(); });
+        } catch (eC) {}
+        items.forEach((r) => {
+          try {
+            reg.showNotification(t('remNotifTitle'), {
+              body: ttRemindBody(r),
+              tag: 'rls-class-' + r.ts,
+              showTrigger: new TimestampTrigger(r.ts)
+            });
+          } catch (eS) {}
+        });
+      }
+    } catch (e1) {}
+  } else {
+    /* 2) in-page timers — fire while the app is open, offline OK */
+    items.forEach((r) => {
+      ttRemindTimers.push(setTimeout(() => {
+        try { new Notification(t('remNotifTitle'), { body: ttRemindBody(r), tag: 'rls-class-' + r.ts }); }
+        catch (eN) {}
+      }, Math.max(1000, r.ts - Date.now())));
+    });
+  }
+  ttRenderRemindLine();
+}
+function ttRemindText() {
+  const rem = ttRemGet();
+  const n = rem && rem.list ? rem.list.length : 0;
+  if (!n) {
+    let on = false;
+    try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e0) {}
+    return on ? t('remNone') : t('remOff');
+  }
+  return t(ttTriggersSupported() ? 'remTrig' : 'remOpen', { n: String(n) });
+}
+function ttRenderRemindLine() {
+  const txt = ttRemindText();
+  const h = $('notifRemindLine');
+  if (h) {
+    h.innerHTML = '<svg class="ic"><use href="#i-clock"/></svg><span>' + escapeHtml(txt) + '</span>';
+    h.style.display = 'flex';
+  }
+  const s = $('ttRemindLineS');
+  if (s) { s.textContent = txt; s.style.display = 'block'; }
+}
+/* re-arm whenever the app comes back to the foreground (times moved on) */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { try { ttScheduleLocalReminders(); } catch (eV) {} }
+});
 function _ttMin(v) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim());
   return m ? (Number(m[1]) * 60 + Number(m[2])) : -1;
@@ -5039,6 +5204,8 @@ async function ttLoadInto(box, force) {
       return;
     }
     ttCacheSet(id, days);
+    /* v1.5.1: the saved copy changed → re-arm the offline reminders */
+    try { ttScheduleLocalReminders(); } catch (eTT1) {}
     box.innerHTML = myScheduleHtml(days, { savedTs: Date.now() });
     box.dataset.done = '1';
   } catch (e) {
@@ -5421,6 +5588,9 @@ function notifApplyTexts() {
   $('notifHd').textContent = t('notifHd');
   $('notifEnableLbl').textContent = t('notifEnableLbl');
   $('notifDisableLbl').textContent = t('notifDisableLbl');
+  /* v1.5.1: the home-screen card mirrors the same labels */
+  try { $('notifHomeEnableLbl').textContent = t('notifEnableLbl'); } catch (eH1) {}
+  try { $('notifHomeDisableLbl').textContent = t('notifDisableLbl'); } catch (eH2) {}
   $('notifTestLbl').textContent = t('notifTestLbl');
   $('notifDiagLbl').textContent = t('notifDiagLbl');
   $('notifAdminLbl').textContent = t('notifAdminLbl');
@@ -5642,6 +5812,11 @@ function notifAdminToggle() {
 }
 $('notifEnable').addEventListener('click', notifEnable);
 $('notifDisable').addEventListener('click', notifDisable);
+/* v1.5.1: the home-screen card buttons do the exact same thing */
+try {
+  $('notifHomeEnable').addEventListener('click', notifEnable);
+  $('notifHomeDisable').addEventListener('click', notifDisable);
+} catch (eH3) {}
 $('notifTest').addEventListener('click', notifTest);
 $('notifDiagBtn').addEventListener('click', notifDiag);
 $('notifAdminBtn').addEventListener('click', notifAdminToggle);
@@ -6100,6 +6275,10 @@ $('uploadBtn').addEventListener('click', async () => {
     ' · display=' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'standalone (installed PWA)' : 'browser tab') +
     ' · lang=' + (document.documentElement.lang || 'en') +
     ' · server=' + hostOf(ACTIVE_SERVER || ''));
+
+  /* v1.5.1: arm the offline class reminders from the SAVED timetable —
+     slightly delayed so OneSignal and the service worker settle first */
+  setTimeout(() => { try { ttScheduleLocalReminders(); } catch (eRR) {} }, 3000);
 
   /* ── PWA install pill: captures the native install prompt. Once the app is
      installed, every QR scan / link opens straight in the app (standalone). ── */

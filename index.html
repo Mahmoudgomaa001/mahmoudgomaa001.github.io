@@ -541,6 +541,24 @@
     flex-direction:column;gap:14px;box-shadow:var(--sh2)}
   #settingsView::before{content:"";width:38px;height:4px;border-radius:99px;background:var(--bd2);
     display:block;margin:0 auto 4px}
+  /* ── v1.5.1: sticky settings header — title + X pinned at the top ── */
+  .set-top{position:sticky;top:-14px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin:-14px -16px 4px;padding:20px 16px 10px;background:var(--b1);border-bottom:1px solid var(--bd2);
+    border-radius:var(--r-lg) var(--r-lg) 0 0}
+  .set-top-t{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:750;color:var(--t0);letter-spacing:-.01em}
+  .set-top-t .ic{width:17px;height:17px;color:var(--bl)}
+  #setCloseTop{width:36px;height:36px;border-radius:99px;border:1px solid var(--bd);background:var(--b2);
+    color:var(--t0);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;
+    justify-content:center;flex-shrink:0;transition:.15s}
+  #setCloseTop:active{transform:scale(.92);background:var(--b3)}
+  /* ── v1.5.1: home-screen notification card — always visible, one tap ── */
+  .ncard{margin-top:10px;border:1px solid var(--bd);border-radius:14px;background:var(--b1);padding:12px 13px}
+  .ncard .nstat{padding:0;border:none;background:transparent;border-radius:0}
+  .ncard .nstat-h{color:var(--t2)}
+  .ncard-actions{display:flex;gap:8px;margin-top:10px}
+  .ncard-actions .btn2{flex:1;min-height:46px}
+  .ncard-rem{margin-top:9px;font-size:12px;color:var(--t2);line-height:1.55;display:flex;gap:6px;align-items:flex-start}
+  .ncard-rem .ic{width:13px;height:13px;flex-shrink:0;margin-top:2px;color:var(--bl)}
   #settingsView.open{display:flex}
   .clear-btn .ic{width:13px;height:13px}
 
@@ -1119,6 +1137,16 @@
         <svg class="ic ext"><use href="#i-clock"/></svg>
       </button>
 
+      <!-- v1.5.1: notifications on the HOME screen — status + enable/disable, no settings needed -->
+      <div class="ncard focus-hide" id="notifCard">
+        <div id="notifHomeStatus" style="display:block"></div>
+        <div class="ncard-actions">
+          <button class="btn2 primary" id="notifHomeEnable" type="button"><svg class="ic"><use href="#i-bell"/></svg> <span id="notifHomeEnableLbl">Enable notifications</span></button>
+          <button class="btn2" id="notifHomeDisable" type="button" style="display:none"><svg class="ic"><use href="#i-x"/></svg> <span id="notifHomeDisableLbl">Turn off</span></button>
+        </div>
+        <div class="ncard-rem" id="notifRemindLine" style="display:none"></div>
+      </div>
+
       <p class="lbl focus-hide" id="step1Lbl"><span class="step-tag">1</span>Choose where to upload</p>
 
     <!-- ─────────── SCHOOL VIEW ─────────── -->
@@ -1360,6 +1388,12 @@
     <!-- ─────────── SETTINGS VIEW ─────────── -->
     <div id="settingsView">
 
+      <!-- v1.5.1: sticky header with an X button ALWAYS at the top -->
+      <div class="set-top">
+        <div class="set-top-t"><svg class="ic"><use href="#i-gear"/></svg><span id="setTopTitle">Settings</span></div>
+        <button class="bclose" id="setCloseTop" type="button" title="Close">✕</button>
+      </div>
+
       <div class="set-card">
         <div class="set-hd"><svg class="ic"><use href="#i-monitor"/></svg><span id="setSrvHd">PCs / servers on the school Wi-Fi</span></div>
         <div class="srv-cols"><span id="srvColNm">Name</span><span id="srvColUrl">Address</span><span id="srvColFld">Folders</span></div>
@@ -1440,6 +1474,7 @@
       <div class="set-card">
         <div class="set-hd"><svg class="ic"><use href="#i-clock"/></svg><span id="myClHd">My classes — this week</span></div>
         <div id="myClList" class="subtext"></div>
+        <div class="set-note" id="ttRemindLineS" style="display:none;margin-top:6px"></div>
         <div class="set-actions" style="margin-top:8px">
           <button class="btn2" id="myClRefresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="myClRefreshLbl">Refresh</span></button>
           <button class="btn2" id="myClTestBtn" type="button"><svg class="ic"><use href="#i-flask"/></svg> <span id="myClTestLbl">Test my class reminder</span></button>
@@ -1522,6 +1557,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=45"></script>
+<script src="/app.js?v=46"></script>
 </body>
 </html>
