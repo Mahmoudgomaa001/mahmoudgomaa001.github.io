@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.5.3';
+const APP_VERSION   = '1.6.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -494,13 +494,13 @@ const T = {
     diagHttpsOk: 'HTTPS secure connection',
     diagHttpsBad: 'Not HTTPS — open the app at https://rlsschools.github.io',
     diagPermGranted: 'Browser permission: allowed',
-    diagPermDefault: 'Browser permission: not asked yet — press Enable',
+    diagPermDefault: 'Browser permission: not asked yet — press Allow on the browser prompt',
     diagPermDenied: 'Browser permission: BLOCKED — Android: tap the icon left of the address bar → Site settings → Notifications → Allow; iPhone: remove the app from the Home Screen and re-add it, then allow notifications',
     diagIosHint: 'iPhone: open the app from the Home screen icon (Add to Home Screen first) — push does not work from a normal Safari tab',
     diagSdkNotLoaded: 'OneSignal SDK did not load — check internet, then reload the app',
     diagOsNoId: 'OneSignal: not registered yet — press Enable once',
     diagSubOk: 'Push subscription: active ({id})',
-    diagSubNo: 'Push subscription: MISSING — press Enable, allow the browser prompt, then Diagnose again',
+    diagSubNo: 'Push subscription: not found — tap Enable notifications and press Allow, then Diagnose again',
     diagSwOk: 'Service worker: {n} registered ({urls})',
     diagSwMissing: 'Service worker: none — open the app once with internet',
     diagBackendOk: 'Apps Script server: v{v} · app id {app} · REST key {rk}',
@@ -543,9 +543,9 @@ const T = {
     notifStateHttp: 'Preview mode — no push here',
     /* v1.5.1 — settings top bar + phone-side offline reminders */
     setTopTitle: 'Settings',
-    remTrig: '{n} class reminder(s) armed on this phone — they fire at class time even offline, even with the app closed (while the browser is on). The school server also pushes them when the internet is on — two channels, one reminder',
-    remOpen: '{n} class reminder(s) armed — they fire while the app is open on this phone, even with no internet. The school server also pushes them when the internet is on — two channels, one reminder',
-    remOff: 'Phone reminders are off — press Enable and they are armed from your saved timetable',
+    remTrig: '{n} class reminder(s) armed — the browser alarm, this app and the phone’s background worker all fire them at class time, with or without internet. For an alarm that rings even with the app fully closed, add them to your phone calendar (button below).',
+    remOpen: '{n} class reminder(s) armed — they fire while the app is open or running in the background, with or without internet. For an alarm that rings even with the app fully closed, add them to your phone calendar (button below).',
+    remOff: 'Phone reminders are off — they are armed automatically once notifications are allowed',
     remNone: 'No upcoming classes left to arm right now',
     remNotifTitle: 'Class reminder',
     /* v1.5.2 — offline reminder self-test + dual channel */
@@ -563,6 +563,23 @@ const T = {
     remTestNotifBody: 'It works! This phone fires its own reminders even without internet.',
     remDualNote: 'Two channels team up: the school server pushes reminders over the internet (OneSignal), and this phone fires its own offline reminders from the saved timetable — so reminders arrive with or without internet.',
     remMissedBody: 'Missed class reminder',
+    /* v1.6.0 */
+    icsHd: 'Guaranteed phone alarm',
+    icsNote: 'A website cannot wake a phone at an exact minute — your phone’s CALENDAR can, with no internet and no app open. Add your classes once: each one repeats every week with an alert 10 minutes before, and rings even when this app is closed. Do it again after a timetable change.',
+    icsLbl: 'Add class alarms to my phone calendar',
+    icsNone: 'Open “My schedule” once while online first — then the alarms can be built from the saved timetable.',
+    icsDone: 'Saved {n} weekly classes — open the file to add them to your calendar',
+    icsFail: 'Could not create the calendar file',
+    diagRefreshLbl: 'Refresh',
+    diagSubOffByUser: 'Notifications are switched OFF in the app — press Enable notifications',
+    diagSubRepaired: 'Push subscription was lost — repaired just now ✓',
+    diagSubBrowser: 'Push subscription: active in the browser ({h}); OneSignal is still syncing — reminders work',
+    diagSubWait: 'Push subscription: waiting for you to press Allow on the browser prompt',
+    diagRemArmed: 'Offline reminders: {n} armed from the saved timetable · next {x}',
+    diagRemNoneUp: 'Offline reminders: nothing upcoming in the saved timetable',
+    diagRemNoCache: 'Offline reminders: no saved timetable yet — open “My schedule” once while online',
+    diagPeriodic: 'Background wake-ups: {s}',
+    diagCal: 'Guaranteed offline alarm: add your classes to the phone calendar (Settings → My classes). It is the only alarm that rings with the app fully closed.',
     /* v1.5.3 — guaranteed-visible fire + capability line */
     remTestEvenHidden: 'When it fires you get ALL of: the notification (if the OS allows), a big alarm banner inside the app, a vibration and a chime — so you always see something.',
     capsThis: 'This device:',
@@ -623,7 +640,7 @@ const T = {
     myClLoading: 'Loading your timetable…',
     myClErr: 'Could not load the timetable',
     myClRefresh: 'Refresh',
-    myClNote: 'Your weekly sessions from the school timetable. With notifications on, a reminder arrives 3 minutes before each class.',
+    myClNote: 'Your weekly sessions from the school timetable. A reminder arrives 10 minutes before each class.',
     myClSched: 'Scheduled {n} class reminders for {t} teacher(s) — {d}',
     myClAlready: 'Reminders for {d} were already scheduled — nothing duplicated.',
     notifOldBackend: ' → fix: Apps Script editor, doPost must call notifyDoPost for view=notify, then Deploy → Manage deployments → New version → Deploy',
@@ -661,7 +678,7 @@ const T = {
     diagTitle: 'Diagnostics log',
     diagCopy: 'Copy',
     diagClear: 'Clear',
-    diagNote: 'Every step is recorded here: server checks, uploads, moves, errors. If something "doesn\'t work", copy this log and read the last lines.',
+    diagNote: 'Every step is recorded here — server checks, uploads, notifications, reminders, errors — with the date and time. Lines are cleared automatically after 7 days. If something "doesn\'t work", copy this log and read the last lines.',
     newFolder: 'New folder',
     dlBtn: 'Download',
     nfPh: 'Folder name',
@@ -803,7 +820,7 @@ const T = {
     diagTitle: 'سجل التشخيص',
     diagCopy: 'نسخ',
     diagClear: 'مسح',
-    diagNote: 'يُسجَّل هنا كل خطوة: فحص الأجهزة، الإرسال، النقل، الأخطاء. إذا لم يعمل شيء "من الأصل" فانسخ هذا السجل واقرأ آخر الأسطر.',
+    diagNote: 'يُسجَّل هنا كل خطوة — فحوصات الخادم، الرفع، الإشعارات، التذكيرات، الأخطاء — مع التاريخ والوقت. تُمسح الأسطر تلقائيًا بعد 7 أيام. إذا لم يعمل شيء فانسخ هذا السجل واقرأ آخر الأسطر.',
     newFolder: 'مجلد جديد',
     dlBtn: 'تنزيل',
     nfPh: 'اسم المجلد',
@@ -987,13 +1004,13 @@ const T = {
     diagHttpsOk: 'اتصال HTTPS آمن',
     diagHttpsBad: 'ليس HTTPS — افتح التطبيق من https://rlsschools.github.io',
     diagPermGranted: 'إذن المتصفح: مسموح',
-    diagPermDefault: 'إذن المتصفح: لم يُطلب بعد — اضغط تشغيل',
+    diagPermDefault: 'إذن المتصفح: لم يُطلب بعد — اضغط «السماح» في نافذة المتصفح',
     diagPermDenied: 'إذن المتصفح: محجوب — أندرويد: اضغط الأيقونة بجوار شريط العنوان ← إعدادات الموقع ← الإشعارات ← اسمح؛ آيفون: أعد إضافة التطبيق إلى الشاشة الرئيسية ثم اسمح بالإشعارات',
     diagIosHint: 'آيفون: افتح التطبيق من أيقونة الشاشة الرئيسية (أضفه للشاشة الرئيسية أولاً) — الإشعارات لا تعمل من تبويب سفاري عادي',
     diagSdkNotLoaded: 'لم يُحمَّل OneSignal — تأكد من الإنترنت ثم أعد فتح التطبيق',
     diagOsNoId: 'OneSignal: غير مسجل بعد — اضغط تشغيل مرة واحدة',
     diagSubOk: 'اشتراك الإشعارات: مُفعّل ({id})',
-    diagSubNo: 'اشتراك الإشعارات: غير موجود — اضغط تشغيل واسمح بالطلب ثم أعد التشخيص',
+    diagSubNo: 'اشتراك الإشعارات: غير موجود — اضغط تشغيل الإشعارات ثم «السماح»، وبعدها أعد التشخيص',
     diagSwOk: 'Service Worker: {n} مسجل ({urls})',
     diagSwMissing: 'Service Worker: لا يوجد — افتح التطبيق مرة مع الإنترنت',
     diagBackendOk: 'سيرفر Apps Script: الإصدار {v} · معرّف التطبيق {app} · مفتاح REST {rk}',
@@ -1036,9 +1053,9 @@ const T = {
     notifStateHttp: 'وضع المعاينة — لا إشعارات هنا',
     /* v1.5.1 — شريط الإعدادات + تذكيرات الهاتف دون إنترنت */
     setTopTitle: 'الإعدادات',
-    remTrig: '{n} تذكير حصة مُبرمَج على هذا الهاتف — يصل وقت الحصة حتى بدون إنترنت وحتى لو كان التطبيق مغلقًا (طالما المتصفح شغّال). وعند وجود الإنترنت يصل التذكير أيضًا من خادم المدرسة — قناتان وتذكير واحد',
-    remOpen: '{n} تذكير حصة مُبرمَج — يصل أثناء فتح التطبيق على هذا الهاتف حتى بدون إنترنت. وعند وجود الإنترنت يصل التذكير أيضًا من خادم المدرسة — قناتان وتذكير واحد',
-    remOff: 'تذكيرات الهاتف مغلقة — اضغط «تشغيل الإشعارات» وستُبرمَج من جدولك المحفوظ',
+    remTrig: '{n} تذكير حصة مُبرمَج — منبّه المتصفح والتطبيق وعامل الخلفية كلها تطلقه وقت الحصة بإنترنت أو بدونه. وللمنبّه الذي يرنّ حتى والتطبيق مغلق تمامًا أضِفها إلى تقويم هاتفك (الزر بالأسفل).',
+    remOpen: '{n} تذكير حصة مُبرمَج — يصل أثناء فتح التطبيق أو بقائه في الخلفية، بإنترنت أو بدونه. وللمنبّه الذي يرنّ حتى والتطبيق مغلق تمامًا أضِفها إلى تقويم هاتفك (الزر بالأسفل).',
+    remOff: 'تذكيرات الهاتف مغلقة — تُبرمَج تلقائيًا فور السماح بالإشعارات',
     remNone: 'لا توجد حصص قادمة لبرمجة تذكيراتها الآن',
     remNotifTitle: 'تذكير بحصة',
     /* v1.5.2 — تجربة التذكير دون إنترنت + القناة المزدوجة */
@@ -1056,6 +1073,23 @@ const T = {
     remTestNotifBody: 'تعمل! هذا الهاتف يُطلق تذكيراته بنفسه حتى بدون إنترنت.',
     remDualNote: 'قناتان تعملان معًا: خادم المدرسة يرسل التذكيرات عبر الإنترنت (OneSignal)، وهذا الهاتف يُطلق تذكيراته المحلية من الجدول المحفوظ — فتصل التذكيرات بالإنترنت أو بدونه.',
     remMissedBody: 'تذكير حصة فات',
+    /* v1.6.0 */
+    icsHd: 'منبّه مضمون على الهاتف',
+    icsNote: 'الموقع لا يستطيع إيقاظ الهاتف في دقيقة محددة — أما تقويم هاتفك فيستطيع، بدون إنترنت وبدون فتح التطبيق. أضف حصصك مرة واحدة: كل حصة تتكرر أسبوعيًا مع تنبيه قبلها بـ 10 دقائق، ويرنّ حتى والتطبيق مغلق. أعد ذلك بعد أي تعديل في الجدول.',
+    icsLbl: 'أضف منبّهات الحصص إلى تقويم هاتفي',
+    icsNone: 'افتح «جدولي» مرة واحدة أثناء وجود الإنترنت أولًا — ثم تُبنى المنبّهات من الجدول المحفوظ.',
+    icsDone: 'تم حفظ {n} حصة أسبوعية — افتح الملف لإضافتها إلى تقويمك',
+    icsFail: 'تعذّر إنشاء ملف التقويم',
+    diagRefreshLbl: 'تحديث',
+    diagSubOffByUser: 'الإشعارات مُغلقة من داخل التطبيق — اضغط «تشغيل الإشعارات»',
+    diagSubRepaired: 'كان اشتراك الإشعارات مفقودًا — تم إصلاحه الآن ✓',
+    diagSubBrowser: 'اشتراك الإشعارات: مُفعّل في المتصفح ({h}); OneSignal ما زال يتزامن — التذكيرات تعمل',
+    diagSubWait: 'اشتراك الإشعارات: بانتظار ضغطك على «السماح» في نافذة المتصفح',
+    diagRemArmed: 'تذكيرات بدون إنترنت: {n} مُبرمَجة من الجدول المحفوظ · التالي {x}',
+    diagRemNoneUp: 'تذكيرات بدون إنترنت: لا توجد حصص قادمة في الجدول المحفوظ',
+    diagRemNoCache: 'تذكيرات بدون إنترنت: لا يوجد جدول محفوظ — افتح «جدولي» مرة واحدة أثناء وجود الإنترنت',
+    diagPeriodic: 'الاستيقاظ في الخلفية: {s}',
+    diagCal: 'المنبّه المضمون بدون إنترنت: أضف حصصك إلى تقويم الهاتف (الإعدادات ← حصصي). هو الوحيد الذي يرنّ والتطبيق مغلق تمامًا.',
     /* v1.5.3 — إطلاق مضمون الظهور + سطر إمكانات الجهاز */
     remTestEvenHidden: 'عندما يظهر التنبيه ستحصل على كل شيء معًا: الإشعار نفسه (إن سمح النظام)، شريط تنبيه كبير داخل التطبيق، اهتزاز، ونغمة — فلا يمكن ألا ترى شيئًا.',
     capsThis: 'هذا الجهاز:',
@@ -1116,7 +1150,7 @@ const T = {
     myClLoading: 'جارٍ تحميل الجدول…',
     myClErr: 'تعذر تحميل الجدول',
     myClRefresh: 'تحديث',
-    myClNote: 'حصصك الأسبوعية من جدول المدرسة. عند تشغيل الإشعارات يصلك تنبيه قبل كل حصة بـ 3 دقائق.',
+    myClNote: 'حصصك الأسبوعية من جدول المدرسة. يصلك تنبيه قبل كل حصة بـ 10 دقائق.',
     myClSched: 'تم جدولة {n} تنبيه حصص لـ {t} معلم — {d}',
     myClAlready: 'تنبيهات {d} مجدولة بالفعل — لن يتكرر شيء.',
     notifOldBackend: ' ← الإصلاح: doPost في Apps Script يجب أن يستدعي notifyDoPost لـ view=notify، ثم Deploy ← Manage deployments ← New version ← Deploy',
@@ -1319,7 +1353,7 @@ $('langBtn').addEventListener('click', () => {
 });
 
 function applyStaticTranslations() {
-  $('hTitle').innerHTML = '<span class="logo-mark"><svg class="ic"><use href="#i-upload"/></svg></span>' + t('appTitle');
+  $('hTitle').innerHTML = '<span class="logo-mark"><img src="/icon.svg" alt="" width="32" height="32" decoding="async"></span>' + t('appTitle');
   $('otaHint').textContent = t('otaHint');
   $('codeEntry').placeholder = t('codePlaceholder');
   { const nh = document.getElementById('nameHint'); if (nh) nh.textContent = t('nameHint'); }
@@ -3337,15 +3371,37 @@ function localUploadUrl(server) {
 /* ══ diagnostics log: every meaningful step is recorded and viewable in
    Settings → Diagnostics, so "nothing happened" always has a trace ══ */
 const APPLOG_KEY = 'rls_applog_v1';
+/* v1.6.0: the log now AUTO-CLEARS — every line carries a full timestamp and
+ * anything older than 7 days is dropped (on every write, every open and every
+ * time the log is shown). Identical repeated lines are folded into "×N". */
+const APPLOG_KEEP_MS = 7 * 86400000;
+const APPLOG_MAX = 600;
+function appLogRead() {
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem(APPLOG_KEY) || '[]'); } catch (e) { arr = []; }
+  if (!Array.isArray(arr)) arr = [];
+  const now = Date.now();
+  /* lines written by older versions have no timestamp: stamp them now so they too age out */
+  arr.forEach((l) => { if (l && !l.ts) l.ts = now; });
+  return arr.filter((l) => l && l.ts && now - l.ts <= APPLOG_KEEP_MS);
+}
+function appLogWrite(arr) {
+  try { localStorage.setItem(APPLOG_KEY, JSON.stringify(arr.slice(-APPLOG_MAX))); }
+  catch (e) { try { localStorage.setItem(APPLOG_KEY, JSON.stringify(arr.slice(-120))); } catch (e2) {} }
+}
 function appLog(kind, msg) {
-  const line = { t: new Date().toISOString().slice(11, 19), k: kind, m: String(msg).slice(0, 300) };
+  const now = Date.now();
+  const line = { ts: now, k: kind, m: String(msg).slice(0, 300) };
   try {
-    const arr = JSON.parse(localStorage.getItem(APPLOG_KEY) || '[]');
-    arr.push(line);
-    localStorage.setItem(APPLOG_KEY, JSON.stringify(arr.slice(-150)));
+    const arr = appLogRead();
+    const last = arr[arr.length - 1];
+    if (last && last.k === line.k && last.m === line.m && now - (last.te || last.ts) < 600000) {
+      last.n = (last.n || 1) + 1; last.te = now;
+    } else arr.push(line);
+    appLogWrite(arr);
   } catch (e) {}
-  if (kind === 'err' || kind === 'warn') console.warn('[RLS]', line.t, msg);
-  else console.log('[RLS]', line.t, msg);
+  if (kind === 'err' || kind === 'warn') console.warn('[RLS]', msg);
+  else console.log('[RLS]', msg);
 }
 /* safety net: any uncaught error / rejected promise goes into the diagnostics
    log instead of dying silently (this is how the crypto.subtle crash hid) */
@@ -3361,18 +3417,69 @@ window.addEventListener('error', (ev) => {
       ' @ ' + String(ev.filename || '').split('/').pop() + ':' + (ev.lineno || '?'));
   } catch (e) {}
 });
+/* the service worker keeps its own tiny event log (push received, reminder
+ * shown, wake-ups, taps) in IndexedDB — merge it into this log with the
+ * ORIGINAL times so the story reads in order */
+async function swLogDrain() {
+  try {
+    if (!window.indexedDB) return;
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open('rls-sw-state', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+        if (!d.objectStoreNames.contains('log')) d.createObjectStore('log', { autoIncrement: true });
+      };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    const items = await new Promise((res) => {
+      const out = [];
+      const tx = db.transaction('log', 'readwrite');
+      const st = tx.objectStore('log');
+      const c = st.openCursor();
+      c.onsuccess = () => { const cur = c.result; if (cur) { out.push(cur.value); cur.delete(); cur.continue(); } };
+      tx.oncomplete = () => res(out); tx.onerror = () => res([]); tx.onabort = () => res([]);
+    });
+    try { db.close(); } catch (eC) {}
+    if (items.length) {
+      const arr = appLogRead();
+      items.forEach((i) => { if (i && i.ts) arr.push({ ts: i.ts, k: i.k || 'info', m: String(i.m || '') }); });
+      arr.sort((a, b) => a.ts - b.ts);
+      appLogWrite(arr);
+    }
+  } catch (e) {}
+}
+/* post a message to our service worker (reminder list, shown ledger) */
+async function swPost(msg) {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const w = reg && (reg.active || reg.waiting || reg.installing);
+    if (w) w.postMessage(msg);
+  } catch (e) {}
+}
+function diagFmtTime(ts) {
+  const d = new Date(ts);
+  const p = (n) => (n < 10 ? '0' : '') + n;
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
 function renderDiagLog() {
   const pre = document.getElementById('diagLog');
   if (!pre) return;
-  let arr = [];
-  try { arr = JSON.parse(localStorage.getItem(APPLOG_KEY) || '[]'); } catch (e) {}
+  const arr = appLogRead();
+  /* write back the pruned list so expired lines are really gone */
+  try { appLogWrite(arr); } catch (e) {}
   pre.textContent = arr.length
-    ? arr.map((l) => l.t + '  ' + (l.k === 'err' ? '✗ ' : l.k === 'warn' ? '▲ ' : '· ') + l.m).join('\n')
+    ? arr.map((l) => diagFmtTime(l.ts) + '  ' + (l.k === 'err' ? '✗ ' : l.k === 'warn' ? '▲ ' : '· ') + l.m + (l.n > 1 ? '  ×' + l.n : '')).join('\n')
     : t('diagEmpty');
+  pre.scrollTop = pre.scrollHeight;     /* newest line in view */
 }
+async function diagRefresh() { await swLogDrain(); renderDiagLog(); }
 function initDiagButtons() {
   const copyBtn = document.getElementById('diagCopy');
   const clrBtn = document.getElementById('diagClear');
+  const refBtn = document.getElementById('diagRefresh');
+  if (refBtn) refBtn.addEventListener('click', () => { diagRefresh(); });
   if (copyBtn) copyBtn.addEventListener('click', async () => {
     const txt = (document.getElementById('diagLog') || {}).textContent || '';
     try { await navigator.clipboard.writeText(txt); toast(t('diagCopied'), 'ok'); }
@@ -3390,6 +3497,8 @@ function initDiagButtons() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDiagButtons);
 else initDiagButtons();
+/* prune expired lines at every start, even if the log is never opened */
+try { appLogWrite(appLogRead()); } catch (ePr) {}
 
 function xhrPostForm(url, fd, onProgress, entry) {
   return new Promise((resolve, reject) => {
@@ -4340,6 +4449,8 @@ function renderSettings() {
 function openSettings() {
   updateVerLine();
   renderDiagLog();
+  swLogDrain().then(renderDiagLog);
+  try { notifRefreshLive(); } catch (eNL) {}
   const hnt = document.getElementById('rlsLocalHint');
   if (hnt) hnt.textContent = t('rlsLocalHint');
   if (settingsOpen) { closeSettings(); return; }
@@ -4758,25 +4869,75 @@ async function notifRegisterSilent() {
 /* v1.5 — notification STATUS CARD: one colored state (green ON / amber
  * repair / red blocked / grey off) with a short title and a clear hint,
  * instead of the old single line of text. */
+/* v1.6.0 — THE TRUTH about notifications.
+ * The old status trusted one localStorage flag. If that flag said "0" while
+ * the browser really was subscribed (cleared flag, interrupted enable, an
+ * old install) Settings showed "OFF" forever. Now the state is READ from the
+ * browser itself: permission + the real push subscription + OneSignal. */
+let notifLive = { checked: false, active: false, perm: 'unsupported', browserSub: false, osOpted: false, disabledByUser: false };
+async function notifRealState() {
+  const s = { checked: true, secure: notifSecure(), perm: 'unsupported', sw: false, browserSub: false, endpoint: '',
+              osLoaded: false, osOpted: false, osSubId: '', osId: '', disabledByUser: false, active: false };
+  try { s.perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e) {}
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    s.sw = !!reg;
+    if (reg && reg.pushManager) {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { s.browserSub = true; try { s.endpoint = new URL(sub.endpoint).host; } catch (e1) {} }
+    }
+  } catch (e2) {}
+  try {
+    const OS = window.OneSignal;
+    if (OS && OS.User) {
+      s.osLoaded = true;
+      const ps = OS.User.pushSubscription;
+      s.osOpted = !!(ps && ps.optedIn);
+      s.osSubId = (ps && ps.id) || '';
+      s.osId = String(OS.User.onesignalId || '');
+    }
+  } catch (e3) {}
+  try { s.disabledByUser = localStorage.getItem(LS_NOTIF_DIS) === '1'; } catch (e4) {}
+  s.active = s.perm === 'granted' && (s.browserSub || s.osOpted) && !s.disabledByUser;
+  return s;
+}
+function notifIsOn() {
+  let perm = 'unsupported', flag = false, dis = false;
+  try { perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e) {}
+  try { flag = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e1) {}
+  try { dis = localStorage.getItem(LS_NOTIF_DIS) === '1'; } catch (e2) {}
+  if (perm !== 'granted' || dis) return false;
+  return flag || !!notifLive.active;
+}
+async function notifRefreshLive() {
+  try {
+    const wasOn = notifIsOn();
+    notifLive = await notifRealState();
+    if (notifLive.active) {
+      try {
+        if (localStorage.getItem(LS_NOTIF_ON) !== '1') {
+          localStorage.setItem(LS_NOTIF_ON, '1');
+          appLog('info', 'notify: an active push subscription was found — app switch corrected to ON');
+        }
+      } catch (e) {}
+    }
+    renderNotifStatus();
+    if (!wasOn && notifIsOn()) { try { ttScheduleLocalReminders(); } catch (e2) {} }
+  } catch (e) {}
+}
 function renderNotifStatus() {
-  let on = false;
-  try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e) {}
-  /* v1.2.1: flag says ON but the browser really has no subscription
-   * any more (cleared data / iOS re-install / rotation) — say so instead
-   * of showing a fake green state. This was the root of the endless
-   * "Push subscription MISSING" loop. */
-  let stale = false;
-  if (on && notifSecure() && window.OneSignal && window.OneSignal.User && window.OneSignal.User.pushSubscription) {
-    try { stale = !window.OneSignal.User.pushSubscription.optedIn; } catch (e5) {}
-  }
+  let perm = 'unsupported', flag = false;
+  try { perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e) {}
+  try { flag = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e1) {}
+  const on = notifIsOn();
+  /* "stale" = we believed it was on, but the browser really has no subscription */
+  const stale = flag && perm === 'granted' && notifLive.checked && !notifLive.active &&
+                !notifLive.disabledByUser && !notifLive.browserSub && !notifLive.osOpted;
   let key = 'notifStatusOff';
   if (!notifSecure()) key = 'notifStatusHttp';
+  else if (perm === 'denied') key = 'notifStatusBlocked';
   else if (stale) key = 'notifStatusStale';
   else if (on) key = 'notifStatusOn';
-  else if (window.OneSignal && window.OneSignal.Notifications &&
-           window.OneSignal.Notifications.permission === false &&
-           window.OneSignal.Notifications.isPushSupported()) key = 'notifStatusBlocked';
-  /* each state maps to: card colour class + big title + hint text */
   const map = {
     notifStatusOn:      { cls: 'ok',   state: 'notifStateOn' },
     notifStatusStale:   { cls: 'warn', state: 'notifStateStale' },
@@ -4784,29 +4945,29 @@ function renderNotifStatus() {
     notifStatusHttp:    { cls: 'warn', state: 'notifStateHttp' },
     notifStatusOff:     { cls: 'idle', state: 'notifStateOff' }
   };
-  const st = map[key] || map.notifStatusOff;
-  /* v1.5.1: ONE card markup drives BOTH the settings card and the
-     home-screen notification card — they always agree */
-  const card =
-    '<div class="nstat ' + st.cls + '">' +
-      '<span class="nstat-dot"></span>' +
-      '<div style="min-width:0">' +
-        '<div class="nstat-t">' + escapeHtml(t(st.state)) + '</div>' +
-        '<div class="nstat-h">' + escapeHtml(t(key)) + '</div>' +
-      '</div>' +
-    '</div>';
+  const st = map[key];
+  /* v1.6.0: the status card is shown ONLY when something needs attention —
+   * when everything works there is nothing to look at (it used to sit there
+   * permanently, often wrongly saying "off"). Never on the home screen. */
   const box = $('notifStatus');
-  if (box) { box.innerHTML = card; box.style.display = 'block'; }
-  const hbox = $('notifHomeStatus');
-  if (hbox) { hbox.innerHTML = card; hbox.style.display = 'block'; }
-  const showEn = !((on && !stale) || !notifSecure());
+  if (box) {
+    if (key === 'notifStatusOn') { box.innerHTML = ''; box.style.display = 'none'; }
+    else {
+      box.innerHTML =
+        '<div class="nstat ' + st.cls + '">' +
+          '<span class="nstat-dot"></span>' +
+          '<div style="min-width:0">' +
+            '<div class="nstat-t">' + escapeHtml(t(st.state)) + '</div>' +
+            '<div class="nstat-h">' + escapeHtml(t(key)) + '</div>' +
+          '</div>' +
+        '</div>';
+      box.style.display = 'block';
+    }
+  }
+  const showEn = (!on || stale) && notifSecure();
   const bEn = $('notifEnable'), bDis = $('notifDisable');
   if (bEn) bEn.style.display = showEn ? '' : 'none';
-  if (bDis) bDis.style.display = on ? '' : 'none';
-  const hEn = $('notifHomeEnable'), hDis = $('notifHomeDisable');
-  if (hEn) hEn.style.display = showEn ? '' : 'none';
-  if (hDis) hDis.style.display = on ? '' : 'none';
-  /* the phone-reminder line under the buttons (home card + settings) */
+  if (bDis) bDis.style.display = (on && !stale) ? '' : 'none';
   try { ttRenderRemindLine(); } catch (eR1) {}
 }
 async function notifEnable() {
@@ -4818,16 +4979,14 @@ async function notifEnable() {
   /* v1.3: no teacher code on this phone yet → ask for it ONCE; the rest
    * of the enable flow continues by itself right after it is saved. */
   if (!notifTeacherId()) { teacherCodeDialog(() => notifEnable()); return; }
+  try { localStorage.removeItem(LS_NOTIF_DIS); } catch (eD0) {}   /* the person wants it ON again */
   const btn = $('notifEnable');
-  const hbtn = $('notifHomeEnable');
   const lbl = $('notifEnableLbl');
-  const hlbl = $('notifHomeEnableLbl');
-  try { if (btn) btn.disabled = true; if (hbtn) hbtn.disabled = true; } catch (eB0) {}
+  try { if (btn) btn.disabled = true; } catch (eB0) {}
   /* v1.5.3: visible progress — the buttons say what is happening instead
    * of looking dead while OneSignal loads on a slow connection */
   try {
     if (lbl) { lbl.dataset.orig = lbl.textContent; lbl.textContent = t('notifEnabling'); }
-    if (hlbl) hlbl.textContent = t('notifEnabling');
   } catch (eL0) {}
   try {
     /* v1.5.3: 15 s timeout with a human answer — before this, a blocked
@@ -4859,12 +5018,9 @@ async function notifEnable() {
     else toast(t('notifFail') + ' — ' + m, 'er');
     renderNotifStatus();
   }
-  try { if (btn) btn.disabled = false; if (hbtn) hbtn.disabled = false; } catch (eB9) {}
+  try { if (btn) btn.disabled = false; } catch (eB9) {}
   /* v1.5.3: restore the button label whatever happened */
-  try {
-    if (lbl) lbl.textContent = lbl.dataset.orig || t('notifEnableLbl');
-    if (hlbl) hlbl.textContent = t('notifEnableLbl');
-  } catch (eL9) {}
+  try { if (lbl) lbl.textContent = lbl.dataset.orig || t('notifEnableLbl'); } catch (eL9) {}
 }
 async function notifDisable() {
   try {
@@ -4874,7 +5030,8 @@ async function notifDisable() {
   } catch (e) { /* still flip the local flag */ }
   try { localStorage.setItem(LS_NOTIF_ON, '0'); } catch (e) {}
   try { localStorage.setItem(LS_NOTIF_DIS, '1'); } catch (e7) {}
-  renderNotifStatus();
+  appLog('info', 'notify: turned OFF by the person');
+  await notifRefreshLive();
   toast(t('notifOffToast'), 'ok');
   /* v1.5.1: disarm the phone reminders too */
   try { ttScheduleLocalReminders(); } catch (eL2) {}
@@ -4893,6 +5050,7 @@ async function notifFinishEnable() {
     try { opted = !!(sub && sub.optedIn); subId = (sub && sub.id) || ''; } catch (eP) {}
   }
   try { localStorage.setItem(LS_NOTIF_ON, opted ? '1' : '0'); } catch (e) {}
+  if (opted) { try { localStorage.removeItem(LS_NOTIF_DIS); } catch (eDs) {} }
   if (opted) {
     /* register this teacher on the NotifyUsers sheet (name + OneSignal ID) */
     try {
@@ -4904,7 +5062,7 @@ async function notifFinishEnable() {
     try { notifMyClassesLoad(true); } catch (e4) {}
     notifWatchSubscription();
   }
-  renderNotifStatus();
+  await notifRefreshLive();
   return opted;
 }
 
@@ -4936,6 +5094,7 @@ async function notifHealthCheck() {
   if (!(window.Notification && Notification.permission === 'granted')) return;
   notifHealBusy = true;
   try {
+    try { if (localStorage.getItem(LS_NOTIF_DIS) === '1') { notifHealBusy = false; notifRefreshLive(); return; } } catch (eD) {}
     const OS = await loadOneSignal();
     await notifSyncIdentity();
     const sub = OS.User && OS.User.pushSubscription;
@@ -4959,7 +5118,7 @@ async function notifHealthCheck() {
       notifRegisterSilent();          /* throttled, or instant if the id changed */
       try { notifMyClassesLoad(); } catch (e3) {}
     }
-    renderNotifStatus();
+    await notifRefreshLive();
   } catch (e4) { /* quiet — the Settings card still offers Enable */ }
   finally { notifHealBusy = false; }
 }
@@ -4979,7 +5138,7 @@ async function notifAutoPrompt() {
   if (perm === 'unsupported') return;
   notifAutoBusy = true;
   try {
-    if (perm === 'denied') { notifBlockedDialog(); return; }
+    if (perm === 'denied') { notifBlockedDialogOnce(); return; }
     if (perm === 'granted') {
       const opted = await notifFinishEnable();
       if (opted) appLog('info', 'notify: auto-subscribed on open');
@@ -4993,7 +5152,7 @@ async function notifAutoPrompt() {
         toast(opted ? t('notifOnToast') : t('notifWaitToast'), opted ? 'ok' : 'warn');
       } else {
         renderNotifStatus();
-        if (window.Notification && Notification.permission === 'denied') notifBlockedDialog();
+        if (window.Notification && Notification.permission === 'denied') notifBlockedDialogOnce();
       }
     }
   } catch (e) { /* quiet — the Settings card still offers Enable */ }
@@ -5001,6 +5160,15 @@ async function notifAutoPrompt() {
 }
 /* ── v1.2: in-app dialog with the un-block steps. Shows again on every
  *    open while notifications are denied (the browser cannot re-ask). ── */
+function notifBlockedDialogOnce() {
+  /* the browser can never re-ask, so this dialog used to pop up on EVERY app
+   * open while blocked — now at most once per 24 hours */
+  let last = 0;
+  try { last = Number(localStorage.getItem('rls_blk_shown_v1') || 0); } catch (e) {}
+  if (Date.now() - last < 24 * 3600000) return;
+  try { localStorage.setItem('rls_blk_shown_v1', String(Date.now())); } catch (e2) {}
+  notifBlockedDialog();
+}
 function notifBlockedDialog() {
   if ($('notifBlockedOv')) return;
   const ov = document.createElement('div');
@@ -5125,6 +5293,7 @@ function ttRemGet() {
   return null;
 }
 /* the upcoming classes, built ONLY from the saved timetable (offline) */
+const TT_GRACE = 20 * 60000;   /* a reminder up to 20 min late is still worth showing */
 function ttBuildReminders() {
   const cache = ttCacheGet();
   if (!cache) return [];
@@ -5134,48 +5303,82 @@ function ttBuildReminders() {
   (cache.days || []).forEach((d) => {
     const dayNum = Number(d.dayNum);
     if (isNaN(dayNum)) return;
-    const off = (dayNum - base.getDay() + 7) % 7;   /* real date this week */
-    const day = new Date(base.getTime() + off * 86400000);
+    const off0 = (dayNum - base.getDay() + 7) % 7;
     (d.sessions || []).forEach((s) => {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
       if (!m) return;
-      const ts = day.getTime() + Number(m[1]) * 3600000 + Number(m[2]) * 60000 - TT_REMIND_BEFORE;
-      if (ts <= now + 30000) return;                /* already passed */
-      list.push({
-        ts: ts,
-        time: s.time,
-        subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
-        cls: s['class'] || ''
+      /* this week AND the next two: the list never runs dry after the last
+       * class of the week, and it works for a phone that is not opened for
+       * days. Built with the local-time Date constructor (not +24h maths)
+       * so a daylight-saving change cannot shift a class by an hour. */
+      [0, 7, 14].forEach((extra) => {
+        const cls = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off0 + extra,
+                             Number(m[1]), Number(m[2]), 0, 0);
+        const ts = cls.getTime() - TT_REMIND_BEFORE;
+        if (ts < now - TT_GRACE) return;
+        list.push({
+          ts: ts,
+          time: s.time,
+          subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
+          cls: s['class'] || ''
+        });
       });
     });
   });
-  return list.sort((a, b) => a.ts - b.ts).slice(0, 16);
+  return list.sort((a, b) => a.ts - b.ts).slice(0, 40);
 }
 function ttRemindBody(r) {
   const bits = [r.subject, r.cls, fmtTime12(r.time)].filter(Boolean);
   return bits.join(' · ');
 }
+/* v1.6.0 — THE TICK. Page timers (setTimeout) die when a phone throttles or
+ * freezes the page, and then the reminder vanished. Now one 10-second tick
+ * compares the SAVED list with the clock: whenever the page is awake it fires
+ * anything due (and anything missed in the last 20 min, labelled), exactly
+ * once — a "shown" ledger stops double fires and is shared with the worker. */
+function ttRemTick() {
+  if (!notifIsOn()) return;
+  const rem = ttRemGet();
+  if (!rem || !Array.isArray(rem.list) || !rem.list.length) return;
+  const now = Date.now();
+  const shown = ttRemShownGet();
+  const due = rem.list.filter((r) => r && r.ts <= now && r.ts >= now - TT_GRACE && shown.indexOf(r.ts) === -1);
+  if (!due.length) return;
+  const r = due[due.length - 1];            /* only the most recent one is shown */
+  const late = now - r.ts > 90000;
+  due.forEach((d) => { ttRemShownAdd(d.ts); swPost({ type: 'rem-shown', ts: d.ts }); });
+  try {
+    remFireNow(t('remNotifTitle'), (late ? t('remMissedBody') + ' — ' : '') + ttRemindBody(r), 'rls-class-' + r.ts);
+  } catch (eN) {}
+  appLog('info', 'class reminder fired ' + (late ? 'LATE by ' + Math.round((now - r.ts) / 60000) + ' min' : 'on time') + ': ' + ttRemindBody(r));
+}
+async function ttRegisterPeriodicSync() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg || !reg.periodicSync) return 'unsupported';
+    let st = 'granted';
+    try { const q = await navigator.permissions.query({ name: 'periodic-background-sync' }); st = q.state; } catch (e0) {}
+    if (st !== 'granted') return st;
+    await reg.periodicSync.register('rls-reminders', { minInterval: 15 * 60000 });
+    return 'ok';
+  } catch (e) { return 'error'; }
+}
+let ttPeriodicState = '';
 async function ttScheduleLocalReminders() {
-  /* start clean every time: no double timers, no stale triggers */
   ttRemindTimers.forEach((id) => { try { clearTimeout(id); } catch (eT) {} });
   ttRemindTimers = [];
-  let on = false;
-  try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e0) {}
-  if (!on || !(window.Notification && Notification.permission === 'granted')) {
+  if (!notifIsOn() || !(window.Notification && Notification.permission === 'granted')) {
     ttRemSave([]);
+    swPost({ type: 'rem-sync', list: [] });
     ttRenderRemindLine();
     return;
   }
-  /* v1.5.2: catch-up — if a reminder's time passed while the app was CLOSED
-   * (timers die with the page, triggers die with the browser), show ONE
-   * "missed" note on the next open instead of letting it vanish silently.
-   * 30-minute look-back, most recent only, each shown at most once. */
-  ttCatchUp();
+  /* fire anything due BEFORE the list is rebuilt, so nothing is lost */
+  ttRemTick();
   const items = ttBuildReminders();
   ttRemSave(items);
-  /* channel 1 — service-worker triggers: handed to the browser with an
-   * exact timestamp; they fire even with every tab closed and with no
-   * internet (Chrome desktop / Chromium browsers). */
+  const upcoming = items.filter((r) => r.ts > Date.now() + 5000);
+  /* channel 1 — browser alarm (Notification Triggers, where it exists) */
   if (ttTriggersSupported()) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -5187,18 +5390,16 @@ async function ttScheduleLocalReminders() {
             if (!n.tag || String(n.tag).indexOf('rls-class-') !== 0) return;
             const ts = Number(String(n.tag).slice(10));
             if (isNaN(ts)) { n.close(); return; }
-            /* v1.5.2: do NOT dismiss one that just fired (≤2 min ago) —
-             * clear everything else: still-upcoming ones are re-added
-             * below, older-than-2-min leftovers are cleaned up */
             if (ts <= now + 30000 && now - ts <= 120000) return;
             n.close();
           });
         } catch (eC) {}
-        items.forEach((r) => {
+        upcoming.forEach((r) => {
           try {
             reg.showNotification(t('remNotifTitle'), {
               body: ttRemindBody(r),
               tag: 'rls-class-' + r.ts,
+              icon: '/icon-192.png',
               showTrigger: new TimestampTrigger(r.ts)
             });
           } catch (eS) {}
@@ -5206,20 +5407,21 @@ async function ttScheduleLocalReminders() {
       }
     } catch (e1) {}
   }
-  /* channel 2 — v1.5.2: in-page timers are now armed ALWAYS, not only
-   * where triggers are missing. Where triggers exist the identical tag
-   * ("rls-class-<ts>") makes the platform de-duplicate, so nothing shows
-   * twice; where they don't (Android Chrome, iPhone) these timers ARE
-   * the offline channel. They fire while the app is open, offline OK.
-   * v1.5.3: every fire goes through remFireNow() — notification + in-app
-   * banner + vibration, so the reminder is ALWAYS visible when open. */
-  items.forEach((r) => {
-    ttRemindTimers.push(setTimeout(() => {
-      try { remFireNow(t('remNotifTitle'), ttRemindBody(r), 'rls-class-' + r.ts); } catch (eN) {}
-    }, Math.max(1000, r.ts - Date.now())));
+  /* channel 2 — the service worker keeps its own copy and fires whatever is
+   * due the moment it wakes (push, background sync, app open, notification tap) */
+  swPost({
+    type: 'rem-sync',
+    list: upcoming.map((r) => ({ ts: r.ts, title: t('remNotifTitle'), body: ttRemindBody(r), late: t('remMissedBody') }))
   });
+  /* channel 3 — the page tick (ttRemTick, every 10 s while the app is alive) */
+  /* channel 4 — periodic background sync where the OS grants it */
+  if (!ttPeriodicState) {
+    ttPeriodicState = 'pending';
+    ttRegisterPeriodicSync().then((r) => { ttPeriodicState = r; appLog('info', 'background wake-ups (periodic sync): ' + r); });
+  }
   ttRenderRemindLine();
 }
+setInterval(() => { try { ttRemTick(); } catch (eTk) {} }, 10000);
 /* v1.5.2 — catch-up for reminders that fired while the app was closed */
 const LS_REM_SHOWN = 'rls_pwa_remshown_v1';
 function ttRemShownGet() {
@@ -5231,26 +5433,104 @@ function ttRemShownAdd(ts) {
   a.push(ts);
   try { localStorage.setItem(LS_REM_SHOWN, JSON.stringify(a.slice(-50))); } catch (e) {}
 }
-function ttCatchUp() {
-  const prev = ttRemGet();
-  if (!prev || !Array.isArray(prev.list) || !prev.list.length) return;
-  if (!(window.Notification && Notification.permission === 'granted')) return;
-  const shown = ttRemShownGet();
-  const now = Date.now();
-  const missed = prev.list.filter((r) => r && r.ts <= now - 5000 && r.ts >= now - 30 * 60000 && shown.indexOf(r.ts) === -1);
-  if (!missed.length) return;
-  const r = missed[missed.length - 1];   /* only the most recent one */
-  try { remFireNow(t('remNotifTitle'), t('remMissedBody') + ' — ' + ttRemindBody(r), 'rls-class-' + r.ts); } catch (eN) {}
-  missed.forEach((m) => ttRemShownAdd(m.ts));
-  appLog('info', 'offline reminders: catch-up shown for ' + missed.length + ' missed');
+function ttCatchUp() { ttRemTick(); }   /* kept for older call sites — the tick does the work */
+/* ── v1.6.0 — THE GUARANTEED OFFLINE ALARM: the phone's own calendar.
+ * A website cannot wake a phone at an exact minute (no alarm API), but the
+ * calendar app can — it needs no internet, no browser, no app open. This
+ * builds a standard .ics file from the SAVED timetable: one weekly-repeating
+ * event per class with a built-in alert 10 minutes before. Import it once; it
+ * keeps ringing every week. Re-importing later UPDATES the same events (stable
+ * ids) instead of duplicating them. ── */
+const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+function icsEsc(v) {
+  return String(v || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
+function icsFold(line) {
+  const enc = new TextEncoder();
+  let out = '', cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > 74) { out += cur + '\r\n '; cur = ch; bytes = 1 + b; }
+    else { cur += ch; bytes += b; }
+  }
+  return out + cur;
+}
+function icsStamp(d) {
+  const p = (n) => (n < 10 ? '0' : '') + n;
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + 'T' + p(d.getHours()) + p(d.getMinutes()) + '00';
+}
+function ttBuildIcs() {
+  const cache = ttCacheGet();
+  if (!cache) return '';
+  const now = new Date();
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const mins = TT_REMIND_BEFORE / 60000;
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+               'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes')];
+  let n = 0;
+  (cache.days || []).forEach((d) => {
+    const dayNum = Number(d.dayNum);
+    if (isNaN(dayNum)) return;
+    (d.sessions || []).forEach((s) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
+      if (!m) return;
+      let off = (dayNum - base.getDay() + 7) % 7;
+      let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(m[1]), Number(m[2]), 0, 0);
+      if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(m[1]), Number(m[2]), 0, 0);
+      const end = new Date(start.getTime() + 45 * 60000);
+      const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
+      const cls = s['class'] || '';
+      const title = [subj, cls].filter(Boolean).join(' · ') || 'RLS class';
+      const uid = 'rls-' + String(cache.id || 't').replace(/[^A-Za-z0-9]/g, '') + '-' + dayNum + '-' + String(s.time).replace(':', '') + '-' +
+                  String(cls || subj).replace(/[^A-Za-z0-9\u0600-\u06FF]/g, '') + '@rls-uploader';
+      /* 26 weeks ≈ one term; re-import after a timetable change */
+      [
+        'BEGIN:VEVENT',
+        'UID:' + uid,
+        'DTSTAMP:' + now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
+        'DTSTART:' + icsStamp(start),
+        'DTEND:' + icsStamp(end),
+        'RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[dayNum] + ';COUNT=26',
+        'SUMMARY:' + icsEsc(title),
+        'DESCRIPTION:' + icsEsc(fmtTime12(s.time) + (cls ? ' · ' + cls : '')),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + mins + 'M', 'DESCRIPTION:' + icsEsc(title), 'END:VALARM',
+        'END:VEVENT'
+      ].forEach((l) => out.push(l)); n++;
+    });
+  });
+  out.push('END:VCALENDAR');
+  return n ? out.map(icsFold).join('\r\n') + '\r\n' : '';
+}
+async function ttExportIcs() {
+  const ics = ttBuildIcs();
+  if (!ics) { toast(t('icsNone'), 'warn'); appLog('warn', 'calendar alarms: no saved timetable yet'); return; }
+  const count = (ics.match(/BEGIN:VEVENT/g) || []).length;
+  try {
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const file = new File([blob], 'rls-class-alarms.ics', { type: 'text/calendar' });
+    /* iPhone / iPad: the share sheet is the way into the Calendar app */
+    if (detectIOS() && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); appLog('info', 'calendar alarms: shared ' + count + ' weekly classes'); return; }
+      catch (eSh) { if (eSh && eSh.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'rls-class-alarms.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast(t('icsDone', { n: String(count) }), 'ok');
+    appLog('info', 'calendar alarms: file saved (' + count + ' weekly classes, alert ' + (TT_REMIND_BEFORE / 60000) + ' min before)');
+  } catch (e) {
+    toast(t('icsFail'), 'er');
+    appLog('err', 'calendar alarms failed: ' + (e && e.message));
+  }
+}
+
 function ttRemindText() {
   const rem = ttRemGet();
   const n = rem && rem.list ? rem.list.length : 0;
   if (!n) {
-    let on = false;
-    try { on = localStorage.getItem(LS_NOTIF_ON) === '1'; } catch (e0) {}
-    return on ? t('remNone') : t('remOff');
+    return notifIsOn() ? t('remNone') : t('remOff');
   }
   return t(ttTriggersSupported() ? 'remTrig' : 'remOpen', { n: String(n) });
 }
@@ -5267,7 +5547,9 @@ function ttRenderRemindLine() {
 /* re-arm whenever the app comes back to the foreground (times moved on) */
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
+    try { ttRemTick(); } catch (eV0) {}
     try { ttScheduleLocalReminders(); } catch (eV) {}
+    try { notifRefreshLive(); } catch (eV1) {}
     try { remTestRestore(); } catch (eV2) {}
     /* v1.5.3: the browser drops the wake lock when the app hides —
      * re-request it while a self-test is still pending */
@@ -5999,38 +6281,75 @@ function notifErrHint(msg) {
 async function notifDiag() {
   const box = $('notifDiagOut');
   box.style.display = 'block';
-  const lines = [];
+  box.innerHTML = '<b>' + escapeHtml(t('diagHd')) + '</b><div style="opacity:.75">…</div>';
+  const lines = []; const errs = []; let nOk = 0, nErr = 0;
   const add = (kind, txt) => {
     const mark = kind === 'ok' ? '✓ ' : kind === 'er' ? '✗ ' : '· ';
     const col = kind === 'er' ? ' style="color:#b3261e"' : kind === 'ok' ? '' : ' style="opacity:.75"';
     lines.push('<div' + col + '><b>' + mark + '</b>' + escapeHtml(txt) + '</div>');
+    if (kind === 'ok') nOk++;
+    if (kind === 'er') { nErr++; errs.push(String(txt).slice(0, 90)); }
   };
+  const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms));
+  const isIos = detectIOS();
+  const standalone = isStandaloneLike();
   add(notifSecure() ? 'ok' : 'er', notifSecure() ? t('diagHttpsOk') : t('diagHttpsBad'));
   let perm = 'unsupported';
   try { perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e1) { perm = 'unsupported'; }
+  /* v1.6.0: the permission was never "asked" by Diagnose — so the same
+   * "subscription MISSING — press Allow" line came back forever. Diagnose is
+   * a tap, which is exactly what the browser needs to show the Allow
+   * prompt, so it asks right here when permission has never been decided. */
+  if (perm === 'default' && notifSecure() && !(isIos && !standalone)) {
+    try {
+      const OSx = await Promise.race([loadOneSignal(), timeout(12000)]);
+      await OSx.Notifications.requestPermission();
+    } catch (eAsk) {}
+    try { perm = window.Notification ? Notification.permission : 'unsupported'; } catch (e1b) {}
+    appLog('info', 'diagnose: permission asked from the tap → ' + perm);
+  }
   if (perm === 'granted') add('ok', t('diagPermGranted'));
   else if (perm === 'default') add('na', t('diagPermDefault'));
   else add('er', t('diagPermDenied'));
-  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = navigator.standalone === true ||
-                     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   if (isIos && !standalone) add('er', t('diagIosHint'));
   const tid = notifTeacherId();
   const tidNm = notifVerifiedName();
   add(tid ? 'ok' : 'na', tid ? ('Teacher code: ' + tid + (tidNm ? ' · ' + tidNm : ' · ' + t('tcStatUnver'))) : t('diagNoTid'));
-  const hasSdk = !!(window.OneSignal && window.OneSignal.User);
-  if (!hasSdk) add('er', t('diagSdkNotLoaded'));
-  else {
-    let osid = '';
-    try { osid = String(window.OneSignal.User.onesignalId || ''); } catch (e2) {}
-    if (osid) add('ok', 'OneSignal ID: ' + osid); else add('na', t('diagOsNoId'));
-    let opted = false, subId = '';
+
+  /* ── push subscription: read the REAL browser state, repair if lost ── */
+  let st = await notifRealState();
+  let sdkFailed = false;
+  if (perm !== 'denied' && notifSecure() && !st.osLoaded && !(isIos && !standalone)) {
+    try { await Promise.race([loadOneSignal(), timeout(12000)]); }
+    catch (eL) { sdkFailed = true; add('er', t('diagSdkNotLoaded')); }
+    st = await notifRealState();
+  }
+  let repaired = false;
+  if (perm === 'granted' && st.osLoaded && !st.disabledByUser && (!st.osOpted || !st.osSubId)) {
     try {
-      opted = !!(window.OneSignal.User.pushSubscription && window.OneSignal.User.pushSubscription.optedIn);
-      subId = (window.OneSignal.User.pushSubscription && window.OneSignal.User.pushSubscription.id) || '';
-    } catch (e3) {}
-    add(opted ? 'ok' : 'er', opted ? t('diagSubOk', { id: subId }) : t('diagSubNo'));
+      await notifSyncIdentity();
+      const ps = window.OneSignal.User.pushSubscription;
+      try { if (ps && !ps.optedIn) ps.optIn(); } catch (eO) {}
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        const p2 = window.OneSignal.User.pushSubscription;
+        if (p2 && p2.optedIn && p2.id) break;
+      }
+    } catch (eR) {}
+    st = await notifRealState();
+    repaired = st.osOpted && !!st.osSubId;
+  }
+  if (!st.osLoaded && !sdkFailed && perm !== 'denied') add('na', t('diagSdkNotLoaded'));
+  if (st.osLoaded) add(st.osId ? 'ok' : 'na', st.osId ? ('OneSignal ID: ' + st.osId) : t('diagOsNoId'));
+  if (st.disabledByUser) add('na', t('diagSubOffByUser'));
+  else if (st.osOpted && st.osSubId) {
+    add('ok', repaired ? t('diagSubRepaired') : t('diagSubOk', { id: st.osSubId }));
+  } else if (st.browserSub && perm === 'granted') {
+    add('ok', t('diagSubBrowser', { h: st.endpoint || 'push service' }));
+  } else if (perm === 'default') {
+    add('na', t('diagSubWait'));
+  } else {
+    add('er', t('diagSubNo'));
   }
   try {
     const regs = await navigator.serviceWorker.getRegistrations();
@@ -6038,7 +6357,7 @@ async function notifDiag() {
     add(regs.length ? 'ok' : 'er', t('diagSwOk', { n: String(regs.length), urls: urls.join(', ') || '—' }));
   } catch (e4) { add('er', t('diagSwMissing')); }
   try {
-    const cfg = await notifyGet('action=config');
+    const cfg = await Promise.race([notifyGet('action=config'), timeout(15000)]);
     if (cfg && cfg.ok) {
       add('ok', t('diagBackendOk', { v: cfg.version || '?', app: cfg.appIdSet ? '✓' : '✗', rk: cfg.restKeySet ? '✓' : '✗' }));
       if (!cfg.restKeySet) add('er', t('diagNoRestKey'));
@@ -6046,10 +6365,9 @@ async function notifDiag() {
       add('er', notifErrHint((cfg && cfg.error) || 'bad response'));
     }
   } catch (e5) { add('er', t('diagBackendErr', { e: (e5 && e5.message) || 'network error' })); }
-  /* v1.2.1: prove the FULL chain on the server — NotifyUsers row saved,
-   * OneSignal ID stored, which alias the reminders use, timetable link. */
+  /* v1.2.1: prove the FULL chain on the server */
   try {
-    const wr = await notifyGet('action=whoami&id=' + encodeURIComponent(tid) + '&name=' + encodeURIComponent(notifCurrentName()));
+    const wr = await Promise.race([notifyGet('action=whoami&id=' + encodeURIComponent(tid) + '&name=' + encodeURIComponent(notifCurrentName())), timeout(15000)]);
     if (wr && wr.ok) {
       if (!wr.found) add('er', t('diagSheetNone'));
       else {
@@ -6062,10 +6380,23 @@ async function notifDiag() {
       }
     }
   } catch (e7) { add('er', t('diagSheetErr', { e: (e7 && e7.message) || 'network error' })); }
-  let flag = 'OFF';
-  try { flag = localStorage.getItem(LS_NOTIF_ON) === '1' ? 'ON' : 'OFF'; } catch (e6) {}
-  add('na', t('diagLocalOn') + ': ' + flag + (flag === 'OFF' ? ' — ' + t('diagSwitchHint') : ''));
+  /* ── offline reminders (the phone side) ── */
+  try { await ttScheduleLocalReminders(); } catch (eT0) {}
+  const rem = ttRemGet();
+  const upc = rem && rem.list ? rem.list.filter((r) => r.ts > Date.now()) : [];
+  if (upc.length) {
+    const nx = upc[0];
+    add('ok', t('diagRemArmed', { n: String(upc.length), x: diagFmtTime(nx.ts).slice(0, 11) + ' · ' + ttRemindBody(nx) }));
+  } else {
+    add(ttCacheGet() ? 'na' : 'er', t(ttCacheGet() ? 'diagRemNoneUp' : 'diagRemNoCache'));
+  }
+  add('na', t('diagPeriodic', { s: ttPeriodicState || (('periodicSync' in ServiceWorkerRegistration.prototype) ? 'ready' : 'not supported on this browser') }));
+  add('na', t('diagCal'));
+  add(notifIsOn() ? 'ok' : 'na', t('diagLocalOn') + ': ' + (notifIsOn() ? 'ON' : 'OFF') + (notifIsOn() ? '' : ' — ' + t('diagSwitchHint')));
   box.innerHTML = '<b>' + escapeHtml(t('diagHd')) + '</b>' + lines.join('');
+  appLog(nErr ? 'warn' : 'info', 'diagnose: ' + nOk + ' ✓ / ' + nErr + ' problem(s)' + (errs.length ? ' — ' + errs.join(' | ') : '') + (repaired ? ' · subscription repaired' : ''));
+  await notifRefreshLive();
+  renderDiagLog();
 }
 async function notifTest() {
   const btn = $('notifTest');
@@ -6096,9 +6427,8 @@ function notifApplyTexts() {
   $('notifHd').textContent = t('notifHd');
   $('notifEnableLbl').textContent = t('notifEnableLbl');
   $('notifDisableLbl').textContent = t('notifDisableLbl');
-  /* v1.5.1: the home-screen card mirrors the same labels */
-  try { $('notifHomeEnableLbl').textContent = t('notifEnableLbl'); } catch (eH1) {}
-  try { $('notifHomeDisableLbl').textContent = t('notifDisableLbl'); } catch (eH2) {}
+  try { $('icsHd').textContent = t('icsHd'); $('icsNote').textContent = t('icsNote'); $('icsLbl').textContent = t('icsLbl'); } catch (eIcs) {}
+  try { $('diagRefreshLbl').textContent = t('diagRefreshLbl'); } catch (eDr) {}
   $('notifTestLbl').textContent = t('notifTestLbl');
   $('notifDiagLbl').textContent = t('notifDiagLbl');
   $('notifAdminLbl').textContent = t('notifAdminLbl');
@@ -6328,11 +6658,7 @@ function notifAdminToggle() {
 }
 $('notifEnable').addEventListener('click', notifEnable);
 $('notifDisable').addEventListener('click', notifDisable);
-/* v1.5.1: the home-screen card buttons do the exact same thing */
-try {
-  $('notifHomeEnable').addEventListener('click', notifEnable);
-  $('notifHomeDisable').addEventListener('click', notifDisable);
-} catch (eH3) {}
+$('icsBtn').addEventListener('click', () => { try { ttExportIcs(); } catch (eIc) {} });
 $('notifTest').addEventListener('click', notifTest);
 $('notifDiagBtn').addEventListener('click', notifDiag);
 $('notifAdminBtn').addEventListener('click', notifAdminToggle);
@@ -6868,6 +7194,16 @@ $('uploadBtn').addEventListener('click', async () => {
    * v1.2.1: notifHealthCheck() runs FIRST and repairs a lost push
    * subscription on every open (permission already granted -> silent). */
   setTimeout(() => { notifHealthCheck(); notifAutoPrompt(); }, 1200);
+  setTimeout(() => { swLogDrain().then(renderDiagLog); notifRefreshLive(); }, 800);
+  /* v1.6.0: one line per session about the state that matters for reminders */
+  setTimeout(async () => {
+    try {
+      const s2 = await notifRealState();
+      const rem = ttRemGet();
+      appLog('info', 'state: permission=' + s2.perm + ' · push-sub=' + (s2.browserSub ? 'yes' : 'no') + ' · onesignal=' + (s2.osOpted ? 'opted-in' : 'not opted-in') +
+        ' · reminders armed=' + (rem && rem.list ? rem.list.filter((r) => r.ts > Date.now()).length : 0));
+    } catch (eSt) {}
+  }, 4000);
 
   /* load config from GAS */
   try {

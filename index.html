@@ -85,7 +85,8 @@
     display:inline-flex;align-items:center;justify-content:center;color:#fff;
     box-shadow:0 2px 8px rgba(94,139,255,.35);
   }
-  .logo-mark .ic{width:17px;height:17px}
+  .logo-mark{background:none;box-shadow:none;overflow:hidden}
+  .logo-mark img{width:100%;height:100%;display:block;border-radius:inherit}
   .hd .sub{font-size:12.5px;color:var(--t1);margin-top:2px;font-weight:450}
   .hd .folder{
     display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--bl);
@@ -552,6 +553,9 @@
     justify-content:center;flex-shrink:0;transition:.15s}
   #setCloseTop:active{transform:scale(.92);background:var(--b3)}
   /* ── v1.5.1: home-screen notification card — always visible, one tap ── */
+  .alarm-box{margin-top:12px;padding:12px 13px;border:1px solid var(--bd2);border-radius:14px;background:var(--b2)}
+  .alarm-hd{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;color:var(--t0)}
+  .alarm-hd .ic{width:16px;height:16px;color:var(--bl)}
   .ncard{margin-top:10px;border:1px solid var(--bd);border-radius:14px;background:var(--b1);padding:12px 13px}
   .ncard .nstat{padding:0;border:none;background:transparent;border-radius:0}
   .ncard .nstat-h{color:var(--t2)}
@@ -893,8 +897,7 @@
     .hd h1{font-size:24px}
     .hd .sub{font-size:14px}
     .hd .logo-mark{width:38px;height:38px;border-radius:11px}
-    .hd .logo-mark .ic{width:20px;height:20px}
-    .icon-btn{width:44px;height:44px}
+      .icon-btn{width:44px;height:44px}
     .icon-btn .ic{width:20px;height:20px}
     .icon-btn.pair-btn{width:auto;height:44px;padding:0 16px;font-size:14.5px}
     .icon-btn.pair-btn .ic{width:18px;height:18px}
@@ -1097,7 +1100,7 @@
   <header class="hd">
     <div class="hd-top">
       <div class="hd-titles">
-        <h1 id="hTitle"><span class="logo-mark"><svg class="ic"><use href="#i-upload"/></svg></span>RLS Uploader</h1>
+        <h1 id="hTitle"><span class="logo-mark"><img src="/icon.svg" alt="" width="32" height="32" decoding="async"></span>RLS Uploader</h1>
         <div class="sub" id="hSub">Send files to the school Drive folders</div>
         <span class="folder" id="folderName">Loading…</span>
       </div>
@@ -1162,16 +1165,6 @@
         <span class="pt"><span id="mySchedLbl">My schedule</span><small class="ps" id="mySchedSub">This week's classes</small></span>
         <svg class="ic ext"><use href="#i-clock"/></svg>
       </button>
-
-      <!-- v1.5.1: notifications on the HOME screen — status + enable/disable, no settings needed -->
-      <div class="ncard focus-hide" id="notifCard">
-        <div id="notifHomeStatus" style="display:block"></div>
-        <div class="ncard-actions">
-          <button class="btn2 primary" id="notifHomeEnable" type="button"><svg class="ic"><use href="#i-bell"/></svg> <span id="notifHomeEnableLbl">Enable notifications</span></button>
-          <button class="btn2" id="notifHomeDisable" type="button" style="display:none"><svg class="ic"><use href="#i-x"/></svg> <span id="notifHomeDisableLbl">Turn off</span></button>
-        </div>
-        <div class="ncard-rem" id="notifRemindLine" style="display:none"></div>
-      </div>
 
       <p class="lbl focus-hide" id="step1Lbl"><span class="step-tag">1</span>Choose where to upload</p>
 
@@ -1445,7 +1438,7 @@
 
       <div class="set-card">
         <div class="set-hd"><svg class="ic"><use href="#i-bell"/></svg><span id="notifHd">Notifications</span></div>
-        <div class="test-out" id="notifStatus" style="display:block"></div>
+        <div class="test-out" id="notifStatus" style="display:none"></div>
         <label class="nf-lbl" id="notifIdLbl" style="margin-top:8px">Teacher code</label>
         <input type="text" id="notifTeacherId" placeholder="e.g. T-1023" autocomplete="off" spellcheck="false" dir="ltr">
         <div class="set-note" id="notifIdNote">Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.</div>
@@ -1528,6 +1521,12 @@
           <button class="btn2" id="myClRefresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="myClRefreshLbl">Refresh</span></button>
           <button class="btn2" id="myClTestBtn" type="button"><svg class="ic"><use href="#i-flask"/></svg> <span id="myClTestLbl">Test my class reminder</span></button>
         </div>
+        <!-- v1.6.0: the guaranteed offline alarm — the phone's own calendar -->
+        <div class="alarm-box" id="icsBox">
+          <div class="alarm-hd"><svg class="ic"><use href="#i-clock"/></svg><span id="icsHd">Guaranteed phone alarm</span></div>
+          <div class="set-note" id="icsNote" style="margin-top:4px"></div>
+          <button class="btn2 primary" id="icsBtn" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-download"/></svg> <span id="icsLbl">Add class alarms to my phone calendar</span></button>
+        </div>
         <div class="set-note" id="myClNote">Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.</div>
       </div>
 
@@ -1551,6 +1550,7 @@
         <pre id="diagLog" dir="ltr"></pre>
         <div class="set-actions" style="margin-top:8px">
           <button class="btn2" id="diagClear" type="button"><svg class="ic"><use href="#i-trash"/></svg> <span id="diagClearLbl">Clear</span></button>
+          <button class="btn2" id="diagRefresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="diagRefreshLbl">Refresh</span></button>
           <button class="btn2" id="diagCopy" type="button"><svg class="ic"><use href="#i-save"/></svg> <span id="diagCopyLbl">Copy</span></button>
         </div>
         <div class="set-note" id="diagNote">Every step is recorded here: server checks, uploads, moves, errors. If something "doesn't work", copy this log and read the last lines.</div>
@@ -1606,6 +1606,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=48"></script>
+<script src="/app.js?v=49"></script>
 </body>
 </html>

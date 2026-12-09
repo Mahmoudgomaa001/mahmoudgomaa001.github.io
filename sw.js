@@ -7,7 +7,7 @@
 
 const SHARE_DB_NAME = 'watodrive-share-db';   // same DB as previous version -> pending shares survive updates
 const SHARE_STORE   = 'pending-files';
-const CACHE_NAME    = 'rls-pwa-shell-v49';
+const CACHE_NAME    = 'rls-pwa-shell-v50';
 
 /* v1.1: OneSignal web-push handler lives INSIDE our service worker (one worker
  * for the whole origin scope). IMPORTANT: this must be OneSignalSDK.sw.js
@@ -75,6 +75,117 @@ async function saveSharedLink(text) {
   });
 }
 
+
+/* ───────── v1.6.0 — RELIABLE REMINDER ENGINE (service-worker side) ─────────
+ * A web app has no real alarm clock, so the worker keeps its OWN copy of the
+ * upcoming reminders in IndexedDB and fires anything that is due the moment
+ * it gets a chance to run: a push from the school server, a periodic
+ * background sync, the app opening, or a notification tap. Nothing here
+ * needs internet. Every event is written to a small log the page merges
+ * into Settings → Diagnostics. */
+const STATE_DB = 'rls-sw-state';
+function stateDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(STATE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('kv'))  db.createObjectStore('kv');
+      if (!db.objectStoreNames.contains('log')) db.createObjectStore('log', { autoIncrement: true });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function kvGet(key) {
+  try {
+    const db = await stateDB();
+    return await new Promise((res) => {
+      const r = db.transaction('kv').objectStore('kv').get(key);
+      r.onsuccess = () => res(r.result); r.onerror = () => res(undefined);
+    });
+  } catch (e) { return undefined; }
+}
+async function kvSet(key, val) {
+  try {
+    const db = await stateDB();
+    await new Promise((res) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(val, key);
+      tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
+    });
+  } catch (e) {}
+}
+async function swLog(kind, msg) {
+  try {
+    const db = await stateDB();
+    await new Promise((res) => {
+      const tx = db.transaction('log', 'readwrite');
+      const st = tx.objectStore('log');
+      st.add({ ts: Date.now(), k: kind, m: 'sw: ' + String(msg).slice(0, 240) });
+      /* keep the worker log tiny — the page drains it on every open */
+      const c = st.count();
+      c.onsuccess = () => { if (c.result > 80) { const cur = st.openCursor(); cur.onsuccess = () => { if (cur.result) cur.result.delete(); }; } };
+      tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
+    });
+  } catch (e) {}
+}
+/* page → worker: the list of upcoming reminders [{ts,title,body,late}] */
+async function swCheckDue(why) {
+  const list = (await kvGet('rem')) || [];
+  const shown = (await kvGet('shown')) || [];
+  const now = Date.now();
+  const due = list.filter((r) => r && r.ts <= now && r.ts >= now - 30 * 60000 && shown.indexOf(r.ts) === -1);
+  if (!due.length) return 0;
+  /* only the most recent due reminder is shown; the older ones are marked done */
+  const r = due[due.length - 1];
+  try {
+    await self.registration.showNotification(r.title || 'Class reminder', {
+      body: (now - r.ts > 90000 && r.late ? r.late + ' — ' : '') + (r.body || ''),
+      tag: 'rls-class-' + r.ts,
+      renotify: false,
+      requireInteraction: false,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      vibrate: [280, 120, 280]
+    });
+    await swLog('info', 'reminder shown by worker (' + why + ') ts=' + r.ts + ' late=' + Math.round((now - r.ts) / 1000) + 's');
+  } catch (e) { await swLog('err', 'showNotification failed: ' + (e && e.message)); }
+  due.forEach((d) => shown.push(d.ts));
+  await kvSet('shown', shown.slice(-100));
+  return due.length;
+}
+self.addEventListener('message', (event) => {
+  const d = event.data || {};
+  if (d.type === 'rem-sync') {
+    event.waitUntil((async () => {
+      /* keep entries that are already due but not yet shown, so a worker
+       * wake-up can still catch them; drop everything else that is old */
+      const prev = (await kvGet('rem')) || [];
+      const now = Date.now();
+      const keep = prev.filter((r) => r && r.ts <= now && r.ts >= now - 30 * 60000);
+      const next = (d.list || []).concat(keep.filter((k) => !(d.list || []).some((n) => n.ts === k.ts)));
+      await kvSet('rem', next);
+      await swLog('info', 'timetable synced: ' + (d.list || []).length + ' upcoming reminder(s)');
+      await swCheckDue('sync');
+    })());
+  } else if (d.type === 'rem-shown') {
+    event.waitUntil((async () => {
+      const shown = (await kvGet('shown')) || [];
+      if (shown.indexOf(d.ts) === -1) shown.push(d.ts);
+      await kvSet('shown', shown.slice(-100));
+    })());
+  }
+});
+/* wake-ups: any of these gives the worker a moment to run */
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'rls-reminders') event.waitUntil(swLog('info', 'periodic sync wake-up').then(() => swCheckDue('periodicsync')));
+});
+self.addEventListener('push', (event) => {
+  /* OneSignal's own push handler runs too — this only adds the due-check */
+  event.waitUntil(swCheckDue('push'));
+});
+self.addEventListener('activate', (event) => { event.waitUntil(swLog('info', 'service worker activated (' + CACHE_NAME + ')')); });
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -102,6 +213,7 @@ self.addEventListener('notificationclick', (event) => {
   if (tag.indexOf('rls-class-') !== 0 && tag.indexOf('rls-test') !== 0) return;
   event.notification.close();
   event.waitUntil((async () => {
+    await swLog('info', 'notification tapped (' + tag + ')');
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) {
       try { if (new URL(c.url).origin === self.location.origin) { await c.focus(); return; } } catch (eU) {}
@@ -142,6 +254,7 @@ self.addEventListener('fetch', (event) => {
 
   // ── Navigations: network first, offline fallback to cached shell ──
   if (req.mode === 'navigate') {
+    event.waitUntil(swCheckDue('open'));
     event.respondWith(
       fetch(req)
         .then((res) => {
