@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.5.2';
+const APP_VERSION   = '1.5.3';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -563,6 +563,25 @@ const T = {
     remTestNotifBody: 'It works! This phone fires its own reminders even without internet.',
     remDualNote: 'Two channels team up: the school server pushes reminders over the internet (OneSignal), and this phone fires its own offline reminders from the saved timetable — so reminders arrive with or without internet.',
     remMissedBody: 'Missed class reminder',
+    /* v1.5.3 — guaranteed-visible fire + capability line */
+    remTestEvenHidden: 'When it fires you get ALL of: the notification (if the OS allows), a big alarm banner inside the app, a vibration and a chime — so you always see something.',
+    capsThis: 'This device:',
+    capsTrig: 'browser alarm — fires offline, app closed OK',
+    capsTimer: 'in-app timer — fires offline while the app is open (keep the screen on for the test)',
+    capsPush: 'server push — fires when online, even app closed',
+    capsNone: 'This browser cannot show notifications at all — allow notifications or install the app first.',
+    capsIosTab: 'iPhone: install the app first — tap for the steps',
+    /* v1.5.3 — iPhone install dialog */
+    iosInstTitle: 'Install on iPhone / iPad',
+    iosInstWhy: 'iOS shows no “Install” button and blocks notifications inside a normal Safari tab. The fix takes 30 seconds — add the app to the Home Screen, then everything (notifications, offline reminders, the test) works inside the installed app (iOS 16.4 or newer):',
+    iosInstS1: 'Open this site in Safari: rlsschools.github.io (not in the Chrome or Gmail in-app browser).',
+    iosInstS2: 'Tap the Share button — the square with the arrow pointing UP, in Safari’s bottom toolbar.',
+    iosInstS3: 'Scroll down the share sheet and tap “Add to Home Screen”.',
+    iosInstS4: 'Tap “Add”. The RLS icon now sits on your Home Screen like a real app.',
+    iosInstS5: 'Always open the app from THAT icon. Inside it: Settings → Enable notifications. Done — reminders now work.',
+    /* v1.5.3 — enable flow feedback */
+    notifEnabling: 'Enabling…',
+    notifOsTimeout: 'OneSignal did not load within 15 s — check the internet (or the school Wi-Fi blocking cdn.onesignal.com), then press Enable again.',
     /* v1.5 — bulletproof download toasts */
     dlSaved: 'Saved: {n} — check your Downloads',
     dlStarted: 'Downloading: {n} — opened in a new tab so it saves for sure',
@@ -1037,6 +1056,25 @@ const T = {
     remTestNotifBody: 'تعمل! هذا الهاتف يُطلق تذكيراته بنفسه حتى بدون إنترنت.',
     remDualNote: 'قناتان تعملان معًا: خادم المدرسة يرسل التذكيرات عبر الإنترنت (OneSignal)، وهذا الهاتف يُطلق تذكيراته المحلية من الجدول المحفوظ — فتصل التذكيرات بالإنترنت أو بدونه.',
     remMissedBody: 'تذكير حصة فات',
+    /* v1.5.3 — إطلاق مضمون الظهور + سطر إمكانات الجهاز */
+    remTestEvenHidden: 'عندما يظهر التنبيه ستحصل على كل شيء معًا: الإشعار نفسه (إن سمح النظام)، شريط تنبيه كبير داخل التطبيق، اهتزاز، ونغمة — فلا يمكن ألا ترى شيئًا.',
+    capsThis: 'هذا الجهاز:',
+    capsTrig: 'منبّه المتصفح — يعمل بدون إنترنت ومع التطبيق مغلقًا',
+    capsTimer: 'مؤقّت داخل التطبيق — يعمل بدون إنترنت أثناء فتح التطبيق (اترك الشاشة تعمل أثناء التجربة)',
+    capsPush: 'إشعار الخادم — يعمل عند وجود الإنترنت حتى مع التطبيق مغلقًا',
+    capsNone: 'هذا المتصفح لا يستطيع إظهار الإشعارات إطلاقًا — اسمح بالإشعارات أو ثبّت التطبيق أولاً.',
+    capsIosTab: 'آيفون: ثبّت التطبيق أولاً — اضغط لعرض الخطوات',
+    /* v1.5.3 — خطوات تثبيت الآيفون */
+    iosInstTitle: 'التثبيت على آيفون / آيباد',
+    iosInstWhy: 'iOS لا يعرض زر «تثبيت» ويمنع الإشعارات داخل تبويب سفاري العادي. الحل يأخذ 30 ثانية — أضف التطبيق إلى الشاشة الرئيسية، ويعمل كل شيء (الإشعارات، التذكيرات دون إنترنت، التجربة) داخل التطبيق المثبّت (iOS 16.4 أو أحدث):',
+    iosInstS1: 'افتح الموقع في سفاري: rlsschools.github.io (وليس من متصفح كروم أو Gmail المدمج).',
+    iosInstS2: 'اضغط زر المشاركة — المربع مع السهم لأعلى في شريط سفاري السفلي.',
+    iosInstS3: 'انزل للأسفل في قائمة المشاركة واضغط «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).',
+    iosInstS4: 'اضغط «إضافة» (Add). ستظهر أيقونة RLS على الشاشة الرئيسية مثل أي تطبيق.',
+    iosInstS5: 'افتح التطبيق دائمًا من تلك الأيقونة. من داخله: الإعدادات → تشغيل الإشعارات. انتهى — التذكيرات ستعمل.',
+    /* v1.5.3 — تغذية راجعة أثناء التشغيل */
+    notifEnabling: 'جارٍ التشغيل…',
+    notifOsTimeout: 'لم يُحمَّل OneSignal خلال 15 ثانية — تحقق من الإنترنت (أو أن شبكة المدرسة تحجب cdn.onesignal.com) ثم اضغط «تشغيل الإشعارات» مرة أخرى.',
     /* v1.5 — رسائل التنزيل المضمون */
     dlSaved: 'تم الحفظ: {n} — تحقق من مجلد التنزيلات',
     dlStarted: 'جارٍ التنزيل: {n} — فُتحت في تبويب جديد لضمان الحفظ',
@@ -4772,14 +4810,32 @@ function renderNotifStatus() {
   try { ttRenderRemindLine(); } catch (eR1) {}
 }
 async function notifEnable() {
+  /* v1.5.3: iPhone / iPad — a normal Safari tab can never receive push
+   * (iOS only allows notifications inside an installed Home-Screen web
+   * app, iOS 16.4+). Instead of running a flow that silently "does
+   * nothing", show the exact install steps right away. */
+  if (detectIOS() && !isStandaloneLike()) { iosInstallDialog(); return; }
   /* v1.3: no teacher code on this phone yet → ask for it ONCE; the rest
    * of the enable flow continues by itself right after it is saved. */
   if (!notifTeacherId()) { teacherCodeDialog(() => notifEnable()); return; }
   const btn = $('notifEnable');
   const hbtn = $('notifHomeEnable');
+  const lbl = $('notifEnableLbl');
+  const hlbl = $('notifHomeEnableLbl');
   try { if (btn) btn.disabled = true; if (hbtn) hbtn.disabled = true; } catch (eB0) {}
+  /* v1.5.3: visible progress — the buttons say what is happening instead
+   * of looking dead while OneSignal loads on a slow connection */
   try {
-    const OS = await loadOneSignal();
+    if (lbl) { lbl.dataset.orig = lbl.textContent; lbl.textContent = t('notifEnabling'); }
+    if (hlbl) hlbl.textContent = t('notifEnabling');
+  } catch (eL0) {}
+  try {
+    /* v1.5.3: 15 s timeout with a human answer — before this, a blocked
+     * CDN left the button spinning forever with zero feedback */
+    const OS = await Promise.race([
+      loadOneSignal(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('ONESIGNAL_TIMEOUT')), 15000))
+    ]);
     if (OS.Notifications && OS.Notifications.permission === false) {
       if (window.Notification && Notification.permission === 'denied') {
         throw new Error('BLOCKED_IN_BROWSER');
@@ -4799,10 +4855,16 @@ async function notifEnable() {
   } catch (e) {
     const m = e && e.message ? e.message : String(e || '');
     if (m === 'BLOCKED_IN_BROWSER') { toast(t('notifBlockedHow'), 'er'); notifBlockedDialog(); }
+    else if (m === 'ONESIGNAL_TIMEOUT') toast(t('notifOsTimeout'), 'er');
     else toast(t('notifFail') + ' — ' + m, 'er');
     renderNotifStatus();
   }
   try { if (btn) btn.disabled = false; if (hbtn) hbtn.disabled = false; } catch (eB9) {}
+  /* v1.5.3: restore the button label whatever happened */
+  try {
+    if (lbl) lbl.textContent = lbl.dataset.orig || t('notifEnableLbl');
+    if (hlbl) hlbl.textContent = t('notifEnableLbl');
+  } catch (eL9) {}
 }
 async function notifDisable() {
   try {
@@ -4953,6 +5015,35 @@ function notifBlockedDialog() {
   ov.appendChild(card);
   document.body.appendChild(ov);
   $('notifBlkOk').addEventListener('click', () => ov.remove());
+  ov.addEventListener('click', (e2) => { if (e2.target === ov) ov.remove(); });
+}
+/* ── v1.5.3: iPhone / iPad INSTALL dialog — iOS has NO "Install app"
+ * button and never fires the PWA prompt; the only way in is Safari's
+ * "Add to Home Screen". Shown from: the Enable button on iOS Safari
+ * tabs, the capability line in the offline-reminder test, and the
+ * "Install on iPhone" pill on the home screen. ── */
+function iosInstallDialog() {
+  if ($('iosInstallOv')) return;
+  const ov = document.createElement('div');
+  ov.id = 'iosInstallOv';
+  ov.className = 'dlg-ov';
+  const card = document.createElement('div');
+  card.className = 'dlg-card';
+  const step = (n, s) => '<li><span class="ios-n">' + n + '</span><span>' + s + '</span></li>';
+  card.innerHTML =
+    '<div class="dlg-title">' + ico('download') + ' ' + escapeHtml(t('iosInstTitle')) + '</div>' +
+    '<div class="dlg-body" style="margin-top:8px">' + escapeHtml(t('iosInstWhy')) + '</div>' +
+    '<ol class="ios-steps">' +
+      step(1, escapeHtml(t('iosInstS1'))) +
+      step(2, escapeHtml(t('iosInstS2'))) +
+      step(3, escapeHtml(t('iosInstS3'))) +
+      step(4, escapeHtml(t('iosInstS4'))) +
+      step(5, escapeHtml(t('iosInstS5'))) +
+    '</ol>' +
+    '<button id="iosInstOk" class="btn2 primary" type="button" style="margin-top:12px;width:100%">' + escapeHtml(t('dlgOk')) + '</button>';
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  $('iosInstOk').addEventListener('click', () => ov.remove());
   ov.addEventListener('click', (e2) => { if (e2.target === ov) ov.remove(); });
 }
 /* ── v1.2: my classes — the teacher's weekly timetable from the school,
@@ -5119,11 +5210,12 @@ async function ttScheduleLocalReminders() {
    * where triggers are missing. Where triggers exist the identical tag
    * ("rls-class-<ts>") makes the platform de-duplicate, so nothing shows
    * twice; where they don't (Android Chrome, iPhone) these timers ARE
-   * the offline channel. They fire while the app is open, offline OK. */
+   * the offline channel. They fire while the app is open, offline OK.
+   * v1.5.3: every fire goes through remFireNow() — notification + in-app
+   * banner + vibration, so the reminder is ALWAYS visible when open. */
   items.forEach((r) => {
     ttRemindTimers.push(setTimeout(() => {
-      try { new Notification(t('remNotifTitle'), { body: ttRemindBody(r), tag: 'rls-class-' + r.ts }); }
-      catch (eN) {}
+      try { remFireNow(t('remNotifTitle'), ttRemindBody(r), 'rls-class-' + r.ts); } catch (eN) {}
     }, Math.max(1000, r.ts - Date.now())));
   });
   ttRenderRemindLine();
@@ -5148,7 +5240,7 @@ function ttCatchUp() {
   const missed = prev.list.filter((r) => r && r.ts <= now - 5000 && r.ts >= now - 30 * 60000 && shown.indexOf(r.ts) === -1);
   if (!missed.length) return;
   const r = missed[missed.length - 1];   /* only the most recent one */
-  try { new Notification(t('remNotifTitle'), { body: t('remMissedBody') + ' — ' + ttRemindBody(r), tag: 'rls-class-' + r.ts }); } catch (eN) {}
+  try { remFireNow(t('remNotifTitle'), t('remMissedBody') + ' — ' + ttRemindBody(r), 'rls-class-' + r.ts); } catch (eN) {}
   missed.forEach((m) => ttRemShownAdd(m.ts));
   appLog('info', 'offline reminders: catch-up shown for ' + missed.length + ' missed');
 }
@@ -5177,6 +5269,9 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     try { ttScheduleLocalReminders(); } catch (eV) {}
     try { remTestRestore(); } catch (eV2) {}
+    /* v1.5.3: the browser drops the wake lock when the app hides —
+     * re-request it while a self-test is still pending */
+    try { const rt = remTestGet(); if (rt && rt.ts > Date.now()) remWakeOn(); } catch (eV3) {}
   }
 });
 /* v1.5.2: keep BOTH channels armed without user help — re-arm when the
@@ -5189,6 +5284,105 @@ window.addEventListener('online', () => {
 setInterval(() => {
   try { ttScheduleLocalReminders(); } catch (eI1) {}
 }, 10 * 60000);
+
+/* ── v1.5.3 — GUARANTEED-VISIBLE REMINDER FIRE ────────────────────────
+ * The old timer only called `new Notification()` and silently gave up on
+ * any device where the constructor is missing or the OS swallowed it
+ * (iPhone Safari tabs, frozen Android tabs, permission edge cases) — that
+ * is the "nothing happens" the user saw. Now every fire goes through
+ * remFireNow(), which escalates through THREE layers:
+ *   1. page-level Notification (all normal browsers),
+ *   2. service-worker showNotification (installed iOS web app, Android
+ *      edge cases — the SW path works wherever a registration exists),
+ *   3. ALWAYS: an in-app alarm banner + vibration (+ chime for the test)
+ *      — something the user physically SEES even when the OS delivered
+ *      nothing. */
+let remAudioCtx = null;
+function remAudioUnlock() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!remAudioCtx) remAudioCtx = new AC();
+    if (remAudioCtx.state === 'suspended') remAudioCtx.resume().catch(() => {});
+  } catch (eA) {}
+}
+function remBeep() {
+  try {
+    remAudioUnlock();
+    if (!remAudioCtx) return;
+    const t0 = remAudioCtx.currentTime;
+    [[880, 0], [1175, 0.3]].forEach((p) => {
+      const o = remAudioCtx.createOscillator();
+      const g = remAudioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = p[0];
+      g.gain.setValueAtTime(0.0001, t0 + p[1]);
+      g.gain.exponentialRampToValueAtTime(0.25, t0 + p[1] + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + p[1] + 0.3);
+      o.connect(g); g.connect(remAudioCtx.destination);
+      o.start(t0 + p[1]); o.stop(t0 + p[1] + 0.34);
+    });
+  } catch (eB) {}
+}
+function remBuzz(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms || [280, 120, 280]); } catch (eV) {}
+}
+function remBanner(title, body) {
+  let box = $('remBannerBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'remBannerBox';
+    box.addEventListener('click', () => box.classList.remove('show'));
+    document.body.appendChild(box);
+  }
+  box.innerHTML =
+    '<div class="rb"><div class="rb-t">' + escapeHtml(title) + '</div>' +
+    '<div class="rb-b">' + escapeHtml(body) + '</div></div>';
+  box.classList.add('show');
+  clearTimeout(box._t);
+  box._t = setTimeout(() => box.classList.remove('show'), 12000);
+}
+async function remFireNow(title, body, tag, opts) {
+  opts = opts || {};
+  let shown = 'none';
+  /* layer 1 — page-level notification */
+  try {
+    if (window.Notification && Notification.permission === 'granted') {
+      new Notification(title, { body: body, tag: tag });
+      shown = 'page';
+    }
+  } catch (eN) {}
+  /* layer 2 — service-worker notification (constructor missing / threw) */
+  if (shown === 'none' && 'serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.showNotification(title, { body: body, tag: tag });
+        shown = 'sw';
+      }
+    } catch (eS) {}
+  }
+  /* layer 3 — in-app banner + vibration: ALWAYS happens while the app is open */
+  remBanner(title, body);
+  remBuzz();
+  if (opts.beep) remBeep();
+  try { appLog('info', 'reminder fire: ' + shown + ' + banner (' + tag + ')'); } catch (eL) {}
+  return shown;
+}
+/* screen wake lock while the TEST is pending — a screen-off phone freezes
+ * page timers, so keeping the screen on makes the short test reliable */
+let remWakeLock = null;
+async function remWakeOn() {
+  try {
+    if (navigator.wakeLock && navigator.wakeLock.request && !remWakeLock) {
+      remWakeLock = await navigator.wakeLock.request('screen').catch(() => null);
+    }
+  } catch (eW) {}
+}
+function remWakeOff() {
+  try { if (remWakeLock && remWakeLock.release) remWakeLock.release(); } catch (eW) {}
+  remWakeLock = null;
+}
 
 /* ── v1.5.2 — OFFLINE REMINDER SELF-TEST (Settings → Notifications) ────
  * Proves that THIS phone can fire its own reminders, using exactly the
@@ -5261,7 +5455,8 @@ function remTestRender() {
   let html;
   if (remTestFireTs > Date.now()) {
     html = t('remTestArmed', { t: escapeHtml(at), s: escapeHtml(remTestFmtIn(Math.max(0, Math.ceil((remTestFireTs - Date.now()) / 1000)))) }) +
-           '<div class="set-note" style="margin-top:5px">' + escapeHtml(t(trig ? 'remTestChanTrig' : 'remTestChanTimer')) + '</div>';
+           '<div class="set-note" style="margin-top:5px">' + escapeHtml(t(trig ? 'remTestChanTrig' : 'remTestChanTimer')) + '</div>' +
+           '<div class="set-note" style="margin-top:3px;opacity:.85">' + escapeHtml(t('remTestEvenHidden')) + '</div>';
   } else {
     html = t('remTestFired', { t: escapeHtml(at) });
   }
@@ -5278,6 +5473,10 @@ function remTestTickStart() {
   }, 1000);
 }
 async function remTestArm() {
+  /* v1.5.3: iPhone/iPad in a normal Safari tab can NEVER show local
+   * notifications — the app must be installed to the Home Screen first.
+   * Opening the install steps is far more useful than a dead test. */
+  if (detectIOS() && !isStandaloneLike()) { iosInstallDialog(); return; }
   if (!(window.Notification && Notification.permission === 'granted')) {
     toast(t('remTestNeedPerm'), 'warn');
     return;
@@ -5305,11 +5504,18 @@ async function remTestArm() {
     }
   } catch (e1) {}
   /* channel 2 — page timer as well: identical tag → de-duplicated where
-   * the trigger also fired; it IS the channel on Android / iPhone */
+   * the trigger also fired; it IS the channel on Android / iPhone.
+   * v1.5.3: fires through remFireNow (notification + banner + vibration
+   * + chime), so the test is ALWAYS visible even when the OS swallowed
+   * the notification — “nothing happens” is no longer possible while
+   * the app is open. */
+  remAudioUnlock();                       /* unlock the chime inside this tap */
+  remWakeOn();                            /* keep the screen on until it fires */
   remTestTimerIds.forEach((id) => { try { clearTimeout(id); } catch (eT) {} });
   remTestTimerIds = [
     setTimeout(() => {
-      try { new Notification(t('remTestNotifTitle'), { body: t('remTestNotifBody'), tag: REM_TEST_TAG }); } catch (eN) {}
+      try { remFireNow(t('remTestNotifTitle'), t('remTestNotifBody'), REM_TEST_TAG, { beep: true }); } catch (eN) {}
+      remWakeOff();
       remTestRender();
     }, Math.max(1000, ts - Date.now()))
   ];
@@ -5324,6 +5530,7 @@ function remTestCancel() {
   if (remTestTickId) { clearInterval(remTestTickId); remTestTickId = null; }
   remTestClearStorage();
   remTestFireTs = 0;
+  remWakeOff();
   try {
     navigator.serviceWorker.getRegistration().then((reg) => {
       if (!reg) return;
@@ -5347,7 +5554,8 @@ function remTestRestore() {
      * page timer must be re-created because the page was reloaded */
     remTestTimerIds = [
       setTimeout(() => {
-        try { new Notification(t('remTestNotifTitle'), { body: t('remTestNotifBody'), tag: REM_TEST_TAG }); } catch (eN) {}
+        try { remFireNow(t('remTestNotifTitle'), t('remTestNotifBody'), REM_TEST_TAG, { beep: true }); } catch (eN) {}
+        remWakeOff();
         remTestRender();
       }, Math.max(1000, rem.ts - Date.now()))
     ];
@@ -5356,6 +5564,42 @@ function remTestRestore() {
     remTestClearStorage();
   }
   remTestRender();
+}
+/* v1.5.3: what can THIS device actually do? Rendered under the test chips
+ * so “nothing happens” is never a mystery — the line says exactly why. */
+function isStandaloneLike() {
+  return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+function remCapsRender() {
+  const box = $('remTestCaps');
+  if (!box) return;
+  const ios = detectIOS();
+  const standalone = isStandaloneLike();
+  const notif = !!(window.Notification);
+  const trig = ttTriggersSupported();
+  const sw = 'serviceWorker' in navigator;
+  let html = '';
+  if (ios && !standalone) {
+    /* Safari tab on iPhone/iPad: the platform blocks everything — the
+     * ONLY fix is installing the app; make the line a tappable button */
+    html = '<button class="chip" id="remCapsIosBtn" type="button">' + ico('alert') + escapeHtml(t('capsIosTab')) + '</button>';
+    box.innerHTML = html;
+    box.style.display = 'block';
+    const b = $('remCapsIosBtn');
+    if (b) b.addEventListener('click', iosInstallDialog);
+    return;
+  }
+  if (!notif && !trig) {
+    html = escapeHtml(t('capsNone'));
+  } else {
+    const bits = [];
+    if (trig) bits.push(t('capsTrig'));
+    else bits.push(t('capsTimer'));
+    if (sw) bits.push(t('capsPush'));
+    html = '<b>' + escapeHtml(t('capsThis')) + '</b> ' + bits.map(escapeHtml).join(' · ');
+  }
+  box.innerHTML = html;
+  box.style.display = 'block';
 }
 $('remTestBtn').addEventListener('click', () => { try { remTestArm(); } catch (eB1) {} });
 $('remTestCancel').addEventListener('click', () => { try { remTestCancel(); } catch (eB2) {} });
@@ -5376,15 +5620,22 @@ function myScheduleHtml(days, opts) {
   opts = opts || {};
   const todayNum = new Date().getDay();
   const names = TT_DAY_NAMES[LANG === 'ar' ? 'ar' : 'en'];
-  /* Sunday that starts the CURRENT school week → real dates per day */
-  const ws = new Date();
-  ws.setDate(ws.getDate() - ws.getDay()); ws.setHours(0, 0, 0, 0);
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-  const ordered = days.slice().sort((a, b) => (a.dayNum === todayNum ? -1 : b.dayNum === todayNum ? 1 : a.dayNum - b.dayNum));
+  /* v1.5.3: order days by their NEXT OCCURRENCE from today — today first,
+   * then tomorrow, then the following days of the school week. The old
+   * comparator sorted by raw day number, so on a Wednesday the list ran
+   * Wed → Sun → Mon → Tue → Thu (jumping to Sunday right after today).
+   * Now it runs Wed → Thu → Sun → Mon → Tue — a real calendar sequence. */
+  const dayOff = (d) => (((Number(d.dayNum) || 0) - todayNum) + 7) % 7;
+  const ordered = days.slice().sort((a, b) => dayOff(a) - dayOff(b));
   const out = ordered.map((d) => {
     const dayNum = Number(d.dayNum) || 0;
     const isToday = dayNum === todayNum;
-    const dt = new Date(ws.getTime() + dayNum * 86400000);
+    /* date label = the NEXT occurrence of that weekday (matches the order
+     * above and the reminder arming logic): today → today, Thursday →
+     * tomorrow, Sunday → NEXT week's Sunday when today is Wednesday */
+    const base0 = new Date(); base0.setHours(0, 0, 0, 0);
+    const dt = new Date(base0.getTime() + dayOff(d) * 86400000);
     const ddate = dt.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' });
     const sessions = (d.sessions || []).slice().sort((a, b) => _ttMin(a.time) - _ttMin(b.time));
     /* today: mark the class happening NOW and the NEXT one to start */
@@ -5863,6 +6114,7 @@ function notifApplyTexts() {
   try { $('remTestCancelLbl').textContent = t('remTestCancelLbl'); } catch (eRT3) {}
   try { $('remDualNote').textContent = t('remDualNote'); } catch (eRT4) {}
   try { remTestChipsRender(); remTestRestore(); } catch (eRT5) {}
+  try { remCapsRender(); } catch (eRT6) {}
   $('notifIdLbl').textContent = t('notifIdLbl');
   $('notifIdNote').textContent = t('notifIdNote');
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
@@ -6578,6 +6830,21 @@ $('uploadBtn').addEventListener('click', async () => {
       if (isStandalone()) pill.style.display = 'none';
     }
   }
+
+  /* v1.5.3: iOS has NO install prompt and never fires beforeinstallprompt —
+   * the only door is Safari's "Add to Home Screen". So iPhone/iPad users
+   * get their own always-visible pill that opens the step-by-step dialog. */
+  try {
+    if (detectIOS() && !isStandaloneLike()) {
+      const ip = $('iosInstallPill');
+      if (ip) {
+        ip.style.display = 'flex';
+        ip.addEventListener('click', iosInstallDialog);
+      }
+      /* and the capability line under the offline test explains why */
+      setTimeout(() => { try { remCapsRender(); } catch (eRC) {} }, 3300);
+    }
+  } catch (eIOS) {}
 
   /* pick up files shared from Android (share target) */
   await pickupSharedFiles();
