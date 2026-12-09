@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.5.1';
+const APP_VERSION   = '1.5.2';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -525,7 +525,7 @@ const T = {
     myClNeedName: 'Type your name in Settings first.',
     myClNeedId: 'Add your teacher code first — open the portal from the app or press Enable notifications; it is asked once and saved.',
     myClNone: 'No classes found for this ID — make sure it matches the Teacher sheet at school.',
-    myClTestLbl: 'Test my class reminder',
+    myClTestLbl: 'Test my class reminder (school server)',
     myClTestSent: 'TEST reminder sent — check your phone',
     mySchedLbl: 'My schedule',
     mySchedSub: 'This week’s classes',
@@ -543,11 +543,26 @@ const T = {
     notifStateHttp: 'Preview mode — no push here',
     /* v1.5.1 — settings top bar + phone-side offline reminders */
     setTopTitle: 'Settings',
-    remTrig: '{n} class reminder(s) armed on this phone — they fire at class time even offline, even with the app closed (while the browser is on)',
-    remOpen: '{n} class reminder(s) armed — they fire while the app is open on this phone, even with no internet',
+    remTrig: '{n} class reminder(s) armed on this phone — they fire at class time even offline, even with the app closed (while the browser is on). The school server also pushes them when the internet is on — two channels, one reminder',
+    remOpen: '{n} class reminder(s) armed — they fire while the app is open on this phone, even with no internet. The school server also pushes them when the internet is on — two channels, one reminder',
     remOff: 'Phone reminders are off — press Enable and they are armed from your saved timetable',
     remNone: 'No upcoming classes left to arm right now',
     remNotifTitle: 'Class reminder',
+    /* v1.5.2 — offline reminder self-test + dual channel */
+    remTestHd: 'Test the offline reminder',
+    remTestInLbl: 'Fire after',
+    remTestLbl: 'Arm test reminder',
+    remTestCancelLbl: 'Cancel test',
+    remTestArmed: '<b>Test armed ✓</b> — the notification fires at {t} (in {s}).',
+    remTestChanTrig: 'Channel: browser alarm — fires even offline, even with the app closed (as long as the browser is on).',
+    remTestChanTimer: 'Channel: in-app timer — fires even offline while the app is open on this phone.',
+    remTestFired: '<b>Fired at {t} ✓</b> — if a notification appeared just now, offline reminders work on this phone. No internet was used.',
+    remTestNeedPerm: 'Turn notifications on first (press “Enable notifications”), then arm the test.',
+    remTestArmedToast: 'Test armed — the notification pops in {s}',
+    remTestNotifTitle: 'Test — offline reminder',
+    remTestNotifBody: 'It works! This phone fires its own reminders even without internet.',
+    remDualNote: 'Two channels team up: the school server pushes reminders over the internet (OneSignal), and this phone fires its own offline reminders from the saved timetable — so reminders arrive with or without internet.',
+    remMissedBody: 'Missed class reminder',
     /* v1.5 — bulletproof download toasts */
     dlSaved: 'Saved: {n} — check your Downloads',
     dlStarted: 'Downloading: {n} — opened in a new tab so it saves for sure',
@@ -984,7 +999,7 @@ const T = {
     myClNeedName: 'اكتب اسمك في الإعدادات أولاً.',
     myClNeedId: 'أضف كود المعلم أولاً — افتح البوابة من التطبيق أو اضغط «تشغيل الإشعارات»؛ سيُطلب مرة واحدة ويُحفظ.',
     myClNone: 'لا توجد حصص لهذا المعرّف — تأكد أنه يطابق المعرّف في شيت المدرسة.',
-    myClTestLbl: 'تجربة تنبيه الحصة',
+    myClTestLbl: 'تجربة تنبيه الحصة (من خادم المدرسة)',
     myClTestSent: 'تم إرسال تنبيه تجريبي — تحقق من هاتفك',
     mySchedLbl: 'جدولي',
     mySchedSub: 'حصص هذا الأسبوع',
@@ -1002,11 +1017,26 @@ const T = {
     notifStateHttp: 'وضع المعاينة — لا إشعارات هنا',
     /* v1.5.1 — شريط الإعدادات + تذكيرات الهاتف دون إنترنت */
     setTopTitle: 'الإعدادات',
-    remTrig: '{n} تذكير حصة مُبرمَج على هذا الهاتف — يصل وقت الحصة حتى بدون إنترنت وحتى لو كان التطبيق مغلقًا (طالما المتصفح شغّال)',
-    remOpen: '{n} تذكير حصة مُبرمَج — يصل أثناء فتح التطبيق على هذا الهاتف، حتى بدون إنترنت',
+    remTrig: '{n} تذكير حصة مُبرمَج على هذا الهاتف — يصل وقت الحصة حتى بدون إنترنت وحتى لو كان التطبيق مغلقًا (طالما المتصفح شغّال). وعند وجود الإنترنت يصل التذكير أيضًا من خادم المدرسة — قناتان وتذكير واحد',
+    remOpen: '{n} تذكير حصة مُبرمَج — يصل أثناء فتح التطبيق على هذا الهاتف حتى بدون إنترنت. وعند وجود الإنترنت يصل التذكير أيضًا من خادم المدرسة — قناتان وتذكير واحد',
     remOff: 'تذكيرات الهاتف مغلقة — اضغط «تشغيل الإشعارات» وستُبرمَج من جدولك المحفوظ',
     remNone: 'لا توجد حصص قادمة لبرمجة تذكيراتها الآن',
     remNotifTitle: 'تذكير بحصة',
+    /* v1.5.2 — تجربة التذكير دون إنترنت + القناة المزدوجة */
+    remTestHd: 'تجربة التذكير دون إنترنت',
+    remTestInLbl: 'يظهر التنبيه بعد',
+    remTestLbl: 'تشغيل التنبيه التجريبي',
+    remTestCancelLbl: 'إلغاء التجربة',
+    remTestArmed: '<b>التجربة مُبرمَجة ✓</b> — يظهر الإشعار الساعة {t} (بعد {s}).',
+    remTestChanTrig: 'القناة: منبّه المتصفح — يظهر بدون إنترنت وحتى مع التطبيق مغلقًا (طالما المتصفح شغّال).',
+    remTestChanTimer: 'القناة: مؤقّت داخل التطبيق — يظهر بدون إنترنت أثناء فتح التطبيق على هذا الهاتف.',
+    remTestFired: '<b>ظهر الإشعار الساعة {t} ✓</b> — إن ظهرت رسالة الإشعار الآن فتذكيرات هذا الهاتف تعمل حتى بدون إنترنت، ولم يُستخدم النت أصلًا.',
+    remTestNeedPerm: 'شغّل الإشعارات أولاً (اضغط «تشغيل الإشعارات») ثم شغّل التجربة.',
+    remTestArmedToast: 'التجربة مُبرمَجة — يظهر الإشعار بعد {s}',
+    remTestNotifTitle: 'تجربة — تذكير دون إنترنت',
+    remTestNotifBody: 'تعمل! هذا الهاتف يُطلق تذكيراته بنفسه حتى بدون إنترنت.',
+    remDualNote: 'قناتان تعملان معًا: خادم المدرسة يرسل التذكيرات عبر الإنترنت (OneSignal)، وهذا الهاتف يُطلق تذكيراته المحلية من الجدول المحفوظ — فتصل التذكيرات بالإنترنت أو بدونه.',
+    remMissedBody: 'تذكير حصة فات',
     /* v1.5 — رسائل التنزيل المضمون */
     dlSaved: 'تم الحفظ: {n} — تحقق من مجلد التنزيلات',
     dlStarted: 'جارٍ التنزيل: {n} — فُتحت في تبويب جديد لضمان الحفظ',
@@ -5045,16 +5075,33 @@ async function ttScheduleLocalReminders() {
     ttRenderRemindLine();
     return;
   }
+  /* v1.5.2: catch-up — if a reminder's time passed while the app was CLOSED
+   * (timers die with the page, triggers die with the browser), show ONE
+   * "missed" note on the next open instead of letting it vanish silently.
+   * 30-minute look-back, most recent only, each shown at most once. */
+  ttCatchUp();
   const items = ttBuildReminders();
   ttRemSave(items);
-  /* 1) service-worker triggers — survive closed tabs (where supported) */
+  /* channel 1 — service-worker triggers: handed to the browser with an
+   * exact timestamp; they fire even with every tab closed and with no
+   * internet (Chrome desktop / Chromium browsers). */
   if (ttTriggersSupported()) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
         try {
           const old = await reg.getNotifications({ includeTriggered: true });
-          old.forEach((n) => { if (n.tag && String(n.tag).indexOf('rls-class-') === 0) n.close(); });
+          const now = Date.now();
+          old.forEach((n) => {
+            if (!n.tag || String(n.tag).indexOf('rls-class-') !== 0) return;
+            const ts = Number(String(n.tag).slice(10));
+            if (isNaN(ts)) { n.close(); return; }
+            /* v1.5.2: do NOT dismiss one that just fired (≤2 min ago) —
+             * clear everything else: still-upcoming ones are re-added
+             * below, older-than-2-min leftovers are cleaned up */
+            if (ts <= now + 30000 && now - ts <= 120000) return;
+            n.close();
+          });
         } catch (eC) {}
         items.forEach((r) => {
           try {
@@ -5067,16 +5114,43 @@ async function ttScheduleLocalReminders() {
         });
       }
     } catch (e1) {}
-  } else {
-    /* 2) in-page timers — fire while the app is open, offline OK */
-    items.forEach((r) => {
-      ttRemindTimers.push(setTimeout(() => {
-        try { new Notification(t('remNotifTitle'), { body: ttRemindBody(r), tag: 'rls-class-' + r.ts }); }
-        catch (eN) {}
-      }, Math.max(1000, r.ts - Date.now())));
-    });
   }
+  /* channel 2 — v1.5.2: in-page timers are now armed ALWAYS, not only
+   * where triggers are missing. Where triggers exist the identical tag
+   * ("rls-class-<ts>") makes the platform de-duplicate, so nothing shows
+   * twice; where they don't (Android Chrome, iPhone) these timers ARE
+   * the offline channel. They fire while the app is open, offline OK. */
+  items.forEach((r) => {
+    ttRemindTimers.push(setTimeout(() => {
+      try { new Notification(t('remNotifTitle'), { body: ttRemindBody(r), tag: 'rls-class-' + r.ts }); }
+      catch (eN) {}
+    }, Math.max(1000, r.ts - Date.now())));
+  });
   ttRenderRemindLine();
+}
+/* v1.5.2 — catch-up for reminders that fired while the app was closed */
+const LS_REM_SHOWN = 'rls_pwa_remshown_v1';
+function ttRemShownGet() {
+  try { const v = JSON.parse(localStorage.getItem(LS_REM_SHOWN) || '[]'); return Array.isArray(v) ? v : []; }
+  catch (e) { return []; }
+}
+function ttRemShownAdd(ts) {
+  const a = ttRemShownGet();
+  a.push(ts);
+  try { localStorage.setItem(LS_REM_SHOWN, JSON.stringify(a.slice(-50))); } catch (e) {}
+}
+function ttCatchUp() {
+  const prev = ttRemGet();
+  if (!prev || !Array.isArray(prev.list) || !prev.list.length) return;
+  if (!(window.Notification && Notification.permission === 'granted')) return;
+  const shown = ttRemShownGet();
+  const now = Date.now();
+  const missed = prev.list.filter((r) => r && r.ts <= now - 5000 && r.ts >= now - 30 * 60000 && shown.indexOf(r.ts) === -1);
+  if (!missed.length) return;
+  const r = missed[missed.length - 1];   /* only the most recent one */
+  try { new Notification(t('remNotifTitle'), { body: t('remMissedBody') + ' — ' + ttRemindBody(r), tag: 'rls-class-' + r.ts }); } catch (eN) {}
+  missed.forEach((m) => ttRemShownAdd(m.ts));
+  appLog('info', 'offline reminders: catch-up shown for ' + missed.length + ' missed');
 }
 function ttRemindText() {
   const rem = ttRemGet();
@@ -5100,8 +5174,191 @@ function ttRenderRemindLine() {
 }
 /* re-arm whenever the app comes back to the foreground (times moved on) */
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { try { ttScheduleLocalReminders(); } catch (eV) {} }
+  if (!document.hidden) {
+    try { ttScheduleLocalReminders(); } catch (eV) {}
+    try { remTestRestore(); } catch (eV2) {}
+  }
 });
+/* v1.5.2: keep BOTH channels armed without user help — re-arm when the
+ * internet comes back (OneSignal may need a fresh identity sync) and
+ * every 10 minutes while the app is open (crossed midnight, timetable
+ * edited, timers throttled by the OS…). All local work, no network. */
+window.addEventListener('online', () => {
+  try { ttScheduleLocalReminders(); } catch (eO1) {}
+});
+setInterval(() => {
+  try { ttScheduleLocalReminders(); } catch (eI1) {}
+}, 10 * 60000);
+
+/* ── v1.5.2 — OFFLINE REMINDER SELF-TEST (Settings → Notifications) ────
+ * Proves that THIS phone can fire its own reminders, using exactly the
+ * same two channels the real class reminders use:
+ *   • TimestampTrigger in the service worker (where supported) — exact
+ *     timing, fires even with every tab closed and with no internet;
+ *   • in-page timer — fires while the app is open, even offline.
+ * Pick a delay (15 s … 5 min), arm it, and a live countdown shows when
+ * it should appear; when the time passes the line flips to
+ * “Fired ✓ — did the notification appear?”. Nothing here touches the
+ * network: the school server plays no part, so the test proves the
+ * OFFLINE half of the dual-channel reminder system. */
+const LS_REM_TEST = 'rls_pwa_testrem_v1';
+const REM_TEST_TAG = 'rls-test';
+const REM_TEST_DELAYS = [[15, '15 s'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']];
+let remTestDelaySec = 30;
+let remTestFireTs = 0;
+let remTestTimerIds = [];
+let remTestTickId = null;
+
+function remTestGet() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_REM_TEST) || 'null');
+    if (v && Number(v.ts) > 0) return v;
+  } catch (e) {}
+  return null;
+}
+function remTestSave(ts) {
+  try { localStorage.setItem(LS_REM_TEST, JSON.stringify({ ts: ts })); } catch (e) {}
+}
+function remTestClearStorage() {
+  try { localStorage.removeItem(LS_REM_TEST); } catch (e) {}
+}
+function remTestFmtIn(s) {
+  if (s >= 60) {
+    const m = Math.floor(s / 60), r = s % 60;
+    return r ? m + ' min ' + r + ' s' : m + ' min';
+  }
+  return s + ' s';
+}
+function remTestHhmmss(ts) {
+  return new Date(ts).toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+function remTestChipsRender() {
+  const box = $('remTestChips');
+  if (!box) return;
+  box.innerHTML = REM_TEST_DELAYS.map((d) =>
+    '<button class="chip' + (remTestDelaySec === d[0] ? ' on' : '') + '" data-sec="' + d[0] + '" type="button" dir="ltr">' +
+    escapeHtml(d[1]) + '</button>'
+  ).join('');
+  box.querySelectorAll('.chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      remTestDelaySec = Number(b.dataset.sec) || 30;
+      remTestChipsRender();
+    });
+  });
+}
+/* paints the countdown / result line under the buttons; state comes from
+ * the stored fire time (survives reloads — no fake “it works”) */
+function remTestRender() {
+  const box = $('remTestOut');
+  const cancel = $('remTestCancel');
+  if (!box) return;
+  const rem = remTestGet();
+  remTestFireTs = rem ? rem.ts : 0;
+  if (cancel) cancel.style.display = (rem && remTestFireTs > Date.now()) ? '' : 'none';
+  if (!rem) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const trig = ttTriggersSupported();
+  const at = remTestHhmmss(rem.ts);
+  let html;
+  if (remTestFireTs > Date.now()) {
+    html = t('remTestArmed', { t: escapeHtml(at), s: escapeHtml(remTestFmtIn(Math.max(0, Math.ceil((remTestFireTs - Date.now()) / 1000)))) }) +
+           '<div class="set-note" style="margin-top:5px">' + escapeHtml(t(trig ? 'remTestChanTrig' : 'remTestChanTimer')) + '</div>';
+  } else {
+    html = t('remTestFired', { t: escapeHtml(at) });
+  }
+  box.innerHTML = html;
+  box.style.display = 'block';
+}
+function remTestTickStart() {
+  if (remTestTickId) { clearInterval(remTestTickId); remTestTickId = null; }
+  remTestTickId = setInterval(() => {
+    const rem = remTestGet();
+    if (!rem) { clearInterval(remTestTickId); remTestTickId = null; return; }
+    if (rem.ts > Date.now()) remTestRender();
+    else { clearInterval(remTestTickId); remTestTickId = null; remTestRender(); }
+  }, 1000);
+}
+async function remTestArm() {
+  if (!(window.Notification && Notification.permission === 'granted')) {
+    toast(t('remTestNeedPerm'), 'warn');
+    return;
+  }
+  const ts = Date.now() + remTestDelaySec * 1000;
+  remTestSave(ts);
+  remTestFireTs = ts;
+  let chan = 'timer';
+  /* channel 1 — SW trigger: exact, survives closed tabs, offline OK */
+  try {
+    if (ttTriggersSupported()) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        try {
+          const old = await reg.getNotifications({ includeTriggered: true });
+          old.forEach((n) => { if (n.tag === REM_TEST_TAG) n.close(); });
+        } catch (eC) {}
+        reg.showNotification(t('remTestNotifTitle'), {
+          body: t('remTestNotifBody'),
+          tag: REM_TEST_TAG,
+          showTrigger: new TimestampTrigger(ts)
+        });
+        chan = 'trigger';
+      }
+    }
+  } catch (e1) {}
+  /* channel 2 — page timer as well: identical tag → de-duplicated where
+   * the trigger also fired; it IS the channel on Android / iPhone */
+  remTestTimerIds.forEach((id) => { try { clearTimeout(id); } catch (eT) {} });
+  remTestTimerIds = [
+    setTimeout(() => {
+      try { new Notification(t('remTestNotifTitle'), { body: t('remTestNotifBody'), tag: REM_TEST_TAG }); } catch (eN) {}
+      remTestRender();
+    }, Math.max(1000, ts - Date.now()))
+  ];
+  remTestRender();
+  remTestTickStart();
+  toast(t('remTestArmedToast', { s: remTestFmtIn(remTestDelaySec) }), 'ok');
+  appLog('info', 'offline-reminder test armed +' + remTestDelaySec + ' s · channel=' + chan);
+}
+function remTestCancel() {
+  remTestTimerIds.forEach((id) => { try { clearTimeout(id); } catch (eT) {} });
+  remTestTimerIds = [];
+  if (remTestTickId) { clearInterval(remTestTickId); remTestTickId = null; }
+  remTestClearStorage();
+  remTestFireTs = 0;
+  try {
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      if (!reg) return;
+      reg.getNotifications({ includeTriggered: true }).then((ns) => {
+        ns.forEach((n) => { if (n.tag === REM_TEST_TAG) n.close(); });
+      }).catch(() => {});
+    }).catch(() => {});
+  } catch (eS) {}
+  remTestRender();
+}
+/* reload / re-open: a pending test keeps counting, a past one shows the
+ * result — the test NEVER silently pretends it fired */
+function remTestRestore() {
+  const rem = remTestGet();
+  remTestTimerIds.forEach((id) => { try { clearTimeout(id); } catch (eT) {} });
+  remTestTimerIds = [];
+  if (!rem) { remTestRender(); return; }
+  remTestFireTs = rem.ts;
+  if (rem.ts > Date.now() + 500) {
+    /* still pending: the SW trigger (if any) survived on its own; the
+     * page timer must be re-created because the page was reloaded */
+    remTestTimerIds = [
+      setTimeout(() => {
+        try { new Notification(t('remTestNotifTitle'), { body: t('remTestNotifBody'), tag: REM_TEST_TAG }); } catch (eN) {}
+        remTestRender();
+      }, Math.max(1000, rem.ts - Date.now()))
+    ];
+    remTestTickStart();
+  } else if (rem.ts < Date.now() - 24 * 3600000) {
+    remTestClearStorage();
+  }
+  remTestRender();
+}
+$('remTestBtn').addEventListener('click', () => { try { remTestArm(); } catch (eB1) {} });
+$('remTestCancel').addEventListener('click', () => { try { remTestCancel(); } catch (eB2) {} });
 function _ttMin(v) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim());
   return m ? (Number(m[1]) * 60 + Number(m[2])) : -1;
@@ -5599,6 +5856,13 @@ function notifApplyTexts() {
   $('myClRefreshLbl').textContent = t('myClRefresh');
   $('myClTestLbl').textContent = t('myClTestLbl');
   $('myClNote').textContent = t('myClNote');
+  /* v1.5.2: offline-reminder self-test labels + state line + dual-channel note */
+  try { $('remTestHd').textContent = t('remTestHd'); } catch (eRT0) {}
+  try { $('remTestInLbl').textContent = t('remTestInLbl'); } catch (eRT1) {}
+  try { $('remTestLbl').textContent = t('remTestLbl'); } catch (eRT2) {}
+  try { $('remTestCancelLbl').textContent = t('remTestCancelLbl'); } catch (eRT3) {}
+  try { $('remDualNote').textContent = t('remDualNote'); } catch (eRT4) {}
+  try { remTestChipsRender(); remTestRestore(); } catch (eRT5) {}
   $('notifIdLbl').textContent = t('notifIdLbl');
   $('notifIdNote').textContent = t('notifIdNote');
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
@@ -6279,6 +6543,9 @@ $('uploadBtn').addEventListener('click', async () => {
   /* v1.5.1: arm the offline class reminders from the SAVED timetable —
      slightly delayed so OneSignal and the service worker settle first */
   setTimeout(() => { try { ttScheduleLocalReminders(); } catch (eRR) {} }, 3000);
+  /* v1.5.2: render the offline-reminder test chips + restore any pending
+     or finished self-test from a previous visit */
+  setTimeout(() => { try { remTestChipsRender(); remTestRestore(); } catch (eRT) {} }, 3200);
 
   /* ── PWA install pill: captures the native install prompt. Once the app is
      installed, every QR scan / link opens straight in the app (standalone). ── */

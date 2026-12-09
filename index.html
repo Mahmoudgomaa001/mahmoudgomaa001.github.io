@@ -1427,6 +1427,22 @@
         <div class="test-out" id="notifDiagOut" style="display:none"></div>
         <div class="set-note" id="notifNote">Get session reminders and school announcements here — even when the app is closed. iPhone: install the app to the Home screen first, then enable.</div>
 
+        <!-- v1.5.2: offline-reminder self-test — pick a delay, arm a REAL
+             notification through the same two channels the class reminders
+             use (SW trigger + in-app timer), watch the countdown, confirm it
+             fired. Proves the offline half of the dual-channel system. -->
+        <div id="remTestBox" style="margin-top:12px">
+          <label class="nf-lbl" id="remTestHd">Test the offline reminder</label>
+          <label class="nf-lbl" id="remTestInLbl" style="margin-top:8px">Fire after</label>
+          <div class="chips" id="remTestChips"></div>
+          <div class="set-actions" style="margin-top:8px">
+            <button class="btn2 primary" id="remTestBtn" type="button"><svg class="ic"><use href="#i-flask"/></svg> <span id="remTestLbl">Arm test reminder</span></button>
+            <button class="btn2" id="remTestCancel" type="button" style="display:none"><svg class="ic"><use href="#i-x"/></svg> <span id="remTestCancelLbl">Cancel test</span></button>
+          </div>
+          <div class="test-out" id="remTestOut" style="display:none"></div>
+          <div class="set-note" id="remDualNote">Two channels team up: the school server pushes reminders over the internet (OneSignal), and this phone fires its own offline reminders from the saved timetable — so reminders arrive with or without internet.</div>
+        </div>
+
         <button class="btn2" id="notifAdminBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-lock"/></svg> <span id="notifAdminLbl">Admin — send & schedule</span></button>
         <!-- v1.4.3: the full message manager — a page served by the Apps
              Script backend itself (<gas-url>?view=manager): add / edit /
@@ -1557,6 +1573,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=46"></script>
+<script src="/app.js?v=47"></script>
 </body>
 </html>

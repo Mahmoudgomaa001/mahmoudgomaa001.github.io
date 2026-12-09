@@ -7,7 +7,7 @@
 
 const SHARE_DB_NAME = 'watodrive-share-db';   // same DB as previous version -> pending shares survive updates
 const SHARE_STORE   = 'pending-files';
-const CACHE_NAME    = 'rls-pwa-shell-v47';
+const CACHE_NAME    = 'rls-pwa-shell-v48';
 
 /* v1.1: OneSignal web-push handler lives INSIDE our service worker (one worker
  * for the whole origin scope). IMPORTANT: this must be OneSignalSDK.sw.js
@@ -90,6 +90,24 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+/* v1.5.2: OUR notifications — offline class reminders (tag "rls-class-*")
+ * and the Settings self-test (tag "rls-test") — open/focus the app when
+ * tapped. OneSignal's imported SDK handles its own push notifications and
+ * ignores ours, and we ignore its: early-return on any tag that is not
+ * one of ours. */
+self.addEventListener('notificationclick', (event) => {
+  const tag = String((event.notification && event.notification.tag) || '');
+  if (tag.indexOf('rls-class-') !== 0 && tag.indexOf('rls-test') !== 0) return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      try { if (new URL(c.url).origin === self.location.origin) { await c.focus(); return; } } catch (eU) {}
+    }
+    await self.clients.openWindow('/');
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
