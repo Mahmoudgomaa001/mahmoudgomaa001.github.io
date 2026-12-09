@@ -825,6 +825,18 @@
   @media (max-width:380px){.ms-grid{grid-template-columns:1fr 1fr}.ms-chip .sb{font-size:11px}}
   .ms-foot{display:flex;gap:8px;margin-top:10px;flex-shrink:0}
 
+  /* ── v1.7.0: Google Calendar modal — one clear row per class + Add ── */
+  .gc-count{font-size:12px;font-weight:700;color:var(--t0);margin:8px 0 4px}
+  .gc-row{display:flex;align-items:center;gap:8px;background:var(--b1);border:1px solid var(--bd);
+    border-radius:10px;padding:7px 9px;margin-top:5px}
+  .gc-row .gc-when{font-size:11px;font-weight:700;color:var(--bl);white-space:nowrap;flex-shrink:0;min-width:74px}
+  .gc-row .gc-sb{font-size:12.5px;font-weight:600;color:var(--t0);min-width:0;flex:1;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gc-row .gc-sb .cl{font-style:normal;font-size:10.5px;font-weight:600;color:var(--t2)}
+  .gc-row .gc-add{flex-shrink:0;padding:6px 14px;font-size:12.5px;min-height:0;text-decoration:none}
+  .gc-or{font-size:12px;font-weight:700;color:var(--t1);margin:12px 0 6px;text-align:center}
+  [dir="rtl"] .gc-row .gc-add{text-decoration:none}
+
   /* ── v1.5: CLEAR timetable view — big rows, real dates, now/next marks ──
      Replaces the tiny 3-column chips: one clear row per class with a big
      time column, the subject in bold, a class chip, and Today-first order
@@ -1058,6 +1070,7 @@
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
@@ -1521,11 +1534,12 @@
           <button class="btn2" id="myClRefresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="myClRefreshLbl">Refresh</span></button>
           <button class="btn2" id="myClTestBtn" type="button"><svg class="ic"><use href="#i-flask"/></svg> <span id="myClTestLbl">Test my class reminder</span></button>
         </div>
-        <!-- v1.6.0: the guaranteed offline alarm — the phone's own calendar -->
+        <!-- v1.7.0: REAL Google Calendar integration — one tap per class -->
         <div class="alarm-box" id="icsBox">
-          <div class="alarm-hd"><svg class="ic"><use href="#i-clock"/></svg><span id="icsHd">Guaranteed phone alarm</span></div>
+          <div class="alarm-hd"><svg class="ic"><use href="#i-cal"/></svg><span id="icsHd">Guaranteed phone alarm</span></div>
           <div class="set-note" id="icsNote" style="margin-top:4px"></div>
-          <button class="btn2 primary" id="icsBtn" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-download"/></svg> <span id="icsLbl">Add class alarms to my phone calendar</span></button>
+          <button class="btn2 primary" id="gcalBtn" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-cal"/></svg> <span id="gcalLbl">Add classes to Google Calendar</span></button>
+          <button class="btn2" id="icsBtn" type="button" style="margin-top:6px;width:100%"><svg class="ic"><use href="#i-download"/></svg> <span id="icsLbl">One file — all classes (.ics)</span></button>
         </div>
         <div class="set-note" id="myClNote">Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.</div>
       </div>
@@ -1606,6 +1620,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=49"></script>
+<script src="/app.js?v=50"></script>
 </body>
 </html>

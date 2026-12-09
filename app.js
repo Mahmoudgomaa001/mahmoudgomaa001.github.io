@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.6.0';
+const APP_VERSION   = '1.7.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -563,10 +563,26 @@ const T = {
     remTestNotifBody: 'It works! This phone fires its own reminders even without internet.',
     remDualNote: 'Two channels team up: the school server pushes reminders over the internet (OneSignal), and this phone fires its own offline reminders from the saved timetable — so reminders arrive with or without internet.',
     remMissedBody: 'Missed class reminder',
+    /* v1.7.0 — REAL Google Calendar integration */
+    gcalBtn: 'Add classes to Google Calendar',
+    gcalHd: 'My classes → Google Calendar',
+    gcalIntro: 'Tap ADD next to a class — Google Calendar opens with that class already filled in (title, time, repeating every week). Press SAVE there. Then your phone’s own calendar rings 10 minutes before every class — even when this app is fully closed and offline.',
+    gcalCount: '{n} weekly classes in your saved timetable:',
+    gcalNone: 'No saved classes yet — open “My schedule” once while the internet is on, then come back here.',
+    gcalAdd: 'Add',
+    gcalOpened: 'Google Calendar opened — press SAVE there to keep the class, then come back for the next one',
+    gcalEvery: 'Every class repeats WEEKLY automatically · the alert comes from your phone’s calendar app — the only alarm that rings with the app closed and no internet',
+    gcalOr: 'Prefer everything at once?',
+    gcalIcsBtn: 'One file — all classes (.ics)',
+    gcalIcsHintIos: 'iPhone: the share sheet opens — scroll to CALENDAR → “Add All”. If you saved it in Files instead: open Files → tap the file → “Add All”.',
+    gcalIcsHintAnd: 'Android: the file downloads — open it from the notification (or Files app) and Google Calendar imports ALL classes in one step.',
+    gcalIcsHintPc: 'PC: open the downloaded file — it imports into Google Calendar / Outlook / Apple Calendar.',
+    gcalIosNoShare: 'Saved: rls-class-alarms.ics — open the Files app, tap the file → “Add All”',
+    gcalAfterChange: 'Timetable changed? Add the classes again — same classes are UPDATED, not duplicated.',
     /* v1.6.0 */
     icsHd: 'Guaranteed phone alarm',
     icsNote: 'A website cannot wake a phone at an exact minute — your phone’s CALENDAR can, with no internet and no app open. Add your classes once: each one repeats every week with an alert 10 minutes before, and rings even when this app is closed. Do it again after a timetable change.',
-    icsLbl: 'Add class alarms to my phone calendar',
+    icsLbl: 'One file — all classes (.ics)',
     icsNone: 'Open “My schedule” once while online first — then the alarms can be built from the saved timetable.',
     icsDone: 'Saved {n} weekly classes — open the file to add them to your calendar',
     icsFail: 'Could not create the calendar file',
@@ -1073,10 +1089,26 @@ const T = {
     remTestNotifBody: 'تعمل! هذا الهاتف يُطلق تذكيراته بنفسه حتى بدون إنترنت.',
     remDualNote: 'قناتان تعملان معًا: خادم المدرسة يرسل التذكيرات عبر الإنترنت (OneSignal)، وهذا الهاتف يُطلق تذكيراته المحلية من الجدول المحفوظ — فتصل التذكيرات بالإنترنت أو بدونه.',
     remMissedBody: 'تذكير حصة فات',
+    /* v1.7.0 — تكامل حقيقي مع تقويم Google */
+    gcalBtn: 'أضف الحصص إلى تقويم Google',
+    gcalHd: 'حصصي ← تقويم Google',
+    gcalIntro: 'اضغط «إضافة» بجانب الحصة — يُفتح تقويم Google والحصة جاهزة فيه (الاسم، الوقت، التكرار كل أسبوع). اضغط «حفظ» هناك. بعدها ينبّهك تقويم هاتفك قبل كل حصة بـ 10 دقائق — حتى والتطبيق مغلق تمامًا وبدون إنترنت.',
+    gcalCount: '{n} حصة أسبوعية في الجدول المحفوظ:',
+    gcalNone: 'لا توجد حصص محفوظة بعد — افتح «جدولي» مرة واحدة والإنترنت يعمل، ثم ارجع هنا.',
+    gcalAdd: 'إضافة',
+    gcalOpened: 'فُتح تقويم Google — اضغط «حفظ» هناك لتبقى الحصة، ثم ارجع للتالية',
+    gcalEvery: 'كل حصة تتكرر أسبوعيًا تلقائيًا · التنبيه يأتي من تطبيق تقويم الهاتف نفسه — المنبّه الوحيد الذي يرنّ والتطبيق مغلق وبدون إنترنت',
+    gcalOr: 'تفضّل الكل بضغطة واحدة؟',
+    gcalIcsBtn: 'ملف واحد بكل الحصص (.ics)',
+    gcalIcsHintIos: 'آيفون: تُفتح قائمة المشاركة — انزل إلى «التقويم» ← «إضافة الكل». إن حفظته في «الملفات»: افتح الملفات ← اضغط الملف ← «إضافة الكل».',
+    gcalIcsHintAnd: 'أندرويد: يُنزَّل الملف — افتحه من الإشعار (أو تطبيق الملفات) ويستورده تقويم Google دفعة واحدة.',
+    gcalIcsHintPc: 'الكمبيوتر: افتح الملف الذي نُزّل — يُستورد إلى تقويم Google / Outlook / Apple.',
+    gcalIosNoShare: 'تم الحفظ: rls-class-alarms.ics — افتح تطبيق «الملفات»، اضغط الملف ← «إضافة الكل»',
+    gcalAfterChange: 'تغيّر الجدول؟ أضف الحصص من جديد — الحصص نفسها تُحدَّث ولا تتكرر.',
     /* v1.6.0 */
     icsHd: 'منبّه مضمون على الهاتف',
     icsNote: 'الموقع لا يستطيع إيقاظ الهاتف في دقيقة محددة — أما تقويم هاتفك فيستطيع، بدون إنترنت وبدون فتح التطبيق. أضف حصصك مرة واحدة: كل حصة تتكرر أسبوعيًا مع تنبيه قبلها بـ 10 دقائق، ويرنّ حتى والتطبيق مغلق. أعد ذلك بعد أي تعديل في الجدول.',
-    icsLbl: 'أضف منبّهات الحصص إلى تقويم هاتفي',
+    icsLbl: 'ملف واحد بكل الحصص (.ics)',
     icsNone: 'افتح «جدولي» مرة واحدة أثناء وجود الإنترنت أولًا — ثم تُبنى المنبّهات من الجدول المحفوظ.',
     icsDone: 'تم حفظ {n} حصة أسبوعية — افتح الملف لإضافتها إلى تقويمك',
     icsFail: 'تعذّر إنشاء ملف التقويم',
@@ -2681,6 +2713,10 @@ function detectIOS() {
   const ua = navigator.userAgent || '';
   const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return iOS;
+}
+/* v1.7.0 — Android (any browser; the Calendar app deep-links from Google Calendar URLs) */
+function detectAndroid() {
+  return /Android/i.test(navigator.userAgent || '');
 }
 
 /* ───────── file list rendering ───────── */
@@ -5511,20 +5547,127 @@ async function ttExportIcs() {
     /* iPhone / iPad: the share sheet is the way into the Calendar app */
     if (detectIOS() && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); appLog('info', 'calendar alarms: shared ' + count + ' weekly classes'); return; }
-      catch (eSh) { if (eSh && eSh.name === 'AbortError') return; }
+      catch (eSh) {
+        /* user closed the sheet — done, nothing to say */
+        if (eSh && eSh.name === 'AbortError') { appLog('info', 'calendar alarms: share sheet closed by user'); return; }
+        appLog('warn', 'calendar alarms: share sheet failed (' + ((eSh && eSh.name) || '?') + ') — falling back to download');
+      }
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'rls-class-alarms.ics';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    toast(t('icsDone', { n: String(count) }), 'ok');
+    /* v1.7.0: honest per-platform "what now" — never a silent no-op */
+    toast(detectIOS() ? t('gcalIosNoShare') : t('icsDone', { n: String(count) }), 'ok');
     appLog('info', 'calendar alarms: file saved (' + count + ' weekly classes, alert ' + (TT_REMIND_BEFORE / 60000) + ' min before)');
   } catch (e) {
     toast(t('icsFail'), 'er');
     appLog('err', 'calendar alarms failed: ' + (e && e.message));
   }
 }
+
+/* ── v1.7.0 — REAL GOOGLE CALENDAR INTEGRATION ────────────────────────
+ * The .ics file needs manual steps on a phone (download → find it →
+ * import), so it felt like "nothing happens". Google Calendar supports a
+ * PUBLIC event link with no login keys, no API and no OAuth verification:
+ *   calendar.google.com/calendar/render?action=TEMPLATE&text=…&dates=…&recur=RRULE…
+ * The link opens Google Calendar (the Calendar APP on Android, the
+ * Calendar WEB view on iPhone) with the class prefilled — title, time,
+ * WEEKLY repeat — and one SAVE tap puts it into the real calendar, where
+ * it rings with the app closed and offline. One Add button per class.
+ * The one-file .ics export stays as the bulk alternative. ── */
+function gcalNextOccurrence(dayNum, time) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(time || ''));
+  if (!m || isNaN(Number(dayNum))) return null;
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const off = (((Number(dayNum) - base.getDay()) % 7) + 7) % 7;
+  let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(m[1]), Number(m[2]), 0, 0);
+  if (start.getTime() <= Date.now()) start = new Date(start.getTime() + 7 * 86400000);
+  return start;
+}
+function gcalEventUrl(dayNum, sess) {
+  const start = gcalNextOccurrence(dayNum, sess && sess.time);
+  if (!start) return '';
+  const end = new Date(start.getTime() + 45 * 60000);   /* same 45-min class length the reminders use */
+  const p2 = (n) => (n < 10 ? '0' : '') + n;
+  const f = (d) => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 'T' + p2(d.getHours()) + p2(d.getMinutes()) + '00';
+  const subj = (LANG === 'ar') ? (sess.subjectAr || sess.subject || '') : (sess.subject || sess.subjectAr || '');
+  const cls = sess['class'] || '';
+  const title = [subj, cls].filter(Boolean).join(' · ') || 'RLS class';
+  let tz = '';
+  try { tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (e) {}
+  return 'https://calendar.google.com/calendar/render?' + [
+    'action=TEMPLATE',
+    'text=' + encodeURIComponent(title),
+    'dates=' + f(start) + '/' + f(end),
+    'recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[dayNum]),
+    'details=' + encodeURIComponent((LANG === 'ar' ? 'حصة أسبوعية من RLS Uploader' : 'Weekly class from RLS Uploader') + (cls ? ' · ' + cls : '')),
+    tz ? 'ctz=' + encodeURIComponent(tz) : ''
+  ].filter(Boolean).join('&');
+}
+function gcalModal() {
+  if ($('gcOv')) return;
+  const cache = ttCacheGet();
+  const ov = document.createElement('div');
+  ov.id = 'gcOv'; ov.className = 'ms-ov';
+  const card = document.createElement('div');
+  card.className = 'ms-card';
+  const names = TT_DAY_NAMES[LANG === 'ar' ? 'ar' : 'en'];
+  let rows = '', n = 0;
+  if (cache) {
+    (cache.days || []).slice().sort((a, b) => (Number(a.dayNum) || 0) - (Number(b.dayNum) || 0)).forEach((d) => {
+      const dayNum = Number(d.dayNum);
+      if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) return;
+      (d.sessions || []).slice().sort((a, b) => _ttMin(a.time) - _ttMin(b.time)).forEach((s) => {
+        const url = gcalEventUrl(dayNum, s);
+        if (!url) return;
+        n++;
+        const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
+        rows += '<div class="gc-row">' +
+                  '<span class="gc-when">' + escapeHtml(names[dayNum] || '') + ' · ' + escapeHtml(fmtTime12(s.time)) + '</span>' +
+                  '<span class="gc-sb">' + escapeHtml(subj) +
+                    (s['class'] ? ' <i class="cl">' + escapeHtml(s['class']) + '</i>' : '') + '</span>' +
+                  '<a class="btn2 gc-add" href="' + url + '" target="_blank" rel="noopener">' + escapeHtml(t('gcalAdd')) + '</a>' +
+                '</div>';
+      });
+    });
+  }
+  const hintKey = detectIOS() ? 'gcalIcsHintIos' : (detectAndroid() ? 'gcalIcsHintAnd' : 'gcalIcsHintPc');
+  card.innerHTML =
+    '<div class="ms-hd">' +
+      '<svg class="ic"><use href="#i-cal"/></svg>' +
+      '<b style="flex:1">' + escapeHtml(t('gcalHd')) + '</b>' +
+      '<button id="gcClose" class="bclose" type="button">✕</button>' +
+    '</div>' +
+    '<div class="ms-list">' +
+      '<div class="set-note">' + escapeHtml(t('gcalIntro')) + '</div>' +
+      (n
+        ? '<div class="gc-count">' + escapeHtml(t('gcalCount', { n: String(n) })) + '</div>' +
+          rows +
+          '<div class="set-note">' + escapeHtml(t('gcalEvery')) + '</div>' +
+          '<div class="set-note">' + escapeHtml(t('gcalAfterChange')) + '</div>' +
+          '<div class="gc-or">' + escapeHtml(t('gcalOr')) + '</div>' +
+          '<button id="gcIcs" class="btn2" type="button" style="width:100%"><svg class="ic"><use href="#i-download"/></svg> ' + escapeHtml(t('gcalIcsBtn')) + '</button>' +
+          '<div class="set-note" id="gcIcsHint">' + escapeHtml(t(hintKey)) + '</div>'
+        : '<div class="empty">' + escapeHtml(t('gcalNone')) + '</div>'
+      ) +
+    '</div>';
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  $('gcClose').addEventListener('click', () => { try { ov.remove(); } catch (e) {} });
+  ov.addEventListener('click', (eO) => { if (eO.target === ov) { try { ov.remove(); } catch (e) {} } });
+  /* every Add tap opens Google Calendar — tell the user what to do there */
+  card.addEventListener('click', (eC) => {
+    if (eC.target && eC.target.closest && eC.target.closest('a.gc-add')) {
+      toast(t('gcalOpened'), 'ok');
+      appLog('info', 'gcal: event link opened (weekly repeat included)');
+    }
+  });
+  const icsBtn = $('gcIcs');
+  if (icsBtn) icsBtn.addEventListener('click', () => { try { ttExportIcs(); } catch (eIc) {} });
+}
+
 
 function ttRemindText() {
   const rem = ttRemGet();
@@ -6029,6 +6172,9 @@ function myScheduleModal() {
       '<button id="msClose" class="bclose" type="button">✕</button>' +
     '</div>' +
     '<div id="msList" class="ms-list"><div class="empty">' + escapeHtml(t('myClLoading')) + '</div></div>' +
+    '<div class="ms-foot" style="margin-bottom:6px">' +
+      '<button id="msGcal" class="btn2 primary" type="button" style="width:100%"><svg class="ic"><use href="#i-cal"/></svg> ' + escapeHtml(t('gcalBtn')) + '</button>' +
+    '</div>' +
     '<div class="ms-foot">' +
       '<button id="msRefresh" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-refresh"/></svg> ' + escapeHtml(t('myClRefresh')) + '</button>' +
       '<button id="msTest" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-flask"/></svg> ' + escapeHtml(t('myClTestLbl')) + '</button>' +
@@ -6039,6 +6185,8 @@ function myScheduleModal() {
   ov.addEventListener('click', (e2) => { if (e2.target === ov) { try { ov.remove(); } catch (e) {} } });
   $('msRefresh').addEventListener('click', () => loadMyScheduleBox(true));
   $('msTest').addEventListener('click', () => notifTestReminder('msTest'));
+  /* v1.7.0: real Google Calendar integration — one tap from the home modal */
+  $('msGcal').addEventListener('click', () => { try { ov.remove(); } catch (e) {} gcalModal(); });
   loadMyScheduleBox(true);
 }
 /* home-screen button — one tap from the main view; asks for the teacher
@@ -6428,6 +6576,7 @@ function notifApplyTexts() {
   $('notifEnableLbl').textContent = t('notifEnableLbl');
   $('notifDisableLbl').textContent = t('notifDisableLbl');
   try { $('icsHd').textContent = t('icsHd'); $('icsNote').textContent = t('icsNote'); $('icsLbl').textContent = t('icsLbl'); } catch (eIcs) {}
+  try { $('gcalLbl').textContent = t('gcalBtn'); } catch (eGc0) {}
   try { $('diagRefreshLbl').textContent = t('diagRefreshLbl'); } catch (eDr) {}
   $('notifTestLbl').textContent = t('notifTestLbl');
   $('notifDiagLbl').textContent = t('notifDiagLbl');
@@ -6659,6 +6808,8 @@ function notifAdminToggle() {
 $('notifEnable').addEventListener('click', notifEnable);
 $('notifDisable').addEventListener('click', notifDisable);
 $('icsBtn').addEventListener('click', () => { try { ttExportIcs(); } catch (eIc) {} });
+/* v1.7.0 — the REAL calendar integration (Settings card button) */
+$('gcalBtn').addEventListener('click', () => { try { gcalModal(); } catch (eGc) { appLog('err', 'gcal modal failed: ' + (eGc && eGc.message)); } });
 $('notifTest').addEventListener('click', notifTest);
 $('notifDiagBtn').addEventListener('click', notifDiag);
 $('notifAdminBtn').addEventListener('click', notifAdminToggle);
