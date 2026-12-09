@@ -1086,6 +1086,7 @@
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
     <symbol id="i-hd" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/><path d="M6 16h.01"/><path d="M10 16h.01"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-call" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/>
     <path d="M3 12h18M12 3c2.6 2.6 3.9 5.7 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.7-3.9-9s1.3-6.4 3.9-9z" fill="none" stroke="currentColor" stroke-width="1.9"/>
@@ -1456,6 +1457,16 @@
         <input type="text" id="notifTeacherId" placeholder="e.g. T-1023" autocomplete="off" spellcheck="false" dir="ltr">
         <div class="set-note" id="notifIdNote">Your code from the school — the same one you log into the teacher portal with. Asked once on this phone; after that notifications, your classes and the portal link automatically. The real name comes from the school sheet.</div>
         <div class="set-note" id="notifIdStat" style="display:none;margin-top:5px;font-weight:600"></div>
+        <!-- v1.8.0: the teacher's phone number — asked with the code, kept on
+             the server (TeacherPhones) so the school can call, and shown on
+             every class reminder with Call / Copy buttons -->
+        <label class="nf-lbl" id="phLbl" style="margin-top:10px">My phone number</label>
+        <input type="tel" id="notifPhone" inputmode="tel" autocomplete="tel" spellcheck="false" dir="ltr" placeholder="e.g. 01001234567">
+        <div class="set-actions" style="margin-top:6px">
+          <button class="btn2" id="notifPhoneSave" type="button"><svg class="ic"><use href="#i-call"/></svg> <span id="phBtnLbl">Save number</span></button>
+        </div>
+        <div class="set-note" id="notifPhoneStat" style="display:none;margin-top:5px;font-weight:600"></div>
+        <div class="set-note" id="phNote">Asked once together with your teacher code — the school keeps it to call you.</div>
         <div class="set-actions" style="margin-top:8px">
           <button class="btn2 primary" id="notifEnable" type="button"><svg class="ic"><use href="#i-bell"/></svg> <span id="notifEnableLbl">Enable notifications</span></button>
           <button class="btn2" id="notifDisable" type="button" style="display:none"><svg class="ic"><use href="#i-x"/></svg> <span id="notifDisableLbl">Turn off</span></button>
@@ -1483,6 +1494,9 @@
         </div>
 
         <button class="btn2" id="notifAdminBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-lock"/></svg> <span id="notifAdminLbl">Admin — send & schedule</span></button>
+        <!-- v1.8.0: every teacher is asked for a phone number with their code
+             — the school can then call them straight from here -->
+        <button class="btn2" id="notifPhonesBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-call"/></svg> <span id="phonesLbl">Teachers’ phone numbers</span></button>
         <!-- v1.4.3: the full message manager — a page served by the Apps
              Script backend itself (<gas-url>?view=manager): add / edit /
              remove / bulk / filter + JSON import-export for EVERY message -->
@@ -1534,12 +1548,22 @@
           <button class="btn2" id="myClRefresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="myClRefreshLbl">Refresh</span></button>
           <button class="btn2" id="myClTestBtn" type="button"><svg class="ic"><use href="#i-flask"/></svg> <span id="myClTestLbl">Test my class reminder</span></button>
         </div>
-        <!-- v1.7.0: REAL Google Calendar integration — one tap per class -->
+        <!-- v1.8.0: THE EASY WAY — one small .ics file with the school rules
+             inside, no accounts and no approvals. Quick-add links stay as
+             option 2; remove + update alarms are one tap each. -->
         <div class="alarm-box" id="icsBox">
           <div class="alarm-hd"><svg class="ic"><use href="#i-cal"/></svg><span id="icsHd">Guaranteed phone alarm</span></div>
           <div class="set-note" id="icsNote" style="margin-top:4px"></div>
-          <button class="btn2 primary" id="gcalBtn" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-cal"/></svg> <span id="gcalLbl">Add classes to Google Calendar</span></button>
-          <button class="btn2" id="icsBtn" type="button" style="margin-top:6px;width:100%"><svg class="ic"><use href="#i-download"/></svg> <span id="icsLbl">One file — all classes (.ics)</span></button>
+          <div id="calUpdBanner" style="display:none;flex-direction:column;gap:8px;margin-top:10px;padding:12px;border-radius:12px;background:#92400e;color:#fff">
+            <div id="calUpdTxt" style="font-weight:800;font-size:.9rem"></div>
+            <button class="btn2" id="calUpdBtn" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="calUpdLbl">Update calendar alarms</span></button>
+          </div>
+          <button class="btn2 primary" id="icsBtn" type="button" style="margin-top:10px;width:100%"><svg class="ic"><use href="#i-download"/></svg> <span id="icsLbl">Add my classes — one small file</span></button>
+          <div class="set-note" id="calEasyNote" style="margin-top:6px">No account, no approval — open the file and all classes are in your calendar.</div>
+          <div class="set-note" id="calRulesNote" style="margin-top:4px;font-weight:700"></div>
+          <button class="btn2" id="gcalBtn" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-cal"/></svg> <span id="gcalLbl">Add classes to Google Calendar</span></button>
+          <button class="btn2" id="calRemoveBtn" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-trash"/></svg> <span id="calRemoveLbl">Remove all my class alarms</span></button>
+          <div class="set-note" id="calRemoveNote" style="margin-top:6px"></div>
         </div>
         <div class="set-note" id="myClNote">Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.</div>
       </div>
@@ -1620,6 +1644,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=50"></script>
+<script src="/app.js?v=51"></script>
 </body>
 </html>

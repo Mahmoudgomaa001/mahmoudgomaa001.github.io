@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.7.0';
+const APP_VERSION   = '1.8.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -566,13 +566,13 @@ const T = {
     /* v1.7.0 — REAL Google Calendar integration */
     gcalBtn: 'Add classes to Google Calendar',
     gcalHd: 'My classes → Google Calendar',
-    gcalIntro: 'Tap ADD next to a class — Google Calendar opens with that class already filled in (title, time, repeating every week). Press SAVE there. Then your phone’s own calendar rings 10 minutes before every class — even when this app is fully closed and offline.',
+    gcalIntro: 'Tap ADD next to a class — Google Calendar opens with that class already filled in (title, time, repeating every week). Press SAVE there. Then your phone’s own calendar rings before every class — even when this app is fully closed and offline.',
     gcalCount: '{n} weekly classes in your saved timetable:',
     gcalNone: 'No saved classes yet — open “My schedule” once while the internet is on, then come back here.',
     gcalAdd: 'Add',
     gcalOpened: 'Google Calendar opened — press SAVE there to keep the class, then come back for the next one',
     gcalEvery: 'Every class repeats WEEKLY automatically · the alert comes from your phone’s calendar app — the only alarm that rings with the app closed and no internet',
-    gcalOr: 'Prefer everything at once?',
+    gcalOr: 'Add one class at a time instead?',
     gcalIcsBtn: 'One file — all classes (.ics)',
     gcalIcsHintIos: 'iPhone: the share sheet opens — scroll to CALENDAR → “Add All”. If you saved it in Files instead: open Files → tap the file → “Add All”.',
     gcalIcsHintAnd: 'Android: the file downloads — open it from the notification (or Files app) and Google Calendar imports ALL classes in one step.',
@@ -581,11 +581,48 @@ const T = {
     gcalAfterChange: 'Timetable changed? Add the classes again — same classes are UPDATED, not duplicated.',
     /* v1.6.0 */
     icsHd: 'Guaranteed phone alarm',
-    icsNote: 'A website cannot wake a phone at an exact minute — your phone’s CALENDAR can, with no internet and no app open. Add your classes once: each one repeats every week with an alert 10 minutes before, and rings even when this app is closed. Do it again after a timetable change.',
+    icsNote: 'A website cannot wake a phone at an exact minute — your phone’s CALENDAR can, with no internet and no app open. Add your classes once: each one repeats every week until the term end, with the school’s own alert time, and rings even when this app is closed. Do it again after a timetable change.',
     icsLbl: 'One file — all classes (.ics)',
     icsNone: 'Open “My schedule” once while online first — then the alarms can be built from the saved timetable.',
     icsDone: 'Saved {n} weekly classes — open the file to add them to your calendar',
     icsFail: 'Could not create the calendar file',
+    /* v1.8.0 — the EASY manual way: one file, no accounts, no approvals */
+    calEasyBtn: 'Add my classes — one small file (the easy way)',
+    calEasyNote: 'Downloads one small file — open it and ALL your classes land in your calendar, repeating every week, with the school’s own alert time. No account, no approval, no setup — works offline.',
+    calRemoveBtn: 'Remove all my class alarms',
+    calRemoveNote: 'Makes a remove-file with the SAME classes — importing it deletes them from your calendar. iPhone tip: if you added them into their own “RLS classes” calendar, just delete that calendar instead.',
+    calRemoveDone: 'Remove-file saved — open it (Files → tap the file → Add/Import) and the classes will be deleted from your calendar',
+    calRemoveNone: 'No class alarms were exported from this phone yet — nothing to remove',
+    calUpdBanner: 'Your timetable changed — the alarms you added to your calendar are outdated.',
+    calUpdBtn: 'Update calendar alarms',
+    calUpdDone: 'Update file saved — open it to refresh your calendar: changed classes are UPDATED, removed ones are deleted — nothing duplicates',
+    calToastChanged: 'Timetable changed — update your calendar alarms (Settings → My classes)',
+    icsRemind: 'alarm {n} min before (school rule)',
+    icsTerm: 'repeats weekly until {d} — term end from the school settings',
+    icsTermNoCfg: 'repeats weekly for {n} weeks',
+    gcalRemindNote: 'Quick-add uses your calendar’s DEFAULT alert (often 30 minutes). For the school’s exact alert time use the one-file button — it carries the school rule.',
+    breakBefore: 'break before this class',
+    comeEarly: 'come {n} min early',
+    actCall: 'Call',
+    actCopy: 'Copy',
+    copied: 'Phone number copied ✓',
+    calling: 'Opening the dialer…',
+    multiNote: 'You have {n} classes — each one gets its OWN reminder, one per class (never merged).',
+    phLbl: 'My phone number (so the school can reach me)',
+    phNote: 'Asked once together with your teacher code. The school keeps it to call you about your classes; this phone keeps a copy too.',
+    phPh: 'e.g. 01001234567',
+    phSaved: 'Phone number saved ✓',
+    phBad: 'Enter a valid number — 7 to 15 digits, “+” allowed',
+    phBtn: 'Save number',
+    phonesBtn: 'Teachers’ phone numbers',
+    phonesTitle: 'Teachers’ phone numbers — tap a number to call, long-press to copy',
+    phonesNone: 'No numbers saved yet — teachers are asked for theirs when they enter their code',
+    phonesErr: 'Could not load the numbers — check the server URL and token',
+    calRules: 'School rules applied: alert {r} min before each class{brk} · repeats weekly until {d}',
+    diagIcsState: 'Calendar alarms: {n} exported from this phone · built from {f}',
+    diagIcsFresh: 'the CURRENT timetable',
+    diagIcsStale: 'an OLDER timetable — press “Update calendar alarms”',
+    diagIcsNone: 'Calendar alarms: not exported from this phone yet',
     diagRefreshLbl: 'Refresh',
     diagSubOffByUser: 'Notifications are switched OFF in the app — press Enable notifications',
     diagSubRepaired: 'Push subscription was lost — repaired just now ✓',
@@ -656,7 +693,7 @@ const T = {
     myClLoading: 'Loading your timetable…',
     myClErr: 'Could not load the timetable',
     myClRefresh: 'Refresh',
-    myClNote: 'Your weekly sessions from the school timetable. A reminder arrives 10 minutes before each class.',
+    myClNote: 'Your weekly sessions from the school timetable. A reminder arrives before each class — at the school’s own alert rule.',
     myClSched: 'Scheduled {n} class reminders for {t} teacher(s) — {d}',
     myClAlready: 'Reminders for {d} were already scheduled — nothing duplicated.',
     notifOldBackend: ' → fix: Apps Script editor, doPost must call notifyDoPost for view=notify, then Deploy → Manage deployments → New version → Deploy',
@@ -1092,13 +1129,13 @@ const T = {
     /* v1.7.0 — تكامل حقيقي مع تقويم Google */
     gcalBtn: 'أضف الحصص إلى تقويم Google',
     gcalHd: 'حصصي ← تقويم Google',
-    gcalIntro: 'اضغط «إضافة» بجانب الحصة — يُفتح تقويم Google والحصة جاهزة فيه (الاسم، الوقت، التكرار كل أسبوع). اضغط «حفظ» هناك. بعدها ينبّهك تقويم هاتفك قبل كل حصة بـ 10 دقائق — حتى والتطبيق مغلق تمامًا وبدون إنترنت.',
+    gcalIntro: 'اضغط «إضافة» بجانب الحصة — يُفتح تقويم Google والحصة جاهزة فيه (الاسم، الوقت، التكرار كل أسبوع). اضغط «حفظ» هناك. بعدها ينبّهك تقويم هاتفك قبل كل حصة — حتى والتطبيق مغلق تمامًا وبدون إنترنت.',
     gcalCount: '{n} حصة أسبوعية في الجدول المحفوظ:',
     gcalNone: 'لا توجد حصص محفوظة بعد — افتح «جدولي» مرة واحدة والإنترنت يعمل، ثم ارجع هنا.',
     gcalAdd: 'إضافة',
     gcalOpened: 'فُتح تقويم Google — اضغط «حفظ» هناك لتبقى الحصة، ثم ارجع للتالية',
     gcalEvery: 'كل حصة تتكرر أسبوعيًا تلقائيًا · التنبيه يأتي من تطبيق تقويم الهاتف نفسه — المنبّه الوحيد الذي يرنّ والتطبيق مغلق وبدون إنترنت',
-    gcalOr: 'تفضّل الكل بضغطة واحدة؟',
+    gcalOr: 'أضف الحصص واحدة واحدة بدلًا من ذلك؟',
     gcalIcsBtn: 'ملف واحد بكل الحصص (.ics)',
     gcalIcsHintIos: 'آيفون: تُفتح قائمة المشاركة — انزل إلى «التقويم» ← «إضافة الكل». إن حفظته في «الملفات»: افتح الملفات ← اضغط الملف ← «إضافة الكل».',
     gcalIcsHintAnd: 'أندرويد: يُنزَّل الملف — افتحه من الإشعار (أو تطبيق الملفات) ويستورده تقويم Google دفعة واحدة.',
@@ -1107,11 +1144,48 @@ const T = {
     gcalAfterChange: 'تغيّر الجدول؟ أضف الحصص من جديد — الحصص نفسها تُحدَّث ولا تتكرر.',
     /* v1.6.0 */
     icsHd: 'منبّه مضمون على الهاتف',
-    icsNote: 'الموقع لا يستطيع إيقاظ الهاتف في دقيقة محددة — أما تقويم هاتفك فيستطيع، بدون إنترنت وبدون فتح التطبيق. أضف حصصك مرة واحدة: كل حصة تتكرر أسبوعيًا مع تنبيه قبلها بـ 10 دقائق، ويرنّ حتى والتطبيق مغلق. أعد ذلك بعد أي تعديل في الجدول.',
+    icsNote: 'الموقع لا يستطيع إيقاظ الهاتف في دقيقة محددة — أما تقويم هاتفك فيستطيع، بدون إنترنت وبدون فتح التطبيق. أضف حصصك مرة واحدة: كل حصة تتكرر أسبوعيًا حتى نهاية الفصل، بوقت التنبيه الخاص بالمدرسة، ويرنّ حتى والتطبيق مغلق. أعد ذلك بعد أي تعديل في الجدول.',
     icsLbl: 'ملف واحد بكل الحصص (.ics)',
     icsNone: 'افتح «جدولي» مرة واحدة أثناء وجود الإنترنت أولًا — ثم تُبنى المنبّهات من الجدول المحفوظ.',
     icsDone: 'تم حفظ {n} حصة أسبوعية — افتح الملف لإضافتها إلى تقويمك',
     icsFail: 'تعذّر إنشاء ملف التقويم',
+    /* v1.8.0 — الطريقة اليدوية السهلة: ملف واحد بلا حسابات وبلا موافقات */
+    calEasyBtn: 'أضف حصصي — ملف واحد صغير (الطريقة السهلة)',
+    calEasyNote: 'يُنزّل ملفًا صغيرًا واحدًا — افتحه فتدخل كل حصصك إلى التقويم دفعة واحدة، تتكرر أسبوعيًا، بوقت التنبيه الخاص بالمدرسة. بلا حساب، وبلا موافقات، وبلا إعدادات — ويعمل بدون إنترنت.',
+    calRemoveBtn: 'أزل كل منبّهات حصصي',
+    calRemoveNote: 'يُنشئ ملف إزالة بنفس الحصص — استورده فتُحذف من التقويم. ملاحظة آيفون: إن أضفتها في تقويم «حصص RLS» الخاص، احذف ذلك التقويم كله بضغطة واحدة.',
+    calRemoveDone: 'تم حفظ ملف الإزالة — افتحه (الملفات ← اضغط الملف ← إضافة/استيراد) فتُحذف الحصص من تقويمك',
+    calRemoveNone: 'لم يُصدَّر أي ملف منبّهات من هذا الهاتف بعد — لا يوجد ما يُزال',
+    calUpdBanner: 'تغيّر جدولك — المنبّهات التي أضفتها إلى التقويم أصبحت قديمة.',
+    calUpdBtn: 'حدّث منبّهات التقويم',
+    calUpdDone: 'تم حفظ ملف التحديث — افتحه لتحديث التقويم: الحصص المتغيّرة تُحدَّث والمحذوفة تُزال — بلا تكرار',
+    calToastChanged: 'تغيّر الجدول — حدّث منبّهات التقويم (الإعدادات ← حصصي)',
+    icsRemind: 'تنبيه قبلها بـ {n} دقيقة (قاعدة المدرسة)',
+    icsTerm: 'تتكرر أسبوعيًا حتى {d} — نهاية الفصل حسب إعدادات المدرسة',
+    icsTermNoCfg: 'تتكرر أسبوعيًا لمدة {n} أسبوعًا',
+    gcalRemindNote: 'الإضافة السريعة تستخدم التنبيه الافتراضي لتقويمك (غالبًا 30 دقيقة). لوقت التنبيه الصحيح حسب المدرسة استخدم زر الملف الواحد — فهو يحمل قاعدة المدرسة نفسها.',
+    breakBefore: 'فسحة قبل هذه الحصة',
+    comeEarly: 'احضر قبلها بـ {n} دقيقة',
+    actCall: 'اتصال',
+    actCopy: 'نسخ',
+    copied: 'تم نسخ رقم الهاتف ✓',
+    calling: 'جارٍ فتح الاتصال…',
+    multiNote: 'لديك {n} حصة — لكل حصة تذكيرها الخاص، واحد لكل حصة (لا تُدمج أبدًا).',
+    phLbl: 'رقم هاتفي (ليتواصل معي قسم المدرسة)',
+    phNote: 'يُطلب مرة واحدة مع كود المعلم. المدرسة تحفظه للاتصال بك بخصوص حصصك، وهذا الهاتف يحتفظ بنسخة أيضًا.',
+    phPh: 'مثال: 01001234567',
+    phSaved: 'تم حفظ رقم الهاتف ✓',
+    phBad: 'أدخل رقمًا صحيحًا — من 7 إلى 15 رقمًا ويُسمح بـ «+»',
+    phBtn: 'حفظ الرقم',
+    phonesBtn: 'أرقام هواتف المعلمين',
+    phonesTitle: 'أرقام هواتف المعلمين — اضغط الرقم للاتصال، اضغط مطولًا للنسخ',
+    phonesNone: 'لا توجد أرقام محفوظة بعد — يُطلب الرقم من كل معلم عند إدخال كوده',
+    phonesErr: 'تعذّر تحميل الأرقام — تحقق من رابط السيرفر ورمز الإدارة',
+    calRules: 'قواعد المدرسة مُطبَّقة: تنبيه قبل كل حصة بـ {r} دقيقة{brk} · تكرار أسبوعي حتى {d}',
+    diagIcsState: 'منبّهات التقويم: صُدِّر منها {n} من هذا الهاتف · مبنية على {f}',
+    diagIcsFresh: 'الجدول الحالي',
+    diagIcsStale: 'جدول أقدم — اضغط «حدّث منبّهات التقويم»',
+    diagIcsNone: 'منبّهات التقويم: لم تُصدَّر بعد من هذا الهاتف',
     diagRefreshLbl: 'تحديث',
     diagSubOffByUser: 'الإشعارات مُغلقة من داخل التطبيق — اضغط «تشغيل الإشعارات»',
     diagSubRepaired: 'كان اشتراك الإشعارات مفقودًا — تم إصلاحه الآن ✓',
@@ -1182,7 +1256,7 @@ const T = {
     myClLoading: 'جارٍ تحميل الجدول…',
     myClErr: 'تعذر تحميل الجدول',
     myClRefresh: 'تحديث',
-    myClNote: 'حصصك الأسبوعية من جدول المدرسة. يصلك تنبيه قبل كل حصة بـ 10 دقائق.',
+    myClNote: 'حصصك الأسبوعية من جدول المدرسة. يصلك تنبيه قبل كل حصة — حسب قاعدة التنبيه الخاصة بالمدرسة.',
     myClSched: 'تم جدولة {n} تنبيه حصص لـ {t} معلم — {d}',
     myClAlready: 'تنبيهات {d} مجدولة بالفعل — لن يتكرر شيء.',
     notifOldBackend: ' ← الإصلاح: doPost في Apps Script يجب أن يستدعي notifyDoPost لـ view=notify، ثم Deploy ← Manage deployments ← New version ← Deploy',
@@ -4656,6 +4730,51 @@ function notifSlug(s) {
 function notifTeacherId() {
   try { return String(localStorage.getItem(LS_TEACHER_ID) || '').trim(); } catch (e) { return ''; }
 }
+/* ── v1.8.0 — TEACHER PHONE NUMBER ────────────────────────────────────
+ * Asked ONCE, together with the teacher code. The school keeps it (the
+ * TeacherPhones sheet on the server, written by the WeekSchedule backend)
+ * so it can CALL teachers about their classes — and every class reminder
+ * on this phone shows it with a Call / Copy action. Never blocks:
+ * saving is local first, the server copy is best-effort with an
+ * automatic retry on the next open when offline. ── */
+const LS_TEACHER_PHONE      = 'rls_pwa_phone_v1';
+const LS_TEACHER_PHONE_DIRTY = 'rls_pwa_phone_dirty_v1';
+function phoneValid(p) {
+  const s = String(p || '').replace(/[\s\-().]/g, '').trim();
+  return /^\+?\d{7,15}$/.test(s);
+}
+function phoneGet() {
+  try { return String(localStorage.getItem(LS_TEACHER_PHONE) || '').trim(); } catch (e) { return ''; }
+}
+function phoneSet(p) {
+  try { localStorage.setItem(LS_TEACHER_PHONE, String(p || '').trim()); } catch (e) {}
+}
+function phoneClearIfTeacher(changedId) {
+  /* the code changed to another teacher → the old phone belongs to the old code */
+  try { if (changedId !== undefined) localStorage.removeItem(LS_TEACHER_PHONE_DIRTY); } catch (e) {}
+}
+function phoneSyncServer(reason) {
+  /* fire-and-forget; a dirty flag retries on every open until the server has it */
+  try {
+    const id = notifTeacherId(), ph = phoneGet();
+    if (!id || !phoneValid(ph)) return;
+    const url = notifGasUrl() + '?view=notify&noCache=' + Date.now() +
+                '&action=saveteacherphone&id=' + encodeURIComponent(id) + '&phone=' + encodeURIComponent(ph);
+    fetch(url, { cache: 'no-store' }).then((r) => {
+      if (r && r.ok) { try { localStorage.setItem(LS_TEACHER_PHONE_DIRTY, ''); } catch (e) {}
+                       try { appLog('info', 'phone saved on server (' + (reason || 'save') + ')'); } catch (e2) {} }
+      else { try { localStorage.setItem(LS_TEACHER_PHONE_DIRTY, '1'); } catch (e) {} }
+    }).catch(() => { try { localStorage.setItem(LS_TEACHER_PHONE_DIRTY, '1'); } catch (e) {} });
+  } catch (e) {}
+}
+function phoneRetryIfDirty() {
+  let dirty = false;
+  try { dirty = localStorage.getItem(LS_TEACHER_PHONE_DIRTY) === '1'; } catch (e) {}
+  if (dirty) phoneSyncServer('retry');
+}
+function phoneTagOneSignal() {
+  try { const ph = phoneGet(); if (ph && window.OneSignal && window.OneSignal.User) window.OneSignal.User.addTag('phone', ph); } catch (e) {}
+}
 /* v1.3: the REAL name the server returned for that code (Teacher sheet) */
 function notifVerifiedName() {
   try { return normPersonName(sanitizePrinterName(String(localStorage.getItem(LS_TEACHER_NAME) || ''))); } catch (e) { return ''; }
@@ -4667,6 +4786,15 @@ function notifIdentity() {
 /* v1.3: save a verified code + its real name and re-link everything at once */
 function notifSaveCode(code, name, verified) {
   const c = String(code || '').trim();
+  /* v1.8.0: the phone belongs to ONE teacher — a different code clears it,
+   * so the school never gets a number attached to the wrong teacher */
+  try {
+    const prev = localStorage.getItem(LS_TEACHER_ID);
+    if (prev && prev !== c) {
+      localStorage.removeItem(LS_TEACHER_PHONE);
+      localStorage.removeItem(LS_TEACHER_PHONE_DIRTY);
+    }
+  } catch (ePh) {}
   try { localStorage.setItem(LS_TEACHER_ID, c); } catch (e) {}
   try { localStorage.setItem(LS_TEACHER_NAME, String(name || '')); } catch (e2) {}
   try { localStorage.setItem(LS_TEACHER_VER, verified ? '1' : ''); } catch (e3) {}
@@ -4744,6 +4872,11 @@ function teacherCodeDialog(after) {
     '<div class="dlg-title"><svg class="ic"><use href="#i-key"/></svg>' + escapeHtml(t('tcTitle')) + '</div>' +
     '<div class="dlg-note">' + escapeHtml(t('tcNote')) + '</div>' +
     '<input id="tcInput" type="text" autocomplete="off" spellcheck="false" dir="ltr" placeholder="' + escapeHtml(t('tcPh')) + '">' +
+    /* v1.8.0: the phone number is asked HERE, with the code — the school
+       keeps it to call the teacher; saving is optional but recommended */
+    '<label class="dlg-note" for="tcPhone" style="margin-top:10px;display:flex;align-items:center;gap:6px"><svg class="ic"><use href="#i-call"/></svg>' + escapeHtml(t('phLbl')) + '</label>' +
+    '<input id="tcPhone" type="tel" inputmode="tel" autocomplete="tel" spellcheck="false" dir="ltr" placeholder="' + escapeHtml(t('phPh')) + '" value="' + escapeHtml(phoneGet()) + '">' +
+    '<div class="dlg-note" style="margin-top:4px">' + escapeHtml(t('phNote')) + '</div>' +
     '<div id="tcStat" class="dlg-stat"></div>' +
     '<div class="dlg-actions">' +
     '<button id="tcSave" class="btn2 primary" type="button" style="flex:1">' + escapeHtml(t('tcSave')) + '</button>' +
@@ -4751,24 +4884,37 @@ function teacherCodeDialog(after) {
     '</div>';
   ov.appendChild(card);
   document.body.appendChild(ov);
-  const inp = $('tcInput'), stat = $('tcStat'), save = $('tcSave');
+  const inp = $('tcInput'), phIn = $('tcPhone'), stat = $('tcStat'), save = $('tcSave');
   const close = () => { try { ov.remove(); } catch (e) {} };
   const showStat = (txt, kind) => {
     stat.style.display = 'block';
     stat.style.color = kind === 'ok' ? 'var(--gn)' : kind === 'er' ? 'var(--rd)' : 'var(--t1)';
     stat.textContent = txt;
   };
+  const grabPhone = () => {
+    const p = String(phIn.value || '').trim();
+    if (!p) return '';                                  /* empty = skip */
+    if (!phoneValid(p)) return null;                    /* filled but bad */
+    return p.replace(/[\s\-().]/g, '');
+  };
   const done = async () => {
     const v = String(inp.value || '').trim();
     if (!v) { showStat(t('tcEmpty'), 'er'); return; }
-    save.disabled = true; inp.disabled = true;
+    const ph = grabPhone();
+    if (ph === null) { showStat(t('phBad'), 'er'); try { phIn.focus(); } catch (eP) {} return; }
+    save.disabled = true; inp.disabled = true; phIn.disabled = true;
     showStat(t('tcChecking'), '');
     const r = await notifVerifyCode(v);
-    inp.disabled = false; save.disabled = false;
+    inp.disabled = false; phIn.disabled = false; save.disabled = false;
     if (r && r.ok && r.verified) {
       notifSaveCode(r.id || v, r.name || '', true);
+      if (ph) {                                   /* local first — never blocks */
+        phoneSet(ph);
+        phoneSyncServer('code dialog');
+        phoneTagOneSignal();
+      }
       try { notifIdStatShow('ok'); } catch (e2) {}
-      showStat(t('tcOk', { n: r.name || v }), 'ok');
+      showStat(t('tcOk', { n: r.name || v }) + (ph ? ' · ' + t('phSaved') : ''), 'ok');
       setTimeout(() => { close(); if (typeof after === 'function') after(); }, 650);
       return;
     }
@@ -4776,6 +4922,7 @@ function teacherCodeDialog(after) {
       /* no internet: keep the code (unverified) — it will be checked on
          the next open by notifVerifySaved() */
       notifSaveCode(v, '', false);
+      if (ph) { phoneSet(ph); try { localStorage.setItem(LS_TEACHER_PHONE_DIRTY, '1'); } catch (eD) {} }
       showStat(t('tcOffline'), '');
       setTimeout(() => { close(); if (typeof after === 'function') after(); }, 1200);
       return;
@@ -4783,7 +4930,8 @@ function teacherCodeDialog(after) {
     showStat(r && r.oldBackend ? t('tcOldBackend') : t('tcBad'), 'er');
   };
   save.addEventListener('click', done);
-  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); done(); } });
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); try { phIn.focus(); } catch (eF) {} } });
+  phIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); done(); } });
   $('tcCancel').addEventListener('click', close);
   ov.addEventListener('click', (e2) => { if (e2.target === ov) close(); });
   setTimeout(() => { try { inp.focus(); } catch (e) {} }, 150);
@@ -5287,7 +5435,25 @@ function ttCacheGet() {
   return null;
 }
 function ttCacheSet(id, days) {
-  try { localStorage.setItem(LS_TT_CACHE, JSON.stringify({ ts: Date.now(), id: String(id || ''), days: days })); } catch (e) {}
+  /* v1.8.0: the fingerprint rides IN the cache, and the moment the school's
+   * timetable differs from the one the calendar alarms were built from, the
+   * teacher is told ONCE — banner + toast — with a one-tap update file. */
+  const fp = ttFingerprint(days, id);
+  try { localStorage.setItem(LS_TT_CACHE, JSON.stringify({ ts: Date.now(), id: String(id || ''), fp: fp, days: days })); } catch (e) {}
+  try {
+    const st = icsStateGet();
+    if (st && st.fp && st.uids && st.uids.length &&
+        (String(st.fp) !== fp || String(st.id || '') !== String(id || ''))) {
+      let key = 'rls_pwa_toastchg_';
+      let seen = '';
+      try { seen = localStorage.getItem(key + st.fp) || ''; } catch (e1) {}
+      if (seen !== fp) {
+        try { localStorage.setItem(key + st.fp, fp); } catch (e2) {}
+        setTimeout(() => { try { toast(t('calToastChanged'), 'info'); } catch (e3) {} }, 1200);
+      }
+    }
+  } catch (e) {}
+  try { renderCalUpdBanner(); } catch (e3b) {}
 }
 function ttCacheClearIfTeacher(id) {
   try {
@@ -5328,13 +5494,25 @@ function ttRemGet() {
   } catch (e) {}
   return null;
 }
-/* the upcoming classes, built ONLY from the saved timetable (offline) */
+/* the upcoming classes, built ONLY from the saved timetable (offline) —
+ * v1.8.0: every class carries the SCHOOL'S alert rule (default reminder
+ * minutes; a class right after a break uses that break's early minutes,
+ * e.g. prayer break → 10 min before), the teacher's name and phone
+ * number, and the break note when there is one. */
 const TT_GRACE = 20 * 60000;   /* a reminder up to 20 min late is still worth showing */
+function ttBreakShort(a) {
+  if (!a || !a.afterBreak) return '';
+  const bits = [t('breakBefore')];
+  if (Number(a.breakEarlyMin) > 0) bits.push(t('comeEarly', { n: String(a.breakEarlyMin) }));
+  return bits.join(' — ');
+}
 function ttBuildReminders() {
   const cache = ttCacheGet();
   if (!cache) return [];
   const now = Date.now();
   const base = new Date(); base.setHours(0, 0, 0, 0);
+  const tname = notifVerifiedName();
+  const phone = phoneGet();
   const list = [];
   (cache.days || []).forEach((d) => {
     const dayNum = Number(d.dayNum);
@@ -5343,6 +5521,9 @@ function ttBuildReminders() {
     (d.sessions || []).forEach((s) => {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
       if (!m) return;
+      const matched = calMatchFor(dayNum, s.time, s['class'] || '');
+      const shiftMin = calShiftFor(matched) * 60000;
+      const brk = ttBreakShort(matched) || (matched && matched.postBreakNote ? String(matched.postBreakNote) : '');
       /* this week AND the next two: the list never runs dry after the last
        * class of the week, and it works for a phone that is not opened for
        * days. Built with the local-time Date constructor (not +24h maths)
@@ -5350,13 +5531,17 @@ function ttBuildReminders() {
       [0, 7, 14].forEach((extra) => {
         const cls = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off0 + extra,
                              Number(m[1]), Number(m[2]), 0, 0);
-        const ts = cls.getTime() - TT_REMIND_BEFORE;
+        const ts = cls.getTime() - shiftMin;
         if (ts < now - TT_GRACE) return;
         list.push({
           ts: ts,
           time: s.time,
           subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
-          cls: s['class'] || ''
+          cls: s['class'] || '',
+          name: tname || '',
+          phone: phone || '',
+          brk: brk || '',
+          shift: calShiftFor(matched)
         });
       });
     });
@@ -5364,8 +5549,11 @@ function ttBuildReminders() {
   return list.sort((a, b) => a.ts - b.ts).slice(0, 40);
 }
 function ttRemindBody(r) {
-  const bits = [r.subject, r.cls, fmtTime12(r.time)].filter(Boolean);
-  return bits.join(' · ');
+  const bits = [r.subject, r.cls, fmtTime12(r.time)];
+  if (r.name) bits.push(r.name);
+  if (r.phone) bits.push('📞 ' + r.phone);
+  if (r.brk) bits.push(r.brk);
+  return bits.filter(Boolean).join(' · ');
 }
 /* v1.6.0 — THE TICK. Page timers (setTimeout) die when a phone throttles or
  * freezes the page, and then the reminder vanished. Now one 10-second tick
@@ -5380,13 +5568,20 @@ function ttRemTick() {
   const shown = ttRemShownGet();
   const due = rem.list.filter((r) => r && r.ts <= now && r.ts >= now - TT_GRACE && shown.indexOf(r.ts) === -1);
   if (!due.length) return;
-  const r = due[due.length - 1];            /* only the most recent one is shown */
-  const late = now - r.ts > 90000;
   due.forEach((d) => { ttRemShownAdd(d.ts); swPost({ type: 'rem-shown', ts: d.ts }); });
-  try {
-    remFireNow(t('remNotifTitle'), (late ? t('remMissedBody') + ' — ' : '') + ttRemindBody(r), 'rls-class-' + r.ts);
-  } catch (eN) {}
-  appLog('info', 'class reminder fired ' + (late ? 'LATE by ' + Math.round((now - r.ts) / 60000) + ' min' : 'on time') + ': ' + ttRemindBody(r));
+  /* v1.8.0: EVERY class gets its OWN notification — a teacher responsible
+   * for 3 classes gets 3 notifications, one per class, staggered ~1.2 s
+   * apart so the phone shows them separately, never merged into one. */
+  due.slice(0, 6).forEach((r, i) => {
+    const late = now - r.ts > 90000;
+    setTimeout(() => {
+      try {
+        remFireNow(t('remNotifTitle'), (late ? t('remMissedBody') + ' — ' : '') + ttRemindBody(r),
+                   'rls-class-' + r.ts, { phone: r.phone || '' });
+      } catch (eN) {}
+      appLog('info', 'class reminder fired ' + (late ? 'LATE by ' + Math.round((now - r.ts) / 60000) + ' min' : 'on time') + ': ' + ttRemindBody(r));
+    }, i * 1200);
+  });
 }
 async function ttRegisterPeriodicSync() {
   try {
@@ -5447,7 +5642,7 @@ async function ttScheduleLocalReminders() {
    * due the moment it wakes (push, background sync, app open, notification tap) */
   swPost({
     type: 'rem-sync',
-    list: upcoming.map((r) => ({ ts: r.ts, title: t('remNotifTitle'), body: ttRemindBody(r), late: t('remMissedBody') }))
+    list: upcoming.map((r) => ({ ts: r.ts, title: t('remNotifTitle'), body: ttRemindBody(r), late: t('remMissedBody'), phone: r.phone || '' }))
   });
   /* channel 3 — the page tick (ttRemTick, every 10 s while the app is alive) */
   /* channel 4 — periodic background sync where the OS grants it */
@@ -5470,14 +5665,191 @@ function ttRemShownAdd(ts) {
   try { localStorage.setItem(LS_REM_SHOWN, JSON.stringify(a.slice(-50))); } catch (e) {}
 }
 function ttCatchUp() { ttRemTick(); }   /* kept for older call sites — the tick does the work */
-/* ── v1.6.0 — THE GUARANTEED OFFLINE ALARM: the phone's own calendar.
+/* ── v1.8.0 — THE GUARANTEED OFFLINE ALARM, rebuilt on THE SCHOOL'S OWN RULES
  * A website cannot wake a phone at an exact minute (no alarm API), but the
- * calendar app can — it needs no internet, no browser, no app open. This
- * builds a standard .ics file from the SAVED timetable: one weekly-repeating
- * event per class with a built-in alert 10 minutes before. Import it once; it
- * keeps ringing every week. Re-importing later UPDATES the same events (stable
- * ids) instead of duplicating them. ── */
-const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+ * calendar app can — no internet, no browser, no app open. The EASY MANUAL
+ * WAY stays the default and the ONLY required step:
+ *     one tap → one small .ics file → open it → ALL classes are in the
+ *     calendar, repeating every week. No account, no approval, no GAS trip.
+ * What changed under the hood — the file now follows the SCHOOL'S RULES
+ * (the same engine the school's own ICS server uses):
+ *   • the weekly repeat runs until the TERM end (semesterStartDate +
+ *     semesterWeeks from the school settings) — not a fixed 26 weeks;
+ *   • each class carries the school's alert rule: default reminder minutes,
+ *     and a class right after a break (e.g. the prayer break) uses that
+ *     break's early-minutes rule — "come 10 min early" becomes the alarm;
+ *   • double periods get their real length; the break note goes into the
+ *     event description;
+ *   • stable UIDs (same format the school server uses) → re-importing
+ *     after a timetable change UPDATES the same events, never duplicates;
+ *   • "Remove all class alarms" exports a cancel-file that deletes them;
+ *   • when the school changes the timetable the app says so and offers a
+ *     one-file update (updates changed classes + deletes removed ones).
+ * The rules arrive ONCE from the school server (calmeta) and are cached on
+ * the phone — everything after that is built locally and works offline. */
+const LS_CALMETA   = 'rls_pwa_calmeta_v1';
+const LS_ICS_STATE = 'rls_pwa_icsstate_v1';
+let calMetaLive = null;
+
+function calMetaGet() {                       /* cache-first, offline-safe */
+  if (calMetaLive) return calMetaLive;
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_CALMETA) || 'null');
+    if (v && v.ok && Array.isArray(v.sessions)) { calMetaLive = v; return v; }
+  } catch (e) {}
+  return null;
+}
+function calMetaCacheSet(m) {
+  try { localStorage.setItem(LS_CALMETA, JSON.stringify(m)); } catch (e) {}
+  calMetaLive = m || null;
+}
+/* best-effort fetch of the school rules — NEVER blocks, NEVER errors the UI.
+ * Old backends (no calmeta action) simply keep the cached rules. */
+async function calMetaRefresh() {
+  const id = notifTeacherId();
+  if (!id) return null;
+  try {
+    const r = await Promise.race([
+      notifyGet('action=calmeta&id=' + encodeURIComponent(id)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))
+    ]);
+    if (r && r.ok && Array.isArray(r.sessions)) {
+      r._ts = Date.now();
+      calMetaCacheSet(r);
+      appLog('info', 'school rules loaded: ' + r.sessions.length + ' sessions · reminder ' +
+        (Number(r.reminderMinutes) || 0) + ' min' +
+        (r.semesterStartDate ? ' · term from ' + r.semesterStartDate + ' · ' + (Number(r.semesterWeeks) || 16) + ' weeks' : '') +
+        ' · breaks ' + (Array.isArray(r.breaks) ? r.breaks.length : 0));
+      try { renderCalUpdBanner(); } catch (eB) {}
+      return r;
+    }
+    if (r && r.error) appLog('info', 'school rules: server answered without data (' + String(r.error).slice(0, 80) + ') — keeping cached rules');
+  } catch (e) { /* offline or old backend — cached rules keep working */ }
+  return null;
+}
+/* term end — mirrors the school ICS engine (semesterStartDate + semesterWeeks;
+ * sane fallback: {weeks} weeks from today, never 1970, never in the past) */
+function calTermEnd() {
+  const m = calMetaGet();
+  const now = new Date();
+  let weeks = m ? (Number(m.semesterWeeks) || 16) : 16;
+  if (!(weeks >= 1) || weeks > 52) weeks = 16;
+  let start = null;
+  const raw = m ? String(m.semesterStartDate || '').trim() : '';
+  const mm = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw);
+  if (mm) { start = new Date(+mm[1], +mm[2] - 1, +mm[3]); start.setHours(0, 0, 0, 0); if (isNaN(start.getTime())) start = null; }
+  let end;
+  if (start) { end = new Date(start.getTime() + weeks * 7 * 86400000); if (end.getTime() <= now.getTime()) end = new Date(now.getTime() + weeks * 7 * 86400000); }
+  else end = new Date(now.getTime() + weeks * 7 * 86400000);
+  /* Egypt has DST again: pure ms arithmetic can land on 23:00 of the day
+   * BEFORE the calendar date you meant. Renormalize to LOCAL midnight so
+   * the UNTIL date always matches the term end the school set. */
+  end = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  return { start: start, end: end, weeks: weeks };
+}
+/* the alert rule for ONE class — school rule when known, else the app default.
+ * A class right after a break uses that break's early minutes (prayer break
+ * → "come 10 min early" → the alarm fires 10 min before the class). */
+function calShiftFor(matched) {
+  let base = 10;
+  const m = calMetaGet();
+  if (m && isFinite(Number(m.reminderMinutes)) && Number(m.reminderMinutes) >= 0) base = Number(m.reminderMinutes);
+  let sh = base;
+  if (matched && Number(matched.reminderMinutes) >= 0 && isFinite(Number(matched.reminderMinutes))) sh = Number(matched.reminderMinutes);
+  else if (matched && matched.afterBreak && Number(matched.breakEarlyMin) > sh) sh = Number(matched.breakEarlyMin);
+  if (!isFinite(sh) || sh < 0) sh = 0;
+  if (sh > 120) sh = 120;
+  return Math.round(sh);
+}
+/* match a saved-timetable session to the school's rule session (day + time,
+ * prefer the same class) — this is how breaks / real durations ride along */
+function calMatchFor(dayNum, time, cls) {
+  const m = calMetaGet();
+  if (!m || !Array.isArray(m.sessions)) return null;
+  let hit = null;
+  for (const s of m.sessions) {
+    if (Number(s.dayNum) !== Number(dayNum)) continue;
+    if (('0' + Number(s.hour)).slice(-2) + ':' + ('0' + Number(s.minute || 0)).slice(-2) !== String(time)) continue;
+    if (cls && s.classId === cls) return s;
+    if (!hit) hit = s;
+  }
+  return hit;
+}
+/* stable fingerprint of the alarm-relevant timetable (id + every slot) */
+function ttFingerprint(days, id) {
+  const parts = [];
+  (days || []).slice().forEach((d) => {
+    (d.sessions || []).slice().sort((a, b) => _ttMin(a.time) - _ttMin(b.time)).forEach((s) => {
+      parts.push(d.dayNum + '|' + s.time + '|' + (s['class'] || '') + '|' + (s.subject || '') + '/' + (s.subjectAr || ''));
+    });
+  });
+  const str = String(id || '') + '\n' + parts.sort().join('\n');
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) { h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; }
+  return h.toString(36);
+}
+/* what was exported, so "remove" and "outdated" know exactly what exists */
+function icsStateGet() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_ICS_STATE) || 'null');
+    if (v && Array.isArray(v.uids)) return v;
+  } catch (e) {}
+  return null;
+}
+function icsStateSet(uids, fp, id) {
+  try { localStorage.setItem(LS_ICS_STATE, JSON.stringify({ uids: (uids || []).slice(0, 400), fp: String(fp || ''), id: String(id || ''), ts: Date.now() })); } catch (e) {}
+}
+function icsStale() {
+  const st = icsStateGet();
+  if (!st || !st.fp || !st.uids.length) return false;
+  const c = ttCacheGet();
+  if (!c) return false;
+  return String(st.fp) !== ttFingerprint(c.days, c.id) || String(st.id || '') !== String(c.id || '');
+}
+function renderCalUpdBanner() {
+  const b = $('calUpdBanner');
+  if (!b) return;
+  const show = icsStale();
+  b.style.display = show ? 'flex' : 'none';
+  if (show) { const x = $('calUpdTxt'); if (x) x.textContent = t('calUpdBanner'); }
+}
+const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];   /* RRULE BYDAY codes, Sunday-first */
+/* ── the alarm sessions, built from the SAVED timetable (what the teacher
+ *    sees in “My schedule”) and enriched with the school's rule set ── */
+function ttAlarmSessions() {
+  const cache = ttCacheGet();
+  if (!cache) return [];
+  const now = new Date();
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const term = calTermEnd();
+  const list = [];
+  (cache.days || []).forEach((d) => {
+    const dayNum = Number(d.dayNum);
+    if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) return;
+    (d.sessions || []).forEach((s) => {
+      const mm = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
+      if (!mm) return;
+      const off = (dayNum - base.getDay() + 7) % 7;
+      let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(mm[1]), Number(mm[2]), 0, 0);
+      if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(mm[1]), Number(mm[2]), 0, 0);
+      const matched = calMatchFor(dayNum, s.time, s['class'] || '');
+      const shift = calShiftFor(matched);
+      const dur = matched && Number(matched.durationMinutes) > 0 ? Number(matched.durationMinutes) : 45;
+      const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || (matched ? matched.subjectName : '') || '') : (s.subject || (matched ? matched.subjectName : '') || s.subjectAr || '');
+      const cls = s['class'] || (matched ? matched.classId : '') || '';
+      const breakNote = (matched && matched.afterBreak && matched.postBreakNote) ? String(matched.postBreakNote) : '';
+      const dayCode = ICS_DAYS[dayNum];
+      const uid = 'tt-' + String(cache.id || 't').replace(/[^A-Za-z0-9_-]/g, '') + '-' +
+                  String(cls || 'x').replace(/[^A-Za-z0-9_-]/g, '') + '-' + dayCode + '-' +
+                  Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
+      list.push({ dayNum: dayNum, time: s.time, subj: subj, cls: cls, shift: shift, dur: dur,
+                  breakNote: breakNote, breakEarly: matched && matched.afterBreak ? Number(matched.breakEarlyMin) || 0 : 0,
+                  start: start, uid: uid });
+    });
+  });
+  list.sort((a, b) => a.dayNum - b.dayNum || _ttMin(a.time) - _ttMin(b.time));
+  return list;
+}
 function icsEsc(v) {
   return String(v || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 }
@@ -5495,76 +5867,146 @@ function icsStamp(d) {
   const p = (n) => (n < 10 ? '0' : '') + n;
   return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + 'T' + p(d.getHours()) + p(d.getMinutes()) + '00';
 }
-function ttBuildIcs() {
-  const cache = ttCacheGet();
-  if (!cache) return '';
+function icsUtc(d) {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}$/, '');
+}
+/* cancelled stubs — importing a file that carries these DELETES the matching
+ * events (same UIDs): this is what makes "remove" and "update" one-tap jobs */
+function calCancelStubs(uids) {
   const now = new Date();
-  const base = new Date(); base.setHours(0, 0, 0, 0);
-  const mins = TT_REMIND_BEFORE / 60000;
-  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:CANCEL',
                'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes')];
   let n = 0;
-  (cache.days || []).forEach((d) => {
-    const dayNum = Number(d.dayNum);
-    if (isNaN(dayNum)) return;
-    (d.sessions || []).forEach((s) => {
-      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
-      if (!m) return;
-      let off = (dayNum - base.getDay() + 7) % 7;
-      let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(m[1]), Number(m[2]), 0, 0);
-      if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(m[1]), Number(m[2]), 0, 0);
-      const end = new Date(start.getTime() + 45 * 60000);
-      const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
-      const cls = s['class'] || '';
-      const title = [subj, cls].filter(Boolean).join(' · ') || 'RLS class';
-      const uid = 'rls-' + String(cache.id || 't').replace(/[^A-Za-z0-9]/g, '') + '-' + dayNum + '-' + String(s.time).replace(':', '') + '-' +
-                  String(cls || subj).replace(/[^A-Za-z0-9\u0600-\u06FF]/g, '') + '@rls-uploader';
-      /* 26 weeks ≈ one term; re-import after a timetable change */
-      [
-        'BEGIN:VEVENT',
-        'UID:' + uid,
-        'DTSTAMP:' + now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
-        'DTSTART:' + icsStamp(start),
-        'DTEND:' + icsStamp(end),
-        'RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[dayNum] + ';COUNT=26',
-        'SUMMARY:' + icsEsc(title),
-        'DESCRIPTION:' + icsEsc(fmtTime12(s.time) + (cls ? ' · ' + cls : '')),
-        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + mins + 'M', 'DESCRIPTION:' + icsEsc(title), 'END:VALARM',
-        'END:VEVENT'
-      ].forEach((l) => out.push(l)); n++;
-    });
+  (uids || []).forEach((u) => {
+    const base = new Date(); base.setHours(0, 0, 0, 0);
+    [
+      'BEGIN:VEVENT', 'UID:' + u, 'DTSTAMP:' + icsUtc(now),
+      'DTSTART:' + icsStamp(base), 'DTEND:' + icsStamp(new Date(base.getTime() + 60000)),
+      'SUMMARY:' + icsEsc(LANG === 'ar' ? 'حصة RLS (ملغاة)' : 'RLS class (cancelled)'), 'STATUS:CANCELLED', 'TRANSP:TRANSPARENT',
+      'END:VEVENT'
+    ].forEach((l) => out.push(l)); n++;
   });
   out.push('END:VCALENDAR');
   return n ? out.map(icsFold).join('\r\n') + '\r\n' : '';
 }
-async function ttExportIcs() {
-  const ics = ttBuildIcs();
-  if (!ics) { toast(t('icsNone'), 'warn'); appLog('warn', 'calendar alarms: no saved timetable yet'); return; }
-  const count = (ics.match(/BEGIN:VEVENT/g) || []).length;
+function ttBuildIcsFrom(list) {
+  if (!list || !list.length) return '';
+  const now = new Date();
+  const term = calTermEnd();
+  /* UNTIL = term end, 23:59 local → clean UTC (exclusive-safe for the last week) */
+  const until = icsUtc(new Date(term.end.getTime() + (23 * 60 + 59) * 60000));
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+               'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes'),
+               'X-WR-TIMEZONE:Africa/Cairo'];
+  const phone = phoneGet();
+  const tname = notifVerifiedName();
+  list.forEach((a) => {
+    const end = new Date(a.start.getTime() + a.dur * 60000);
+    const title = [a.subj, a.cls].filter(Boolean).join(' · ') || 'RLS class';
+    const desc = [
+      fmtTime12(a.time) + (a.cls ? ' · ' + a.cls : ''),
+      t('icsRemind', { n: String(a.shift) }),
+      a.breakNote ? '🔔 ' + a.breakNote : '',
+      tname ? (LANG === 'ar' ? 'المعلم: ' : 'Teacher: ') + tname : '',
+      phone ? '📞 ' + phone : '',
+      t('icsTerm', { d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) })
+    ].filter(Boolean);
+    [
+      'BEGIN:VEVENT',
+      'UID:' + a.uid,
+      'DTSTAMP:' + icsUtc(now),
+      'DTSTART:' + icsStamp(a.start),
+      'DTEND:' + icsStamp(end),
+      'RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[a.dayNum] + ';UNTIL=' + until,
+      'SUMMARY:' + icsEsc(title),
+      'DESCRIPTION:' + icsEsc(desc.join('\n')),
+      a.cls ? 'LOCATION:' + icsEsc(a.cls) : '',
+      'STATUS:CONFIRMED',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + a.shift + 'M',
+        'DESCRIPTION:' + icsEsc(title + (a.breakNote ? ' — ' + a.breakNote : '')),
+      'END:VALARM',
+      'END:VEVENT'
+    ].forEach((l) => { if (l) out.push(l); });
+  });
+  out.push('END:VCALENDAR');
+  return out.map(icsFold).join('\r\n') + '\r\n';
+}
+function ttBuildIcs() { return ttBuildIcsFrom(ttAlarmSessions()); }   /* compat wrapper */
+/* share-or-download: iPhone gets the share sheet (Calendar → Add All),
+ * everything else downloads the file — the teacher just OPENS it */
+async function icsDeliver(text, filename, okMsg) {
   try {
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const file = new File([blob], 'rls-class-alarms.ics', { type: 'text/calendar' });
-    /* iPhone / iPad: the share sheet is the way into the Calendar app */
+    const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+    const file = new File([blob], filename, { type: 'text/calendar' });
     if (detectIOS() && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); appLog('info', 'calendar alarms: shared ' + count + ' weekly classes'); return; }
+      try { await navigator.share({ files: [file] }); appLog('info', 'calendar file shared: ' + filename); return; }
       catch (eSh) {
-        /* user closed the sheet — done, nothing to say */
-        if (eSh && eSh.name === 'AbortError') { appLog('info', 'calendar alarms: share sheet closed by user'); return; }
-        appLog('warn', 'calendar alarms: share sheet failed (' + ((eSh && eSh.name) || '?') + ') — falling back to download');
+        if (eSh && eSh.name === 'AbortError') { appLog('info', 'share sheet closed by user'); return; }
+        appLog('warn', 'share failed (' + ((eSh && eSh.name) || '?') + ') — falling back to download');
       }
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'rls-class-alarms.ics';
+    a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    /* v1.7.0: honest per-platform "what now" — never a silent no-op */
-    toast(detectIOS() ? t('gcalIosNoShare') : t('icsDone', { n: String(count) }), 'ok');
-    appLog('info', 'calendar alarms: file saved (' + count + ' weekly classes, alert ' + (TT_REMIND_BEFORE / 60000) + ' min before)');
+    toast(okMsg, 'ok');
   } catch (e) {
     toast(t('icsFail'), 'er');
-    appLog('err', 'calendar alarms failed: ' + (e && e.message));
+    appLog('err', 'calendar file failed: ' + (e && e.message));
   }
+}
+/* THE EASY WAY — one file, all classes, school rules, no accounts */
+function ttExportIcs() {
+  const list = ttAlarmSessions();
+  if (!list.length) { toast(t('icsNone'), 'warn'); appLog('warn', 'calendar alarms: no saved timetable yet'); return; }
+  const ics = ttBuildIcsFrom(list);
+  const n = list.length;
+  const cache = ttCacheGet();
+  icsStateSet(list.map((a) => a.uid), ttFingerprint(cache.days, cache.id), cache.id);
+  appLog('info', 'calendar alarms: file built (' + n + ' weekly classes · alert per school rule · until term end)');
+  try { renderCalUpdBanner(); } catch (eB) {}
+  icsDeliver(ics, 'rls-class-alarms.ics', detectIOS() ? t('gcalIosNoShare') : t('icsDone', { n: String(n) }));
+}
+/* after a timetable change: ONE file that updates changed classes and
+ * deletes the removed ones (fresh events + cancelled old UIDs, one import) */
+function ttExportIcsUpdate() {
+  const list = ttAlarmSessions();
+  const st = icsStateGet();
+  if (!list.length) { toast(t('icsNone'), 'warn'); return; }
+  const cache = ttCacheGet();
+  const newUids = list.map((a) => a.uid);
+  const gone = (st && Array.isArray(st.uids)) ? st.uids.filter((u) => newUids.indexOf(u) === -1) : [];
+  const head = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+                'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes'), 'X-WR-TIMEZONE:Africa/Cairo'];
+  let ics = ttBuildIcsFrom(list);
+  if (gone.length) {
+    /* merge at the LINE level: everything from the first VEVENT of each part */
+    const evLines = ttBuildIcsFrom(list).split('\r\n');
+    const evOnly = evLines.slice(evLines.indexOf('BEGIN:VEVENT'), evLines.lastIndexOf('END:VCALENDAR'));
+    const ccLines = calCancelStubs(gone).split('\r\n');
+    const ccOnly = ccLines.slice(ccLines.indexOf('BEGIN:VEVENT'), ccLines.lastIndexOf('END:VCALENDAR'));
+    ics = head.concat(evOnly, ccOnly, ['END:VCALENDAR']).join('\r\n') + '\r\n';
+  }
+  icsStateSet(newUids, ttFingerprint(cache.days, cache.id), cache.id);
+  appLog('info', 'calendar alarms UPDATED: ' + list.length + ' classes' + (gone.length ? ' · ' + gone.length + ' removed' : ''));
+  try { renderCalUpdBanner(); } catch (eB) {}
+  icsDeliver(ics, 'rls-class-alarms-update.ics', t('calUpdDone'));
+}
+/* REMOVE — one file that deletes every alarm this phone exported */
+function ttExportIcsRemove() {
+  const st = icsStateGet();
+  let uids = (st && st.uids && st.uids.length) ? st.uids.slice() : [];
+  if (!uids.length) {
+    /* never exported? still allow removing what the CURRENT timetable would have created */
+    uids = ttAlarmSessions().map((a) => a.uid);
+  }
+  if (!uids.length) { toast(t('calRemoveNone'), 'warn'); return; }
+  const ics = calCancelStubs(uids);
+  icsStateSet([], '', '');
+  appLog('info', 'calendar alarms REMOVE file: ' + uids.length + ' class(es)');
+  try { renderCalUpdBanner(); } catch (eB) {}
+  icsDeliver(ics, 'rls-class-alarms-remove.ics', t('calRemoveDone'));
 }
 
 /* ── v1.7.0 — REAL GOOGLE CALENDAR INTEGRATION ────────────────────────
@@ -5589,12 +6031,15 @@ function gcalNextOccurrence(dayNum, time) {
 function gcalEventUrl(dayNum, sess) {
   const start = gcalNextOccurrence(dayNum, sess && sess.time);
   if (!start) return '';
-  const end = new Date(start.getTime() + 45 * 60000);   /* same 45-min class length the reminders use */
+  const matched = calMatchFor(dayNum, sess && sess.time, sess ? sess['class'] || '' : '');
+  const dur = matched && Number(matched.durationMinutes) > 0 ? Number(matched.durationMinutes) : 45;
+  const end = new Date(start.getTime() + dur * 60000);
   const p2 = (n) => (n < 10 ? '0' : '') + n;
   const f = (d) => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 'T' + p2(d.getHours()) + p2(d.getMinutes()) + '00';
-  const subj = (LANG === 'ar') ? (sess.subjectAr || sess.subject || '') : (sess.subject || sess.subjectAr || '');
-  const cls = sess['class'] || '';
+  const subj = (LANG === 'ar') ? (sess.subjectAr || sess.subject || (matched ? matched.subjectName : '') || '') : (sess.subject || (matched ? matched.subjectName : '') || sess.subjectAr || '');
+  const cls = sess['class'] || (matched ? matched.classId : '') || '';
   const title = [subj, cls].filter(Boolean).join(' · ') || 'RLS class';
+  const brk = ttBreakShort(matched);
   let tz = '';
   try { tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (e) {}
   return 'https://calendar.google.com/calendar/render?' + [
@@ -5602,10 +6047,20 @@ function gcalEventUrl(dayNum, sess) {
     'text=' + encodeURIComponent(title),
     'dates=' + f(start) + '/' + f(end),
     'recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[dayNum]),
-    'details=' + encodeURIComponent((LANG === 'ar' ? 'حصة أسبوعية من RLS Uploader' : 'Weekly class from RLS Uploader') + (cls ? ' · ' + cls : '')),
+    'details=' + encodeURIComponent([
+      (LANG === 'ar' ? 'حصة أسبوعية من RLS Uploader' : 'Weekly class from RLS Uploader') + (cls ? ' · ' + cls : ''),
+      brk ? '🔔 ' + brk : '',
+      phoneGet() ? '📞 ' + phoneGet() : ''
+    ].filter(Boolean).join('\n')),
     tz ? 'ctz=' + encodeURIComponent(tz) : ''
   ].filter(Boolean).join('&');
 }
+/* v1.8.0 — the modal is reordered around the EASY WAY:
+ *   1) ONE small file → all classes, school alert rule, term length —
+ *      no account, no approval, no server trip (works offline);
+ *   2) per-class quick-add links (honest note: Google uses the phone's
+ *      DEFAULT alert there — often 30 min — not the school rule);
+ *   3) update banner when the timetable changed + REMOVE button. */
 function gcalModal() {
   if ($('gcOv')) return;
   const cache = ttCacheGet();
@@ -5634,6 +6089,17 @@ function gcalModal() {
     });
   }
   const hintKey = detectIOS() ? 'gcalIcsHintIos' : (detectAndroid() ? 'gcalIcsHintAnd' : 'gcalIcsHintPc');
+  const alarm = ttAlarmSessions();
+  const shifts = alarm.map((a) => a.shift);
+  const baseShift = shifts.length ? Math.min.apply(null, shifts) : 10;
+  const hasBreakShift = shifts.some((s) => s !== baseShift);
+  const term = calTermEnd();
+  const rulesLine = n ? t('calRules', {
+    r: String(baseShift),
+    brk: hasBreakShift ? ' + ' + t('breakBefore') : '',
+    d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  }) : '';
+  const stale = icsStale();
   card.innerHTML =
     '<div class="ms-hd">' +
       '<svg class="ic"><use href="#i-cal"/></svg>' +
@@ -5641,14 +6107,30 @@ function gcalModal() {
       '<button id="gcClose" class="bclose" type="button">✕</button>' +
     '</div>' +
     '<div class="ms-list">' +
-      '<div class="set-note">' + escapeHtml(t('gcalIntro')) + '</div>' +
+      /* 1) THE EASY WAY — one file, all classes, school rules */
       (n
         ? '<div class="gc-count">' + escapeHtml(t('gcalCount', { n: String(n) })) + '</div>' +
+          (n > 1 ? '<div class="set-note">' + escapeHtml(t('multiNote', { n: String(n) })) + '</div>' : '') +
+          '<button id="gcEasy" class="btn2 primary" type="button" style="width:100%"><svg class="ic"><use href="#i-download"/></svg> ' + escapeHtml(t('calEasyBtn')) + '</button>' +
+          '<div class="set-note">' + escapeHtml(t('calEasyNote')) + '</div>' +
+          '<div class="set-note" style="font-weight:700">' + escapeHtml(rulesLine) + '</div>' +
+          (stale
+            ? '<div id="gcUpdBanner" class="rb" style="display:flex;flex-direction:column;gap:8px;background:#92400e">' +
+              '<div class="rb-t">⏰ ' + escapeHtml(t('calUpdBanner')) + '</div>' +
+              '<button id="gcUpd" class="btn2" type="button">' + escapeHtml(t('calUpdBtn')) + '</button>' +
+              '</div>'
+            : '') +
+          '<div class="gc-or">' + escapeHtml(t('gcalOr')) + '</div>' +
+          /* 2) per-class quick-add — with the honest default-alert note */
+          '<div class="set-note">' + escapeHtml(t('gcalIntro')) + '</div>' +
           rows +
           '<div class="set-note">' + escapeHtml(t('gcalEvery')) + '</div>' +
+          '<div class="set-note">' + escapeHtml(t('gcalRemindNote')) + '</div>' +
           '<div class="set-note">' + escapeHtml(t('gcalAfterChange')) + '</div>' +
-          '<div class="gc-or">' + escapeHtml(t('gcalOr')) + '</div>' +
-          '<button id="gcIcs" class="btn2" type="button" style="width:100%"><svg class="ic"><use href="#i-download"/></svg> ' + escapeHtml(t('gcalIcsBtn')) + '</button>' +
+          '<div class="gc-or">—</div>' +
+          /* 3) REMOVE — one cancel-file deletes them all */
+          '<button id="gcRemove" class="btn2" type="button" style="width:100%"><svg class="ic"><use href="#i-trash"/></svg> ' + escapeHtml(t('calRemoveBtn')) + '</button>' +
+          '<div class="set-note">' + escapeHtml(t('calRemoveNote')) + '</div>' +
           '<div class="set-note" id="gcIcsHint">' + escapeHtml(t(hintKey)) + '</div>'
         : '<div class="empty">' + escapeHtml(t('gcalNone')) + '</div>'
       ) +
@@ -5664,8 +6146,12 @@ function gcalModal() {
       appLog('info', 'gcal: event link opened (weekly repeat included)');
     }
   });
-  const icsBtn = $('gcIcs');
-  if (icsBtn) icsBtn.addEventListener('click', () => { try { ttExportIcs(); } catch (eIc) {} });
+  const easyBtn = $('gcEasy');
+  if (easyBtn) easyBtn.addEventListener('click', () => { try { ttExportIcs(); } catch (eIc) {} });
+  const updBtn = $('gcUpd');
+  if (updBtn) updBtn.addEventListener('click', () => { try { ttExportIcsUpdate(); } catch (eUd) {} });
+  const rmBtn = $('gcRemove');
+  if (rmBtn) rmBtn.addEventListener('click', () => { try { ttExportIcsRemove(); } catch (eRm) {} });
 }
 
 
@@ -5770,20 +6256,31 @@ function remBanner(title, body) {
 async function remFireNow(title, body, tag, opts) {
   opts = opts || {};
   let shown = 'none';
-  /* layer 1 — page-level notification */
+  const actions = opts.phone ? [
+    { action: 'call', title: '📞 ' + t('actCall') },
+    { action: 'copy', title: '⧉ ' + t('actCopy') }
+  ] : null;
+  /* layer 1 — page-level notification (no action buttons here — the page
+   * Notification constructor cannot show them; the SW layer below can) */
   try {
     if (window.Notification && Notification.permission === 'granted') {
       new Notification(title, { body: body, tag: tag });
       shown = 'page';
     }
   } catch (eN) {}
-  /* layer 2 — service-worker notification (constructor missing / threw) */
-  if (shown === 'none' && 'serviceWorker' in navigator) {
+  /* layer 2 — service-worker notification (constructor missing / threw).
+   * v1.8.0: with a phone number it carries CALL and COPY buttons and the
+   * number in notification.data, so a tap calls, a long-press copy works. */
+  if ('serviceWorker' in navigator) {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
-        await reg.showNotification(title, { body: body, tag: tag });
-        shown = 'sw';
+        await reg.showNotification(title, Object.assign(
+          { body: body, tag: tag, icon: '/icon-192.png', badge: '/icon-192.png',
+            vibrate: [280, 120, 280], data: { phone: opts.phone || '', tag: tag } },
+          actions ? { actions: actions } : {}
+        ));
+        shown = shown === 'page' ? 'page+sw' : 'sw';
       }
     } catch (eS) {}
   }
@@ -6139,6 +6636,9 @@ async function ttLoadInto(box, force) {
     ttCacheSet(id, days);
     /* v1.5.1: the saved copy changed → re-arm the offline reminders */
     try { ttScheduleLocalReminders(); } catch (eTT1) {}
+    /* v1.8.0: refresh the school rules too (term/breaks may have moved with
+       the timetable) — best-effort, never blocks the schedule painting */
+    try { calMetaRefresh(); } catch (eTT2) {}
     box.innerHTML = myScheduleHtml(days, { savedTs: Date.now() });
     box.dataset.done = '1';
   } catch (e) {
@@ -6379,6 +6879,20 @@ function notifWeekPlanHtml(pl) {
   const more = items.length > 40 ? '<div class="nq-row" style="opacity:.65">… +' + (items.length - 40) + '</div>' : '';
   return '<b>' + escapeHtml(t('wsPlanCount', { n: String(pl.count || items.length), w: pl.week || '' })) + '</b>' + rows + more;
 }
+/* the one-line summary of the school rules currently applied to the file */
+function calRulesText() {
+  const alarm = ttAlarmSessions();
+  if (!alarm.length) return '';
+  const shifts = alarm.map((a) => a.shift);
+  const baseShift = Math.min.apply(null, shifts);
+  const hasBreakShift = shifts.some((s) => s !== baseShift);
+  const term = calTermEnd();
+  return t('calRules', {
+    r: String(baseShift),
+    brk: hasBreakShift ? ' + ' + t('breakBefore') : '',
+    d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  });
+}
 $('wsStatusBtn').addEventListener('click', notifWeekStatus);
 $('wsBuildBtn').addEventListener('click', () => notifWeekBuild(false));
 $('wsBuildNextBtn').addEventListener('click', () => notifWeekBuild(true));
@@ -6419,6 +6933,103 @@ async function notifIdSave() {
 }
 $('notifTeacherId').addEventListener('change', notifIdSave);
 $('notifTeacherId').addEventListener('blur', notifIdSave);
+
+/* ── v1.8.0: copy helper — shared by notification actions, the admin
+ *    phone list and the deep link the worker opens when no window existed ── */
+function copyPhone(p) {
+  const num = String(p || '').trim();
+  if (!num) return;
+  const done = () => { try { toast(t('copied'), 'ok'); } catch (e) {} };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(num).then(done).catch(() => copyPhoneFallback(num, done));
+      return;
+    }
+  } catch (e) {}
+  copyPhoneFallback(num, done);
+}
+function copyPhoneFallback(num, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = num; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+    if (typeof done === 'function') done();
+  } catch (e) {}
+}
+/* worker → page: the “Copy” button on a class-reminder notification */
+try {
+  navigator.serviceWorker.addEventListener('message', (ev) => {
+    const d = ev && ev.data;
+    if (d && d.type === 'copy-phone' && d.phone) copyPhone(d.phone);
+  });
+} catch (eSw) {}
+/* deep link the worker opens when no window was open: /#copy=<number> */
+(function () {
+  try {
+    const m = /^#copy=(.+)$/.exec(location.hash || '');
+    if (m) { copyPhone(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); }
+  } catch (e) {}
+})();
+
+/* ── v1.8.0: the teacher's phone number — Settings row ── */
+function notifPhoneSave() {
+  const el = $('notifPhone');
+  if (!el) return;
+  const st = $('notifPhoneStat');
+  const show = (txt, kind) => {
+    if (!st) return;
+    st.style.display = txt ? 'block' : 'none';
+    st.textContent = txt;
+    st.style.color = kind === 'ok' ? 'var(--gn)' : kind === 'er' ? 'var(--rd)' : 'var(--t1)';
+  };
+  const p = String(el.value || '').trim();
+  if (!p) { phoneSet(''); show('', ''); return; }
+  if (!phoneValid(p)) { show(t('phBad'), 'er'); return; }
+  phoneSet(p.replace(/[\s\-().]/g, ''));
+  phoneSyncServer('settings');
+  phoneTagOneSignal();
+  try { ttScheduleLocalReminders(); } catch (eR) {}   /* reminders now carry the number */
+  show(t('phSaved'), 'ok');
+  appLog('info', 'phone number saved on this phone');
+}
+$('notifPhoneSave').addEventListener('click', notifPhoneSave);
+$('notifPhone').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); notifPhoneSave(); } });
+
+/* ── v1.8.0: calendar-alarm banner + remove (Settings card) ── */
+$('calUpdBtn').addEventListener('click', () => { try { ttExportIcsUpdate(); } catch (eU) {} });
+$('calRemoveBtn').addEventListener('click', () => { try { ttExportIcsRemove(); } catch (eR) {} });
+
+/* ── v1.8.0: admin — teachers' phone numbers (tap to call, one tap to copy) ── */
+function notifPhonesView() {
+  const out = $('notifOut');
+  const token = String(($('notifToken') && $('notifToken').value) || '').trim();
+  out.style.display = 'block';
+  out.innerHTML = '<b>' + escapeHtml(t('phonesTitle')) + '</b><div style="opacity:.7">…</div>';
+  notifyGet('action=phonelist&token=' + encodeURIComponent(token)).then((r) => {
+    if (!r || !r.ok || !Array.isArray(r.items)) {
+      out.innerHTML = '<div style="color:#b3261e">' + escapeHtml(t('phonesErr')) + '</div>';
+      return;
+    }
+    if (!r.items.length) {
+      out.innerHTML = '<div style="opacity:.75">' + escapeHtml(t('phonesNone')) + '</div>';
+      return;
+    }
+    const rows = r.items.map((it) => {
+      const ph = String(it.phone || '').replace(/[^+\d]/g, '');
+      return '<div class="nq-row" style="display:flex;gap:10px;align-items:center">' +
+        '<span style="flex:1">' + escapeHtml(it.name || it.id || '') + '</span>' +
+        '<a href="tel:' + escapeHtml(ph) + '" style="font-weight:800;direction:ltr">' + escapeHtml(it.phone || '') + '</a>' +
+        '<button class="btn2" data-copy="' + escapeHtml(ph) + '" style="padding:4px 12px">⧉</button>' +
+        '</div>';
+    }).join('');
+    out.innerHTML = '<b>' + escapeHtml(t('phonesTitle')) + '</b>' + rows;
+    Array.prototype.forEach.call(out.querySelectorAll('[data-copy]'), (b) => {
+      b.addEventListener('click', () => copyPhone(b.getAttribute('data-copy') || ''));
+    });
+  }).catch(() => { out.innerHTML = '<div style="color:#b3261e">' + escapeHtml(t('phonesErr')) + '</div>'; });
+}
+$('notifPhonesBtn').addEventListener('click', notifPhonesView);
 
 /* v1.1.2 — diagnose: runs every check that can block notifications and
  * prints the report right on the phone, so nothing stays hidden. */
@@ -6540,6 +7151,15 @@ async function notifDiag() {
   }
   add('na', t('diagPeriodic', { s: ttPeriodicState || (('periodicSync' in ServiceWorkerRegistration.prototype) ? 'ready' : 'not supported on this browser') }));
   add('na', t('diagCal'));
+  /* v1.8.0: what the calendar-alarms state is on this phone */
+  try {
+    const stIcs = icsStateGet();
+    if (stIcs && stIcs.uids && stIcs.uids.length) {
+      add('na', t('diagIcsState', { n: String(stIcs.uids.length), f: icsStale() ? t('diagIcsStale') : t('diagIcsFresh') }));
+    } else {
+      add('na', t('diagIcsNone'));
+    }
+  } catch (eDI) {}
   add(notifIsOn() ? 'ok' : 'na', t('diagLocalOn') + ': ' + (notifIsOn() ? 'ON' : 'OFF') + (notifIsOn() ? '' : ' — ' + t('diagSwitchHint')));
   box.innerHTML = '<b>' + escapeHtml(t('diagHd')) + '</b>' + lines.join('');
   appLog(nErr ? 'warn' : 'info', 'diagnose: ' + nOk + ' ✓ / ' + nErr + ' problem(s)' + (errs.length ? ' — ' + errs.join(' | ') : '') + (repaired ? ' · subscription repaired' : ''));
@@ -6575,7 +7195,13 @@ function notifApplyTexts() {
   $('notifHd').textContent = t('notifHd');
   $('notifEnableLbl').textContent = t('notifEnableLbl');
   $('notifDisableLbl').textContent = t('notifDisableLbl');
-  try { $('icsHd').textContent = t('icsHd'); $('icsNote').textContent = t('icsNote'); $('icsLbl').textContent = t('icsLbl'); } catch (eIcs) {}
+  try { $('icsHd').textContent = t('icsHd'); $('icsNote').textContent = t('icsNote'); } catch (eIcs) {}
+  /* v1.8.0 — the easy-way calendar card labels */
+  try { $('icsLbl').textContent = t('calEasyBtn'); } catch (eC0) {}
+  try { $('calEasyNote').textContent = t('calEasyNote'); } catch (eC1) {}
+  try { $('calRulesNote').textContent = calRulesText(); } catch (eC2) {}
+  try { $('calRemoveLbl').textContent = t('calRemoveBtn'); } catch (eC3) {}
+  try { $('calRemoveNote').textContent = t('calRemoveNote'); } catch (eC4) {}
   try { $('gcalLbl').textContent = t('gcalBtn'); } catch (eGc0) {}
   try { $('diagRefreshLbl').textContent = t('diagRefreshLbl'); } catch (eDr) {}
   $('notifTestLbl').textContent = t('notifTestLbl');
@@ -6596,6 +7222,15 @@ function notifApplyTexts() {
   try { remCapsRender(); } catch (eRT6) {}
   $('notifIdLbl').textContent = t('notifIdLbl');
   $('notifIdNote').textContent = t('notifIdNote');
+  /* v1.8.0 — the phone-number row */
+  try {
+    $('phLbl').textContent = t('phLbl');
+    $('phNote').textContent = t('phNote');
+    $('phBtnLbl').textContent = t('phBtn');
+    $('notifPhone').placeholder = t('phPh');
+    if (!$('notifPhone').value) $('notifPhone').value = phoneGet();
+  } catch (ePh) {}
+  try { $('phonesLbl').textContent = t('phonesBtn'); } catch (ePh2) {}
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
   try { if (!$('notifTeacherId').value) $('notifTeacherId').value = notifTeacherId(); } catch (e7b) {}
   try { notifIdStatShow(); } catch (e7c) {}
@@ -7275,6 +7910,12 @@ $('uploadBtn').addEventListener('click', async () => {
   /* v1.5.2: render the offline-reminder test chips + restore any pending
      or finished self-test from a previous visit */
   setTimeout(() => { try { remTestChipsRender(); remTestRestore(); } catch (eRT) {} }, 3200);
+  /* v1.8.0: phone-number retry (offline saves), OneSignal tag, calendar
+     banner freshness, and a best-effort refresh of the SCHOOL RULES that
+     drive the calendar file and the reminder timing — never blocking */
+  setTimeout(() => { try { phoneRetryIfDirty(); phoneTagOneSignal(); } catch (ePh0) {} }, 3400);
+  setTimeout(() => { try { calMetaRefresh(); } catch (ePh1) {} }, 3600);
+  setTimeout(() => { try { renderCalUpdBanner(); } catch (ePh2) {} }, 1200);
 
   /* ── PWA install pill: captures the native install prompt. Once the app is
      installed, every QR scan / link opens straight in the app (standalone). ── */

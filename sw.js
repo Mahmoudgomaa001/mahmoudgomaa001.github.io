@@ -7,7 +7,7 @@
 
 const SHARE_DB_NAME = 'watodrive-share-db';   // same DB as previous version -> pending shares survive updates
 const SHARE_STORE   = 'pending-files';
-const CACHE_NAME    = 'rls-pwa-shell-v51';
+const CACHE_NAME    = 'rls-pwa-shell-v52';
 
 /* v1.1: OneSignal web-push handler lives INSIDE our service worker (one worker
  * for the whole origin scope). IMPORTANT: this must be OneSignalSDK.sw.js
@@ -136,20 +136,30 @@ async function swCheckDue(why) {
   const now = Date.now();
   const due = list.filter((r) => r && r.ts <= now && r.ts >= now - 30 * 60000 && shown.indexOf(r.ts) === -1);
   if (!due.length) return 0;
-  /* only the most recent due reminder is shown; the older ones are marked done */
-  const r = due[due.length - 1];
-  try {
-    await self.registration.showNotification(r.title || 'Class reminder', {
-      body: (now - r.ts > 90000 && r.late ? r.late + ' — ' : '') + (r.body || ''),
-      tag: 'rls-class-' + r.ts,
-      renotify: false,
-      requireInteraction: false,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      vibrate: [280, 120, 280]
-    });
-    await swLog('info', 'reminder shown by worker (' + why + ') ts=' + r.ts + ' late=' + Math.round((now - r.ts) / 1000) + 's');
-  } catch (e) { await swLog('err', 'showNotification failed: ' + (e && e.message)); }
+  /* v1.8.0: EVERY due class gets its OWN notification — a teacher with 3
+   * classes sees 3 notifications, one per class, never merged into one. */
+  for (const r of due.slice(0, 6)) {
+    try {
+      const opts = {
+        body: (now - r.ts > 90000 && r.late ? r.late + ' — ' : '') + (r.body || ''),
+        tag: 'rls-class-' + r.ts,
+        renotify: false,
+        requireInteraction: false,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        vibrate: [280, 120, 280],
+        data: { phone: r.phone || '', tag: 'rls-class-' + r.ts }
+      };
+      if (r.phone) {
+        opts.actions = [
+          { action: 'call', title: '📞 Call' },
+          { action: 'copy', title: '⧉ Copy' }
+        ];
+      }
+      await self.registration.showNotification(r.title || 'Class reminder', opts);
+      await swLog('info', 'reminder shown by worker (' + why + ') ts=' + r.ts + ' late=' + Math.round((now - r.ts) / 1000) + 's');
+    } catch (e) { await swLog('err', 'showNotification failed: ' + (e && e.message)); }
+  }
   due.forEach((d) => shown.push(d.ts));
   await kvSet('shown', shown.slice(-100));
   return due.length;
@@ -204,16 +214,51 @@ self.addEventListener('activate', (event) => {
 });
 
 /* v1.5.2: OUR notifications — offline class reminders (tag "rls-class-*")
- * and the Settings self-test (tag "rls-test") — open/focus the app when
- * tapped. OneSignal's imported SDK handles its own push notifications and
- * ignores ours, and we ignore its: early-return on any tag that is not
- * one of ours. */
+ * and the Settings self-test (tag "rls-test").
+ * v1.8.0: reminders that carry a phone number get CALL and COPY buttons —
+ *   • Call  → opens the phone dialer (tel:) — Android fires it directly,
+ *     iPhone falls back to opening the app which forwards to tel:;
+ *   • Copy  → the number lands on the clipboard (via the open app, or a
+ *     tiny deep-link /#copy=<number> when no window was open);
+ *   • plain tap → open/focus the app, as before.
+ * OneSignal's imported SDK handles its own push notifications and ignores
+ * ours, and we ignore its: early-return on any tag that is not one of ours. */
 self.addEventListener('notificationclick', (event) => {
   const tag = String((event.notification && event.notification.tag) || '');
   if (tag.indexOf('rls-class-') !== 0 && tag.indexOf('rls-test') !== 0) return;
-  event.notification.close();
+  const notif = event.notification;
+  const data = (notif && notif.data) || {};
+  const phone = String(data.phone || '').trim();
+  const action = String(event.action || '');
+  notif.close();
   event.waitUntil((async () => {
+    /* CALL → dialer (the one tap the school asked for) */
+    if (action === 'call' && phone) {
+      await swLog('info', 'notification action CALL ' + phone);
+      try { await self.clients.openWindow('tel:' + phone); } catch (eT) {}
+      return;
+    }
+    /* COPY → clipboard through the open app; deep-link when none exists */
+    if (action === 'copy' && phone) {
+      await swLog('info', 'notification action COPY ' + phone);
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of all) {
+        try {
+          if (new URL(c.url).origin === self.location.origin) {
+            c.postMessage({ type: 'copy-phone', phone: phone });
+            await c.focus();
+            return;
+          }
+        } catch (eU) {}
+      }
+      try { await self.clients.openWindow('/#copy=' + encodeURIComponent(phone)); } catch (eO) {}
+      return;
+    }
+    /* plain tap — tel: numbers in the body are still long-press-copyable */
     await swLog('info', 'notification tapped (' + tag + ')');
+    if (action === '' && phone && /Android/i.test(navigator.userAgent || '')) {
+      /* nothing extra — tapping opens the app where the number is visible */
+    }
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) {
       try { if (new URL(c.url).origin === self.location.origin) { await c.focus(); return; } } catch (eU) {}
