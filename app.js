@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.8.0';
+const APP_VERSION   = '1.9.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -581,14 +581,14 @@ const T = {
     gcalAfterChange: 'Timetable changed? Add the classes again — same classes are UPDATED, not duplicated.',
     /* v1.6.0 */
     icsHd: 'Guaranteed phone alarm',
-    icsNote: 'A website cannot wake a phone at an exact minute — your phone’s CALENDAR can, with no internet and no app open. Add your classes once: each one repeats every week until the term end, with the school’s own alert time, and rings even when this app is closed. Do it again after a timetable change.',
+    icsNote: 'A website cannot wake a phone at an exact minute — your phone’s CALENDAR can, with no internet and no app open. Add your classes once: each one repeats every week until the term end, with YOUR reminder times (Settings → Reminder before class), and rings even when this app is closed. Do it again after a timetable change.',
     icsLbl: 'One file — all classes (.ics)',
     icsNone: 'Open “My schedule” once while online first — then the alarms can be built from the saved timetable.',
     icsDone: 'Saved {n} weekly classes — open the file to add them to your calendar',
     icsFail: 'Could not create the calendar file',
     /* v1.8.0 — the EASY manual way: one file, no accounts, no approvals */
-    calEasyBtn: 'Add my classes — one small file (the easy way)',
-    calEasyNote: 'Downloads one small file — open it and ALL your classes land in your calendar, repeating every week, with the school’s own alert time. No account, no approval, no setup — works offline.',
+    calEasyBtn: 'Add ALL my classes at once — opens the calendar app',
+    calEasyNote: 'One tap: the calendar app opens with EVERY class already filled in — all weeks until term end, each with its own reminder time. Press Save / Add-all there once and you are done. No account, no approval, works offline.',
     calRemoveBtn: 'Remove all my class alarms',
     calRemoveNote: 'Makes a remove-file with the SAME classes — importing it deletes them from your calendar. iPhone tip: if you added them into their own “RLS classes” calendar, just delete that calendar instead.',
     calRemoveDone: 'Remove-file saved — open it (Files → tap the file → Add/Import) and the classes will be deleted from your calendar',
@@ -600,7 +600,7 @@ const T = {
     icsRemind: 'alarm {n} min before (school rule)',
     icsTerm: 'repeats weekly until {d} — term end from the school settings',
     icsTermNoCfg: 'repeats weekly for {n} weeks',
-    gcalRemindNote: 'Quick-add uses your calendar’s DEFAULT alert (often 30 minutes). For the school’s exact alert time use the one-file button — it carries the school rule.',
+    gcalRemindNote: 'Quick-add uses your calendar’s DEFAULT alert (often 10 or 30 minutes). Only the one-file button carries YOUR exact reminder times.',
     breakBefore: 'break before this class',
     comeEarly: 'come {n} min early',
     actCall: 'Call',
@@ -609,7 +609,7 @@ const T = {
     calling: 'Opening the dialer…',
     multiNote: 'You have {n} classes — each one gets its OWN reminder, one per class (never merged).',
     phLbl: 'My phone number (so the school can reach me)',
-    phNote: 'Asked once together with your teacher code. The school keeps it to call you about your classes; this phone keeps a copy too.',
+    phNote: 'Asked once together with your teacher code. The school keeps it to call you — your own number is never shown inside your reminders; only a special teacher sees the class teachers’ numbers.',
     phPh: 'e.g. 01001234567',
     phSaved: 'Phone number saved ✓',
     phBad: 'Enter a valid number — 7 to 15 digits, “+” allowed',
@@ -618,7 +618,33 @@ const T = {
     phonesTitle: 'Teachers’ phone numbers — tap a number to call, long-press to copy',
     phonesNone: 'No numbers saved yet — teachers are asked for theirs when they enter their code',
     phonesErr: 'Could not load the numbers — check the server URL and token',
-    calRules: 'School rules applied: alert {r} min before each class{brk} · repeats weekly until {d}',
+    /* v1.9.0 — reminder times the teacher controls (3 min normal / 10 min after a break) */
+    remLeadHd: 'Reminder before class',
+    remLeadNLbl: 'Normal class (min before)',
+    remLeadBLbl: 'After a break (min before)',
+    remLeadSave: 'Save reminder times',
+    remLeadSaved: 'Saved ✓ — the calendar file and this phone’s offline reminders now use these times. Already added your classes to the calendar? Tap “Add all” once more to refresh the alarms.',
+    remLeadNote: 'You choose how early the alarm comes: normal classes {n} min before; right after a break (like the prayer break) {b} min before — or the school’s “come early” minutes when the school sets more.',
+    remLeadBad: 'Enter whole minutes from 0 to 120',
+    /* v1.9.0 — special teachers (responsible for several classes) */
+    spHd: 'Special teacher — my classes',
+    spNote: 'You are responsible for these classes. Tap a number to CALL the class teacher, or copy it — handy when a student is late or you need the class fast.',
+    spContact: 'Class teacher',
+    spSessions: '{n} sessions/week',
+    spNoPhone: 'no number yet',
+    spErr: 'Could not load your classes — will retry on the next open',
+    admSpecialLbl: 'Special teachers — assign classes',
+    admSpecialHd: 'Special teachers — responsible for classes',
+    admSpecialIntro: 'Enter a teacher code and the classes that teacher is responsible for (up to 3). That teacher gets one reminder per class at each class’s time, each carrying the class teacher’s name and phone — ready to call or copy. Leave the classes empty to remove.',
+    admSpecialPh: 'Teacher code — e.g. T-1023',
+    admSpecialClsPh: 'Classes — comma separated, e.g. G7A, G7B, G8C',
+    admSpecialSave: 'Save',
+    admSpecialSaved: 'Saved: {id} → {c}',
+    admSpecialCleared: 'Removed: {id}',
+    admSpecialNone: 'No special teachers yet — enter a code and its classes above, then Save',
+    admSpecialErr: 'Could not save — check the admin token and the notifications server URL',
+    admSpecialRow: '{id} → {c}',
+    calRules: 'Reminder rule: normal {r} min before{brk} · weekly until {d}',
     diagIcsState: 'Calendar alarms: {n} exported from this phone · built from {f}',
     diagIcsFresh: 'the CURRENT timetable',
     diagIcsStale: 'an OLDER timetable — press “Update calendar alarms”',
@@ -1144,14 +1170,14 @@ const T = {
     gcalAfterChange: 'تغيّر الجدول؟ أضف الحصص من جديد — الحصص نفسها تُحدَّث ولا تتكرر.',
     /* v1.6.0 */
     icsHd: 'منبّه مضمون على الهاتف',
-    icsNote: 'الموقع لا يستطيع إيقاظ الهاتف في دقيقة محددة — أما تقويم هاتفك فيستطيع، بدون إنترنت وبدون فتح التطبيق. أضف حصصك مرة واحدة: كل حصة تتكرر أسبوعيًا حتى نهاية الفصل، بوقت التنبيه الخاص بالمدرسة، ويرنّ حتى والتطبيق مغلق. أعد ذلك بعد أي تعديل في الجدول.',
+    icsNote: 'الموقع لا يستطيع إيقاظ الهاتف في دقيقة محددة — أما تقويم هاتفك فيستطيع، بدون إنترنت وبدون فتح التطبيق. أضف حصصك مرة واحدة: كل حصة تتكرر أسبوعيًا حتى نهاية الفصل، بأوقات التذكير التي تختارها (الإعدادات ← التذكير قبل الحصة)، ويرنّ حتى والتطبيق مغلق. أعد ذلك بعد أي تعديل في الجدول.',
     icsLbl: 'ملف واحد بكل الحصص (.ics)',
     icsNone: 'افتح «جدولي» مرة واحدة أثناء وجود الإنترنت أولًا — ثم تُبنى المنبّهات من الجدول المحفوظ.',
     icsDone: 'تم حفظ {n} حصة أسبوعية — افتح الملف لإضافتها إلى تقويمك',
     icsFail: 'تعذّر إنشاء ملف التقويم',
     /* v1.8.0 — الطريقة اليدوية السهلة: ملف واحد بلا حسابات وبلا موافقات */
-    calEasyBtn: 'أضف حصصي — ملف واحد صغير (الطريقة السهلة)',
-    calEasyNote: 'يُنزّل ملفًا صغيرًا واحدًا — افتحه فتدخل كل حصصك إلى التقويم دفعة واحدة، تتكرر أسبوعيًا، بوقت التنبيه الخاص بالمدرسة. بلا حساب، وبلا موافقات، وبلا إعدادات — ويعمل بدون إنترنت.',
+    calEasyBtn: 'أضف كل حصصي مرة واحدة — يفتح تطبيق التقويم',
+    calEasyNote: 'بضغطة واحدة: يفتح تطبيق التقويم وكل حصصك جاهزة فيه — كل الأسابيع حتى نهاية الفصل، ولكل حصة وقت تذكيرها. اضغط «حفظ / إضافة الكل» هناك مرة واحدة وينتهي الأمر. بلا حساب، وبلا موافقات، ويعمل بدون إنترنت.',
     calRemoveBtn: 'أزل كل منبّهات حصصي',
     calRemoveNote: 'يُنشئ ملف إزالة بنفس الحصص — استورده فتُحذف من التقويم. ملاحظة آيفون: إن أضفتها في تقويم «حصص RLS» الخاص، احذف ذلك التقويم كله بضغطة واحدة.',
     calRemoveDone: 'تم حفظ ملف الإزالة — افتحه (الملفات ← اضغط الملف ← إضافة/استيراد) فتُحذف الحصص من تقويمك',
@@ -1163,7 +1189,7 @@ const T = {
     icsRemind: 'تنبيه قبلها بـ {n} دقيقة (قاعدة المدرسة)',
     icsTerm: 'تتكرر أسبوعيًا حتى {d} — نهاية الفصل حسب إعدادات المدرسة',
     icsTermNoCfg: 'تتكرر أسبوعيًا لمدة {n} أسبوعًا',
-    gcalRemindNote: 'الإضافة السريعة تستخدم التنبيه الافتراضي لتقويمك (غالبًا 30 دقيقة). لوقت التنبيه الصحيح حسب المدرسة استخدم زر الملف الواحد — فهو يحمل قاعدة المدرسة نفسها.',
+    gcalRemindNote: 'الإضافة السريعة تستخدم التنبيه الافتراضي لتقويمك (غالبًا 10 أو 30 دقيقة). زر الملف الواحد فقط هو الذي يحمل أوقات التنبيه الخاصة بك.',
     breakBefore: 'فسحة قبل هذه الحصة',
     comeEarly: 'احضر قبلها بـ {n} دقيقة',
     actCall: 'اتصال',
@@ -1172,7 +1198,7 @@ const T = {
     calling: 'جارٍ فتح الاتصال…',
     multiNote: 'لديك {n} حصة — لكل حصة تذكيرها الخاص، واحد لكل حصة (لا تُدمج أبدًا).',
     phLbl: 'رقم هاتفي (ليتواصل معي قسم المدرسة)',
-    phNote: 'يُطلب مرة واحدة مع كود المعلم. المدرسة تحفظه للاتصال بك بخصوص حصصك، وهذا الهاتف يحتفظ بنسخة أيضًا.',
+    phNote: 'يُطلب مرة واحدة مع كود المعلم. المدرسة تحفظه للاتصال بك — رقمك لا يظهر أبدًا داخل تذكيراتك؛ أرقام معلمي الصفوف تظهر للمعلم الخاص فقط.',
     phPh: 'مثال: 01001234567',
     phSaved: 'تم حفظ رقم الهاتف ✓',
     phBad: 'أدخل رقمًا صحيحًا — من 7 إلى 15 رقمًا ويُسمح بـ «+»',
@@ -1181,7 +1207,33 @@ const T = {
     phonesTitle: 'أرقام هواتف المعلمين — اضغط الرقم للاتصال، اضغط مطولًا للنسخ',
     phonesNone: 'لا توجد أرقام محفوظة بعد — يُطلب الرقم من كل معلم عند إدخال كوده',
     phonesErr: 'تعذّر تحميل الأرقام — تحقق من رابط السيرفر ورمز الإدارة',
-    calRules: 'قواعد المدرسة مُطبَّقة: تنبيه قبل كل حصة بـ {r} دقيقة{brk} · تكرار أسبوعي حتى {d}',
+    /* v1.9.0 — أوقات التذكير يتحكم فيها المعلم (3 دقائق / 10 بعد الفسحة) */
+    remLeadHd: 'التذكير قبل الحصة',
+    remLeadNLbl: 'حصة عادية (بالدقائق)',
+    remLeadBLbl: 'بعد فسحة (بالدقائق)',
+    remLeadSave: 'حفظ أوقات التذكير',
+    remLeadSaved: 'تم الحفظ ✓ — ملف التقويم والتذكيرات دون إنترنت على هذا الهاتف تستخدم هذه الأوقات الآن. أضفت حصصك للتقويم من قبل؟ اضغط «أضف الكل» مرة أخرى لتحديث المنبّهات.',
+    remLeadNote: 'أنت تختار مدى التبكير: الحصص العادية {n} دقيقة قبل الحصة؛ ما بعد الفسحة (كسفسحة الصلاة) {b} دقائق — أو دقائق «التبكير» التي تضعها المدرسة إن كانت أكثر.',
+    remLeadBad: 'أدخل دقائق صحيحة من 0 إلى 120',
+    /* v1.9.0 — المعلم الخاص (المسؤول عن عدة صفوف) */
+    spHd: 'معلم خاص — صفوفي',
+    spNote: 'أنت المسؤول عن هذه الصفوف. اضغط الرقم للاتصال بمعلم الصف، أو انسخه — مفيد عند تأخر طالب أو حاجتك للصف سريعًا.',
+    spContact: 'معلم الصف',
+    spSessions: '{n} حصة / أسبوع',
+    spNoPhone: 'لا رقم بعد',
+    spErr: 'تعذّر تحميل صفوفك — سنعيد المحاولة عند الفتح القادم',
+    admSpecialLbl: 'المعلمون الخاصون — تعيين الصفوف',
+    admSpecialHd: 'المعلمون الخاصون — المسؤولون عن الصفوف',
+    admSpecialIntro: 'أدخل كود المعلم والصفوف التي يكون مسؤولًا عنها (حتى 3 صفوف). يحصل على تذكير لكل صف في وقت حصته، وكل تذكير يحمل اسم معلم الصف ورقمه — جاهز للاتصال أو النسخ. اترك الصفوف فارغة للإزالة.',
+    admSpecialPh: 'كود المعلم — مثال: T-1023',
+    admSpecialClsPh: 'الصفوف — مفصولة بفاصلة، مثال: G7A, G7B, G8C',
+    admSpecialSave: 'حفظ',
+    admSpecialSaved: 'تم الحفظ: {id} ← {c}',
+    admSpecialCleared: 'تمت الإزالة: {id}',
+    admSpecialNone: 'لا يوجد معلمون خاصون بعد — أدخل كودًا وصفوفه بالأعلى ثم احفظ',
+    admSpecialErr: 'تعذّر الحفظ — تحقق من رمز الإدارة ورابط سيرفر الإشعارات',
+    admSpecialRow: '{id} ← {c}',
+    calRules: 'قاعدة التذكير: عادي {r} دقيقة قبل الحصة{brk} · أسبوعي حتى {d}',
     diagIcsState: 'منبّهات التقويم: صُدِّر منها {n} من هذا الهاتف · مبنية على {f}',
     diagIcsFresh: 'الجدول الحالي',
     diagIcsStale: 'جدول أقدم — اضغط «حدّث منبّهات التقويم»',
@@ -4915,6 +4967,7 @@ function teacherCodeDialog(after) {
       }
       try { notifIdStatShow('ok'); } catch (e2) {}
       showStat(t('tcOk', { n: r.name || v }) + (ph ? ' · ' + t('phSaved') : ''), 'ok');
+      try { specialRefresh(); } catch (eSp) {}      /* v1.9.0: is this code a SPECIAL teacher? */
       setTimeout(() => { close(); if (typeof after === 'function') after(); }, 650);
       return;
     }
@@ -4951,6 +5004,7 @@ async function notifVerifySaved() {
       notifSaveCode(r.id || id, r.name || '', true);
       appLog('info', 'notify: teacher code verified (' + (r.name || id) + ')');
       try { notifHeartbeat(); } catch (e1b) {}
+      try { specialRefresh(); } catch (eSpV) {}    /* v1.9.0: refresh special classes too */
     }
   } catch (e) { /* quiet — never disturb app open */ }
 }
@@ -5511,48 +5565,72 @@ function ttBuildReminders() {
   if (!cache) return [];
   const now = Date.now();
   const base = new Date(); base.setHours(0, 0, 0, 0);
-  const tname = notifVerifiedName();
-  const phone = phoneGet();
   const list = [];
+  /* v1.9.0: own reminders carry NO phone any more — the teacher's own
+   * number in their own reminders made no sense. A phone (with Call /
+   * Copy buttons) rides ONLY on special-teacher duty reminders, and it
+   * is the CLASS teacher's number. Same class+time the teacher teaches
+   * is enriched, never doubled. */
+  const ownKey = {};
+  const push = (dayNum, s, matched, contact, contactPhone) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
+    if (!m) return;
+    dayNum = Number(dayNum);
+    if (isNaN(dayNum)) return;
+    const shiftMin = calShiftFor(matched) * 60000;
+    const brk = ttBreakShort(matched) || (matched && matched.postBreakNote ? String(matched.postBreakNote) : '');
+    const off0 = (dayNum - base.getDay() + 7) % 7;
+    /* this week AND the next two: the list never runs dry after the last
+     * class of the week, and it works for a phone that is not opened for
+     * days. Built with the local-time Date constructor (not +24h maths)
+     * so a daylight-saving change cannot shift a class by an hour. */
+    [0, 7, 14].forEach((extra) => {
+      const cls = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off0 + extra,
+                           Number(m[1]), Number(m[2]), 0, 0);
+      const ts = cls.getTime() - shiftMin;
+      if (ts < now - TT_GRACE) return;
+      list.push({
+        ts: ts,
+        time: s.time,
+        subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
+        cls: s['class'] || s.cls || '',
+        name: contact || '',        /* the CLASS teacher (special duty only) */
+        phone: contactPhone || '',  /* class teacher's phone — special duty only */
+        brk: brk || '',
+        shift: calShiftFor(matched)
+      });
+    });
+  };
   (cache.days || []).forEach((d) => {
     const dayNum = Number(d.dayNum);
     if (isNaN(dayNum)) return;
-    const off0 = (dayNum - base.getDay() + 7) % 7;
     (d.sessions || []).forEach((s) => {
-      const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
-      if (!m) return;
       const matched = calMatchFor(dayNum, s.time, s['class'] || '');
-      const shiftMin = calShiftFor(matched) * 60000;
-      const brk = ttBreakShort(matched) || (matched && matched.postBreakNote ? String(matched.postBreakNote) : '');
-      /* this week AND the next two: the list never runs dry after the last
-       * class of the week, and it works for a phone that is not opened for
-       * days. Built with the local-time Date constructor (not +24h maths)
-       * so a daylight-saving change cannot shift a class by an hour. */
-      [0, 7, 14].forEach((extra) => {
-        const cls = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off0 + extra,
-                             Number(m[1]), Number(m[2]), 0, 0);
-        const ts = cls.getTime() - shiftMin;
-        if (ts < now - TT_GRACE) return;
-        list.push({
-          ts: ts,
-          time: s.time,
-          subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
-          cls: s['class'] || '',
-          name: tname || '',
-          phone: phone || '',
-          brk: brk || '',
-          shift: calShiftFor(matched)
-        });
-      });
+      ownKey[dayNum + '|' + String(s.time) + '|' + String(s['class'] || '')] = true;
+      push(dayNum, s, matched, '', '');
     });
+  });
+  /* v1.9.0 — SPECIAL TEACHERS: one reminder per DUTY class at that
+   * class's own time, carrying the class teacher's name + phone. */
+  specialDutyList().forEach((s) => {
+    if (ownKey[s.dayNum + '|' + s.time + '|' + s.cls]) {
+      list.forEach((r) => {
+        if (r.time === s.time && r.cls === s.cls && !r.phone) {
+          if (s.teacherName) r.name = s.teacherName;
+          if (s.phone) r.phone = s.phone;
+        }
+      });
+      return;
+    }
+    push(s.dayNum, s, { afterBreak: s.afterBreak, breakEarlyMin: s.breakEarlyMin, postBreakNote: s.postBreakNote }, s.teacherName, s.phone);
   });
   return list.sort((a, b) => a.ts - b.ts).slice(0, 40);
 }
 function ttRemindBody(r) {
   const bits = [r.subject, r.cls, fmtTime12(r.time)];
-  if (r.name) bits.push(r.name);
-  if (r.phone) bits.push('📞 ' + r.phone);
   if (r.brk) bits.push(r.brk);
+  if (r.name) bits.push((LANG === 'ar' ? 'المعلم: ' : 'Teacher: ') + r.name);
+  if (r.phone) bits.push('📞 ' + r.phone);
   return bits.filter(Boolean).join(' · ');
 }
 /* v1.6.0 — THE TICK. Page timers (setTimeout) die when a phone throttles or
@@ -5727,6 +5805,107 @@ async function calMetaRefresh() {
   } catch (e) { /* offline or old backend — cached rules keep working */ }
   return null;
 }
+/* ── v1.9.0 — SPECIAL TEACHERS (responsible for several classes) ──
+ * The admin marks a teacher code as responsible for up to 3 classes
+ * (backend sheet SpecialTeachers, action setspecial). That teacher's
+ * phone then shows a “Special teacher — my classes” card: every class
+ * with the class teacher's name + phone (tap = call, one tap = copy),
+ * the class's sessions ride in the calendar file, and its reminders
+ * fire per class at the class time with the contact phone attached —
+ * so a late student costs one tap, not a search. A normal teacher gets
+ * none of this; nobody's own number is ever shown in their reminders. */
+const LS_SPECIAL = 'rls_pwa_special_v1';
+let specialLive = null;
+function specialGet() {                       /* cache-first, offline-safe */
+  if (specialLive) return specialLive;
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_SPECIAL) || 'null');
+    if (v && v.ok) { specialLive = v; return v; }
+  } catch (e) {}
+  return null;
+}
+function specialCacheSet(sp) {
+  try { localStorage.setItem(LS_SPECIAL, JSON.stringify(sp || { ok: true, special: false, id: notifTeacherId() })); } catch (e) {}
+  specialLive = sp || null;
+}
+/* best-effort fetch — old backends (no myspecial) just keep “not special” */
+async function specialRefresh() {
+  const id = notifTeacherId();
+  if (!id) return null;
+  try {
+    const r = await Promise.race([
+      notifyGet('action=myspecial&id=' + encodeURIComponent(id)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))
+    ]);
+    if (r && r.ok) {
+      r._ts = Date.now();
+      specialCacheSet(r);
+      appLog('info', 'special classes: ' + (r.special ? (r.classes || []).length + ' class(es)' : 'not a special teacher'));
+      try { renderSpecialCard(); } catch (eS0) {}
+      try { ttScheduleLocalReminders(); } catch (eS1) {}
+      return r;
+    }
+    if (r && r.error) appLog('info', 'special classes: server answered without data (' + String(r.error).slice(0, 80) + ')');
+  } catch (e) { /* offline — the cached list keeps working */ }
+  return null;
+}
+/* flat list of the special teacher's DUTY sessions (one entry per class
+ * session, contact name + phone riding on each) */
+function specialDutyList() {
+  const sp = specialGet();
+  if (!sp || !sp.special || !Array.isArray(sp.classes)) return [];
+  const out = [];
+  sp.classes.forEach((c) => {
+    const cls = String(c.cls || c.classId || '');
+    if (!cls) return;
+    (c.sessions || []).forEach((s) => {
+      out.push({
+        dayNum: Number(s.dayNum), time: String(s.time || ''),
+        subject: String(s.subject || s.subjectName || ''),
+        subjectAr: String(s.subjectAr || s.subjectName || ''),
+        cls: cls,
+        teacherName: String(c.teacherName || ''),
+        phone: String(c.phone || ''),
+        afterBreak: !!s.afterBreak, breakEarlyMin: Number(s.breakEarlyMin) || 0,
+        postBreakNote: String(s.postBreakNote || ''),
+        durationMinutes: Number(s.durationMinutes) || 45
+      });
+    });
+  });
+  return out;
+}
+/* the special-teacher card — hidden for normal teachers, one row per
+ * class with CALL (tel:) and COPY buttons next to the class teacher */
+function renderSpecialCard() {
+  const card = $('spCard');
+  if (!card) return;
+  const sp = specialGet();
+  const on = !!(sp && sp.special && Array.isArray(sp.classes) && sp.classes.length);
+  card.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  const rowsEl = $('spRows');
+  const rows = sp.classes.map((c) => {
+    const cls = String(c.cls || c.classId || '');
+    const tn = String(c.teacherName || '');
+    const ph = String(c.phone || '').replace(/[^+\d]/g, '');
+    const n = (c.sessions || []).length;
+    return '<div class="sp-row">' +
+             '<div class="sp-cls"><svg class="ic"><use href="#i-user"/></svg><b>' + escapeHtml(cls) + '</b>' +
+               '<span class="sp-n">' + escapeHtml(n ? t('spSessions', { n: String(n) }) : '') + '</span></div>' +
+             '<div class="sp-t">' + escapeHtml(t('spContact')) + (tn ? ': <b>' + escapeHtml(tn) + '</b>' : '') + '</div>' +
+             '<div class="sp-p">' +
+               (ph
+                 ? '<a href="tel:' + escapeHtml(ph) + '" class="sp-tel" dir="ltr">📞 ' + escapeHtml(c.phone || ph) + '</a>' +
+                   '<button class="btn2" data-spcopy="' + escapeHtml(ph) + '" type="button">⧉ ' + escapeHtml(t('actCopy')) + '</button>'
+                 : '<span style="opacity:.7">' + escapeHtml(t('spNoPhone')) + '</span>') +
+             '</div>' +
+           '</div>';
+  }).join('');
+  rowsEl.innerHTML = rows + '<div class="set-note" style="margin-top:6px">' + escapeHtml(t('spNote')) + '</div>';
+  Array.prototype.forEach.call(rowsEl.querySelectorAll('[data-spcopy]'), (b) => {
+    b.addEventListener('click', () => copyPhone(b.getAttribute('data-spcopy') || ''));
+  });
+}
 /* term end — mirrors the school ICS engine (semesterStartDate + semesterWeeks;
  * sane fallback: {weeks} weeks from today, never 1970, never in the past) */
 function calTermEnd() {
@@ -5747,16 +5926,45 @@ function calTermEnd() {
   end = new Date(end.getFullYear(), end.getMonth(), end.getDate());
   return { start: start, end: end, weeks: weeks };
 }
-/* the alert rule for ONE class — school rule when known, else the app default.
- * A class right after a break uses that break's early minutes (prayer break
- * → "come 10 min early" → the alarm fires 10 min before the class). */
+/* ── v1.9.0 — REMINDER TIMES THE TEACHER CONTROLS ──
+ * "3 minutes before a normal class, 10 minutes when there is a break
+ * right before it" — and the teacher can change BOTH numbers in
+ * Settings → My classes. Stored on this phone; the calendar file and
+ * the offline reminders both use them. After a break the SCHOOL's
+ * "come early" minutes still win when the school sets more. */
+const LS_REMLEAD = 'rls_pwa_remlead_v1';
+function remLeadGet() {
+  let n = 3, b = 10;
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_REMLEAD) || 'null');
+    if (v && isFinite(Number(v.normal)) && Number(v.normal) >= 0 && Number(v.normal) <= 120) n = Math.round(Number(v.normal));
+    if (v && isFinite(Number(v.brk)) && Number(v.brk) >= 0 && Number(v.brk) <= 120) b = Math.round(Number(v.brk));
+  } catch (e) {}
+  return { normal: n, brk: b };
+}
+function remLeadSet(normal, brk) {
+  try { localStorage.setItem(LS_REMLEAD, JSON.stringify({ normal: Math.round(Number(normal) || 0), brk: Math.round(Number(brk) || 0), ts: Date.now() })); } catch (e) {}
+}
+function remLeadUiLoad() {
+  try {
+    const L = remLeadGet();
+    const a = $('remLeadNormal'), b = $('remLeadBrk');
+    if (a) a.value = String(L.normal);
+    if (b) b.value = String(L.brk);
+  } catch (e) {}
+}
+/* the alert rule for ONE class — the teacher's own choice (Settings →
+ * My classes → "Reminder before class"): 3 min before a normal class,
+ * 10 min when the class sits right after a break (prayer break etc.),
+ * or the school's "come early" minutes when the school sets more. */
 function calShiftFor(matched) {
-  let base = 10;
-  const m = calMetaGet();
-  if (m && isFinite(Number(m.reminderMinutes)) && Number(m.reminderMinutes) >= 0) base = Number(m.reminderMinutes);
-  let sh = base;
-  if (matched && Number(matched.reminderMinutes) >= 0 && isFinite(Number(matched.reminderMinutes))) sh = Number(matched.reminderMinutes);
-  else if (matched && matched.afterBreak && Number(matched.breakEarlyMin) > sh) sh = Number(matched.breakEarlyMin);
+  const L = remLeadGet();
+  let sh = Number(L.normal);
+  if (matched && matched.afterBreak) {
+    const early = Number(matched.breakEarlyMin) || 0;
+    if (Number(L.brk) > sh) sh = Number(L.brk);
+    if (early > sh) sh = early;
+  }
   if (!isFinite(sh) || sh < 0) sh = 0;
   if (sh > 120) sh = 120;
   return Math.round(sh);
@@ -5844,8 +6052,39 @@ function ttAlarmSessions() {
                   Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
       list.push({ dayNum: dayNum, time: s.time, subj: subj, cls: cls, shift: shift, dur: dur,
                   breakNote: breakNote, breakEarly: matched && matched.afterBreak ? Number(matched.breakEarlyMin) || 0 : 0,
-                  start: start, uid: uid });
+                  start: start, uid: uid, contact: '', contactPhone: '' });
     });
+  });
+  /* v1.9.0 — the special teacher's DUTY classes ride in the calendar file
+   * too: same alarm rules, class teacher's name + phone in the description.
+   * A class+time the teacher already teaches is enriched, never duplicated. */
+  const ownIdx = {};
+  list.forEach((a) => { ownIdx[a.dayNum + '|' + a.time + '|' + a.cls] = a; });
+  specialDutyList().forEach((s) => {
+    const hit = ownIdx[s.dayNum + '|' + s.time + '|' + s.cls];
+    if (hit) {
+      if (s.teacherName && !hit.contact) hit.contact = s.teacherName;
+      if (s.phone && !hit.contactPhone) hit.contactPhone = s.phone;
+      return;
+    }
+    const mm = /^(\d{1,2}):(\d{2})$/.exec(s.time);
+    if (!mm || s.dayNum < 0 || s.dayNum > 6) return;
+    const off = (s.dayNum - base.getDay() + 7) % 7;
+    let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(mm[1]), Number(mm[2]), 0, 0);
+    if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(mm[1]), Number(mm[2]), 0, 0);
+    const uid = 'sp-' + String(cache.id || 't').replace(/[^A-Za-z0-9_-]/g, '') + '-' +
+                String(s.cls || 'x').replace(/[^A-Za-z0-9_-]/g, '') + '-' + ICS_DAYS[s.dayNum] + '-' +
+                Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
+    const a = { dayNum: s.dayNum, time: s.time,
+                subj: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
+                cls: s.cls,
+                shift: calShiftFor({ afterBreak: s.afterBreak, breakEarlyMin: s.breakEarlyMin }),
+                dur: s.durationMinutes || 45,
+                breakNote: s.postBreakNote || '', breakEarly: s.afterBreak ? (s.breakEarlyMin || 0) : 0,
+                start: start, uid: uid,
+                contact: s.teacherName || '', contactPhone: s.phone || '' };
+    list.push(a);
+    ownIdx[s.dayNum + '|' + s.time + '|' + s.cls] = a;
   });
   list.sort((a, b) => a.dayNum - b.dayNum || _ttMin(a.time) - _ttMin(b.time));
   return list;
@@ -5898,17 +6137,17 @@ function ttBuildIcsFrom(list) {
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
                'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes'),
                'X-WR-TIMEZONE:Africa/Cairo'];
-  const phone = phoneGet();
-  const tname = notifVerifiedName();
   list.forEach((a) => {
     const end = new Date(a.start.getTime() + a.dur * 60000);
     const title = [a.subj, a.cls].filter(Boolean).join(' · ') || 'RLS class';
+    /* v1.9.0: the teacher's OWN name and phone stay out of the events —
+       only a special teacher's DUTY class carries the class teacher. */
     const desc = [
       fmtTime12(a.time) + (a.cls ? ' · ' + a.cls : ''),
       t('icsRemind', { n: String(a.shift) }),
       a.breakNote ? '🔔 ' + a.breakNote : '',
-      tname ? (LANG === 'ar' ? 'المعلم: ' : 'Teacher: ') + tname : '',
-      phone ? '📞 ' + phone : '',
+      a.contact ? ((LANG === 'ar' ? 'معلم الصف: ' : 'Class teacher: ') + a.contact) : '',
+      a.contactPhone ? '📞 ' + a.contactPhone : '',
       t('icsTerm', { d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) })
     ].filter(Boolean);
     [
@@ -6049,8 +6288,7 @@ function gcalEventUrl(dayNum, sess) {
     'recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[dayNum]),
     'details=' + encodeURIComponent([
       (LANG === 'ar' ? 'حصة أسبوعية من RLS Uploader' : 'Weekly class from RLS Uploader') + (cls ? ' · ' + cls : ''),
-      brk ? '🔔 ' + brk : '',
-      phoneGet() ? '📞 ' + phoneGet() : ''
+      brk ? '🔔 ' + brk : ''
     ].filter(Boolean).join('\n')),
     tz ? 'ctz=' + encodeURIComponent(tz) : ''
   ].filter(Boolean).join('&');
@@ -6091,7 +6329,7 @@ function gcalModal() {
   const hintKey = detectIOS() ? 'gcalIcsHintIos' : (detectAndroid() ? 'gcalIcsHintAnd' : 'gcalIcsHintPc');
   const alarm = ttAlarmSessions();
   const shifts = alarm.map((a) => a.shift);
-  const baseShift = shifts.length ? Math.min.apply(null, shifts) : 10;
+  const baseShift = shifts.length ? Math.min.apply(null, shifts) : remLeadGet().normal;
   const hasBreakShift = shifts.some((s) => s !== baseShift);
   const term = calTermEnd();
   const rulesLine = n ? t('calRules', {
@@ -6719,7 +6957,7 @@ async function notifScheduleReminders() {
   btn.disabled = false;
 }
 $('notifRemindBtn').addEventListener('click', notifScheduleReminders);
-$('myClRefresh').addEventListener('click', () => notifMyClassesLoad(true));
+$('myClRefresh').addEventListener('click', () => { notifMyClassesLoad(true); try { specialRefresh(); } catch (eSpR) {} });
 
 /* ── v1.2: teacher-facing test — sends the REAL class-reminder message
  *    for their next upcoming lesson right now. Works even on a day with
@@ -6996,6 +7234,26 @@ function notifPhoneSave() {
 $('notifPhoneSave').addEventListener('click', notifPhoneSave);
 $('notifPhone').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); notifPhoneSave(); } });
 
+/* ── v1.9.0: reminder times — the teacher manages the 3 / 10 minutes ── */
+$('remLeadSave').addEventListener('click', () => {
+  const a = $('remLeadNormal'), b = $('remLeadBrk'), st = $('remLeadStat');
+  const n = Math.round(Number(String(a.value || '').trim()));
+  const k = Math.round(Number(String(b.value || '').trim()));
+  const show = (txt, kind) => {
+    if (!st) return;
+    st.style.display = 'block';
+    st.textContent = txt;
+    st.style.color = kind === 'ok' ? 'var(--gn)' : kind === 'er' ? 'var(--rd)' : 'var(--t1)';
+  };
+  if (!(isFinite(n) && n >= 0 && n <= 120) || !(isFinite(k) && k >= 0 && k <= 120)) { show(t('remLeadBad'), 'er'); return; }
+  remLeadSet(n, k);
+  show(t('remLeadSaved'), 'ok');
+  try { $('remLeadNote').textContent = t('remLeadNote', { n: String(n), b: String(k) }); } catch (eN) {}
+  try { ttScheduleLocalReminders(); } catch (eR0) {}
+  try { renderCalUpdBanner(); } catch (eR1) {}
+  appLog('info', 'reminder times saved: normal ' + n + ' min · after break ' + k + ' min');
+});
+
 /* ── v1.8.0: calendar-alarm banner + remove (Settings card) ── */
 $('calUpdBtn').addEventListener('click', () => { try { ttExportIcsUpdate(); } catch (eU) {} });
 $('calRemoveBtn').addEventListener('click', () => { try { ttExportIcsRemove(); } catch (eR) {} });
@@ -7030,6 +7288,64 @@ function notifPhonesView() {
   }).catch(() => { out.innerHTML = '<div style="color:#b3261e">' + escapeHtml(t('phonesErr')) + '</div>'; });
 }
 $('notifPhonesBtn').addEventListener('click', notifPhonesView);
+
+/* ── v1.9.0: admin — designate SPECIAL teachers by their code ──
+ * A special teacher is responsible for up to 3 classes. Their phone shows
+ * the classes with each class teacher's name + phone (call / copy), their
+ * reminders fire per class at the class time with the contact attached,
+ * and the calendar file includes the duty classes. Leave the classes
+ * empty to remove the designation. */
+function notifSpecialListHtml(items) {
+  if (items && items.length) {
+    return items.map((it) => {
+      return '<div class="nq-row" style="display:flex;gap:10px;align-items:center">' +
+        '<span style="flex:1">' + escapeHtml(t('admSpecialRow', { id: String(it.id || ''), c: String((it.classes || []).join(', ')) })) + '</span>' +
+        '</div>';
+    }).join('');
+  }
+  return '<div class="set-note" style="opacity:.8">' + escapeHtml(t('admSpecialNone')) + '</div>';
+}
+function notifSpecialAdmin() {
+  const out = $('notifOut');
+  const token = String(($('notifToken') && $('notifToken').value) || '').trim();
+  out.style.display = 'block';
+  out.innerHTML = '<b>' + escapeHtml(t('admSpecialHd')) + '</b><div style="opacity:.7">…</div>';
+  notifyGet('action=speciallist&token=' + encodeURIComponent(token)).then((r) => {
+    out.innerHTML = '<b>' + escapeHtml(t('admSpecialHd')) + '</b>' +
+      '<div class="set-note" style="margin-top:4px">' + escapeHtml(t('admSpecialIntro')) + '</div>' +
+      '<input type="text" id="spAdmId" placeholder="' + escapeHtml(t('admSpecialPh')) + '" autocomplete="off" spellcheck="false" dir="ltr">' +
+      '<input type="text" id="spAdmCls" placeholder="' + escapeHtml(t('admSpecialClsPh')) + '" autocomplete="off" spellcheck="false" dir="ltr" style="margin-top:6px">' +
+      '<div class="set-actions" style="margin-top:6px"><button class="btn2 primary" id="spAdmSave" type="button"><svg class="ic"><use href="#i-check"/></svg> ' + escapeHtml(t('admSpecialSave')) + '</button></div>' +
+      '<div id="spAdmStat" class="set-note" style="display:none;margin-top:5px;font-weight:600"></div>' +
+      '<div id="spAdmList" style="margin-top:8px">' + notifSpecialListHtml(r && r.ok ? r.items : null) + '</div>';
+    const stat = $('spAdmStat');
+    const show = (txt, ok) => {
+      stat.style.display = 'block';
+      stat.textContent = txt;
+      stat.style.color = ok ? 'var(--gn)' : 'var(--rd)';
+    };
+    $('spAdmSave').addEventListener('click', () => {
+      const id = String($('spAdmId').value || '').trim();
+      const classes = String($('spAdmCls').value || '').trim();
+      if (!id) { show(t('admSpecialPh'), false); return; }
+      const clsArr = classes.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
+      notifyGet('action=setspecial&token=' + encodeURIComponent(token) + '&id=' + encodeURIComponent(id) +
+                '&classes=' + encodeURIComponent(clsArr.join(','))).then((r2) => {
+        if (r2 && r2.ok) {
+          show(clsArr.length ? t('admSpecialSaved', { id: id, c: clsArr.join(', ') }) : t('admSpecialCleared', { id: id }), true);
+          appLog('info', 'special teacher saved: ' + id + ' → ' + (clsArr.join(', ') || '(none)'));
+          try { $('spAdmList').innerHTML = notifSpecialListHtml(r2.items); } catch (eL) {}
+          try { specialRefresh(); } catch (eS) {}   /* this phone may BE that teacher */
+        } else {
+          show(t('admSpecialErr'), false);
+        }
+      }).catch(() => show(t('admSpecialErr'), false));
+    });
+  }).catch(() => {
+    out.innerHTML = '<b>' + escapeHtml(t('admSpecialHd')) + '</b><div style="color:#b3261e">' + escapeHtml(t('admSpecialErr')) + '</div>';
+  });
+}
+$('notifSpecialBtn').addEventListener('click', notifSpecialAdmin);
 
 /* v1.1.2 — diagnose: runs every check that can block notifications and
  * prints the report right on the phone, so nothing stays hidden. */
@@ -7231,6 +7547,18 @@ function notifApplyTexts() {
     if (!$('notifPhone').value) $('notifPhone').value = phoneGet();
   } catch (ePh) {}
   try { $('phonesLbl').textContent = t('phonesBtn'); } catch (ePh2) {}
+  try { $('admSpecialLbl').textContent = t('admSpecialLbl'); } catch (eSp2) {}
+  /* v1.9.0 — reminder times + the special-teacher card */
+  try {
+    $('remLeadHdEl').textContent = t('remLeadHd');
+    $('remLeadNLbl').textContent = t('remLeadNLbl');
+    $('remLeadBLbl').textContent = t('remLeadBLbl');
+    $('remLeadSaveLbl').textContent = t('remLeadSave');
+    $('remLeadNote').textContent = t('remLeadNote', { n: String(remLeadGet().normal), b: String(remLeadGet().brk) });
+    remLeadUiLoad();
+  } catch (eRL) {}
+  try { $('spHd').textContent = t('spHd'); } catch (eSp0) {}
+  try { renderSpecialCard(); } catch (eSp1) {}
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
   try { if (!$('notifTeacherId').value) $('notifTeacherId').value = notifTeacherId(); } catch (e7b) {}
   try { notifIdStatShow(); } catch (e7c) {}
@@ -7915,6 +8243,7 @@ $('uploadBtn').addEventListener('click', async () => {
      drive the calendar file and the reminder timing — never blocking */
   setTimeout(() => { try { phoneRetryIfDirty(); phoneTagOneSignal(); } catch (ePh0) {} }, 3400);
   setTimeout(() => { try { calMetaRefresh(); } catch (ePh1) {} }, 3600);
+  setTimeout(() => { try { specialRefresh(); } catch (ePh2) {} }, 3800);   /* v1.9.0 */
   setTimeout(() => { try { renderCalUpdBanner(); } catch (ePh2) {} }, 1200);
 
   /* ── PWA install pill: captures the native install prompt. Once the app is

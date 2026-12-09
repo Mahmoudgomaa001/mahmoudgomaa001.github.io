@@ -266,7 +266,14 @@
   .grp{display:flex;flex-direction:column;gap:7px}
   label{font-size:11px;font-weight:650;color:var(--t2);
     text-transform:uppercase;letter-spacing:.08em}
-  select,input[type=text]{
+  /* v1.9.0 — EVERY control matches the theme: the phone field (type=tel),
+     the date / time / number fields and textareas used to fall through to
+     the browser's default WHITE box on the dark theme. */
+  select,
+  input[type=text],input[type=tel],input[type=search],input[type=number],
+  input[type=email],input[type=url],input[type=password],
+  input[type=date],input[type=time],input[type=datetime-local],
+  textarea{
     width:100%;min-height:50px;
     background:var(--b2);border:1px solid var(--bd);
     color:var(--t0);padding:0 14px;border-radius:12px;
@@ -276,12 +283,17 @@
     background-repeat:no-repeat;background-position:right 14px center;background-size:15px;
     padding-right:42px;
   }
+  :root{color-scheme:dark}
+  body.theme-light{color-scheme:light}
   html[dir="rtl"] select{background-position:left 14px center;padding-right:14px;padding-left:42px}
-  input[type=text]{
+  input[type=text],input[type=tel],input[type=search],input[type=number],
+  input[type=email],input[type=url],input[type=password],
+  input[type=date],input[type=time],input[type=datetime-local],textarea{
     background-image:none;padding-right:14px;
   }
-  html[dir="rtl"] input[type=text]{padding-right:14px}
-  select:focus,input:focus{border-color:var(--bl);box-shadow:var(--ring)}
+  html[dir="rtl"] input[type=text],html[dir="rtl"] input[type=tel]{padding-right:14px}
+  textarea{padding:12px 14px;min-height:64px;line-height:1.5;resize:vertical}
+  select:focus,input:focus,textarea:focus{border-color:var(--bl);box-shadow:var(--ring)}
   select.warn{border-color:var(--or);box-shadow:0 0 0 3px rgba(240,162,79,.15)}
 
   .hint{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--or);
@@ -1047,6 +1059,16 @@
     resize:vertical;font-family:inherit}
   #notifAdmin input[type=datetime-local]{color-scheme:dark}
   .nq-row{padding:7px 9px;border:1px solid var(--bd);border-radius:9px;margin-top:6px;font-size:12.5px}
+  /* v1.9.0 — special-teacher card rows */
+  .sp-row{padding:10px 10px;border:1px solid var(--bd);border-radius:12px;margin-top:8px;background:var(--b2)}
+  .sp-cls{display:flex;align-items:center;gap:7px;font-size:14px}
+  .sp-cls .ic{width:15px;height:15px;color:var(--bl)}
+  .sp-cls .sp-n{margin-inline-start:auto;font-size:11.5px;color:var(--t2);font-weight:600}
+  .sp-t{font-size:12px;color:var(--t1);margin-top:3px}
+  .sp-p{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+  .sp-tel{font-weight:800;font-size:15px;color:var(--bl);text-decoration:none;direction:ltr;
+    padding:6px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--b3)}
+  .sp-tel:hover{border-color:var(--bl)}
   .nq-row .chip{min-height:26px;padding:2px 10px;font-size:11px;margin-left:6px}
   .nq-row .subtext{margin-top:2px;word-break:break-word}
 </style>
@@ -1467,6 +1489,14 @@
         </div>
         <div class="set-note" id="notifPhoneStat" style="display:none;margin-top:5px;font-weight:600"></div>
         <div class="set-note" id="phNote">Asked once together with your teacher code — the school keeps it to call you.</div>
+
+        <!-- v1.9.0: SPECIAL TEACHERS — shown only when the school marked this
+             teacher code as responsible for classes. Each class with the
+             class teacher's name + phone: tap to call, one tap to copy. -->
+        <div class="set-card" id="spCard" style="display:none;margin-top:12px;background:var(--acc-soft)">
+          <div class="set-hd"><svg class="ic"><use href="#i-user"/></svg><span id="spHd">Special teacher — my classes</span></div>
+          <div id="spRows"></div>
+        </div>
         <div class="set-actions" style="margin-top:8px">
           <button class="btn2 primary" id="notifEnable" type="button"><svg class="ic"><use href="#i-bell"/></svg> <span id="notifEnableLbl">Enable notifications</span></button>
           <button class="btn2" id="notifDisable" type="button" style="display:none"><svg class="ic"><use href="#i-x"/></svg> <span id="notifDisableLbl">Turn off</span></button>
@@ -1497,6 +1527,9 @@
         <!-- v1.8.0: every teacher is asked for a phone number with their code
              — the school can then call them straight from here -->
         <button class="btn2" id="notifPhonesBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-call"/></svg> <span id="phonesLbl">Teachers’ phone numbers</span></button>
+        <!-- v1.9.0: designate SPECIAL teachers by their code — each one is
+             responsible for up to 3 classes and sees their teachers' phones -->
+        <button class="btn2" id="notifSpecialBtn" type="button" style="margin-top:8px"><svg class="ic"><use href="#i-user"/></svg> <span id="admSpecialLbl">Special teachers — assign classes</span></button>
         <!-- v1.4.3: the full message manager — a page served by the Apps
              Script backend itself (<gas-url>?view=manager): add / edit /
              remove / bulk / filter + JSON import-export for EVERY message -->
@@ -1554,6 +1587,26 @@
         <div class="alarm-box" id="icsBox">
           <div class="alarm-hd"><svg class="ic"><use href="#i-cal"/></svg><span id="icsHd">Guaranteed phone alarm</span></div>
           <div class="set-note" id="icsNote" style="margin-top:4px"></div>
+          <!-- v1.9.0: the teacher manages the reminder times — 3 min normal,
+               10 min right after a break (prayer break) by default -->
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)">
+            <label class="nf-lbl" id="remLeadHdEl">Reminder before class</label>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <div style="flex:1">
+                <label class="nf-lbl" id="remLeadNLbl" style="text-transform:none;letter-spacing:0">Normal class (min before)</label>
+                <input type="number" id="remLeadNormal" min="0" max="120" step="1" inputmode="numeric" dir="ltr" style="margin-top:4px">
+              </div>
+              <div style="flex:1">
+                <label class="nf-lbl" id="remLeadBLbl" style="text-transform:none;letter-spacing:0">After a break (min before)</label>
+                <input type="number" id="remLeadBrk" min="0" max="120" step="1" inputmode="numeric" dir="ltr" style="margin-top:4px">
+              </div>
+            </div>
+            <div class="set-actions" style="margin-top:6px">
+              <button class="btn2" id="remLeadSave" type="button"><svg class="ic"><use href="#i-check"/></svg> <span id="remLeadSaveLbl">Save reminder times</span></button>
+            </div>
+            <div class="set-note" id="remLeadNote" style="margin-top:4px"></div>
+            <div class="set-note" id="remLeadStat" style="display:none;margin-top:4px;font-weight:600"></div>
+          </div>
           <div id="calUpdBanner" style="display:none;flex-direction:column;gap:8px;margin-top:10px;padding:12px;border-radius:12px;background:#92400e;color:#fff">
             <div id="calUpdTxt" style="font-weight:800;font-size:.9rem"></div>
             <button class="btn2" id="calUpdBtn" type="button"><svg class="ic"><use href="#i-refresh"/></svg> <span id="calUpdLbl">Update calendar alarms</span></button>
@@ -1644,6 +1697,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=51"></script>
+<script src="/app.js?v=52"></script>
 </body>
 </html>
