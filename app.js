@@ -100,7 +100,7 @@ const LS_BANNERS    = 'rls_pwa_banners_v1';
 const LS_SORT       = 'rls_pwa_sort_v1';      /* 'desc' (newest first) | 'asc' */
 const LS_SECTIONS   = 'rls_pwa_sections_v1';  /* remembered open/closed file lists */
 const LS_DONE       = 'rls_done_uploads_v1';  /* recent successful uploads (dup guard) */
-const APP_VERSION   = '1.9.0';
+const APP_VERSION   = '2.0.0';
 const LS_PORTAL     = 'rls_pwa_portal_v1';
 const PORTAL_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxoZNksqNVsTboElZpMpdEDBo07Z-qI7bw0r99HELSzr37xHp3eOvvPP_aZs5F3MIbx/exec?view=theteacherportal';
 function portalUrl() {
@@ -563,16 +563,15 @@ const T = {
     remTestNotifBody: 'It works! This phone fires its own reminders even without internet.',
     remDualNote: 'Two channels team up: the school server pushes reminders over the internet (OneSignal), and this phone fires its own offline reminders from the saved timetable — so reminders arrive with or without internet.',
     remMissedBody: 'Missed class reminder',
-    /* v1.7.0 — REAL Google Calendar integration */
-    gcalBtn: 'Add classes to Google Calendar',
-    gcalHd: 'My classes → Google Calendar',
-    gcalIntro: 'Tap ADD next to a class — Google Calendar opens with that class already filled in (title, time, repeating every week). Press SAVE there. Then your phone’s own calendar rings before every class — even when this app is fully closed and offline.',
+    /* v2.0.0 — DIRECT-TO-CALENDAR ONLY: one small file → ALL classes →
+     * the calendar app itself. The old per-class quick-add links are
+     * GONE on purpose: Google puts its DEFAULT alert there (often 10
+     * or 30 minutes), never the school's rule — the “30 before” the
+     * school kept seeing came from exactly that path. */
+    gcalBtn: 'Calendar options — add all / remove all',
+    gcalHd: 'My classes → phone calendar',
     gcalCount: '{n} weekly classes in your saved timetable:',
     gcalNone: 'No saved classes yet — open “My schedule” once while the internet is on, then come back here.',
-    gcalAdd: 'Add',
-    gcalOpened: 'Google Calendar opened — press SAVE there to keep the class, then come back for the next one',
-    gcalEvery: 'Every class repeats WEEKLY automatically · the alert comes from your phone’s calendar app — the only alarm that rings with the app closed and no internet',
-    gcalOr: 'Add one class at a time instead?',
     gcalIcsBtn: 'One file — all classes (.ics)',
     gcalIcsHintIos: 'iPhone: the share sheet opens — scroll to CALENDAR → “Add All”. If you saved it in Files instead: open Files → tap the file → “Add All”.',
     gcalIcsHintAnd: 'Android: the file downloads — open it from the notification (or Files app) and Google Calendar imports ALL classes in one step.',
@@ -589,6 +588,8 @@ const T = {
     /* v1.8.0 — the EASY manual way: one file, no accounts, no approvals */
     calEasyBtn: 'Add ALL my classes at once — opens the calendar app',
     calEasyNote: 'One tap: the calendar app opens with EVERY class already filled in — all weeks until term end, each with its own reminder time. Press Save / Add-all there once and you are done. No account, no approval, works offline.',
+    calAddShort: 'Add ALL to calendar',
+    calRemoveShort: 'Remove all',
     calRemoveBtn: 'Remove all my class alarms',
     calRemoveNote: 'Makes a remove-file with the SAME classes — importing it deletes them from your calendar. iPhone tip: if you added them into their own “RLS classes” calendar, just delete that calendar instead.',
     calRemoveDone: 'Remove-file saved — open it (Files → tap the file → Add/Import) and the classes will be deleted from your calendar',
@@ -600,14 +601,12 @@ const T = {
     icsRemind: 'alarm {n} min before (school rule)',
     icsTerm: 'repeats weekly until {d} — term end from the school settings',
     icsTermNoCfg: 'repeats weekly for {n} weeks',
-    gcalRemindNote: 'Quick-add uses your calendar’s DEFAULT alert (often 10 or 30 minutes). Only the one-file button carries YOUR exact reminder times.',
     breakBefore: 'break before this class',
     comeEarly: 'come {n} min early',
     actCall: 'Call',
     actCopy: 'Copy',
     copied: 'Phone number copied ✓',
     calling: 'Opening the dialer…',
-    multiNote: 'You have {n} classes — each one gets its OWN reminder, one per class (never merged).',
     phLbl: 'My phone number (so the school can reach me)',
     phNote: 'Asked once together with your teacher code. The school keeps it to call you — your own number is never shown inside your reminders; only a special teacher sees the class teachers’ numbers.',
     phPh: 'e.g. 01001234567',
@@ -645,6 +644,8 @@ const T = {
     admSpecialErr: 'Could not save — check the admin token and the notifications server URL',
     admSpecialRow: '{id} → {c}',
     calRules: 'Reminder rule: normal {r} min before{brk} · weekly until {d}',
+    calWeeks: 'Covers {n} weeks — every school week until {d} (term end). After that: add once more for the new term.',
+    calPushWeeks: 'Push reminders: the school server re-schedules EVERY school week by itself — nothing for you to manage; the calendar file covers the whole term at once.',
     diagIcsState: 'Calendar alarms: {n} exported from this phone · built from {f}',
     diagIcsFresh: 'the CURRENT timetable',
     diagIcsStale: 'an OLDER timetable — press “Update calendar alarms”',
@@ -1153,15 +1154,10 @@ const T = {
     remDualNote: 'قناتان تعملان معًا: خادم المدرسة يرسل التذكيرات عبر الإنترنت (OneSignal)، وهذا الهاتف يُطلق تذكيراته المحلية من الجدول المحفوظ — فتصل التذكيرات بالإنترنت أو بدونه.',
     remMissedBody: 'تذكير حصة فات',
     /* v1.7.0 — تكامل حقيقي مع تقويم Google */
-    gcalBtn: 'أضف الحصص إلى تقويم Google',
-    gcalHd: 'حصصي ← تقويم Google',
-    gcalIntro: 'اضغط «إضافة» بجانب الحصة — يُفتح تقويم Google والحصة جاهزة فيه (الاسم، الوقت، التكرار كل أسبوع). اضغط «حفظ» هناك. بعدها ينبّهك تقويم هاتفك قبل كل حصة — حتى والتطبيق مغلق تمامًا وبدون إنترنت.',
+    gcalBtn: 'خيارات التقويم — أضف الكل / أزل الكل',
+    gcalHd: 'حصصي ← تقويم الهاتف',
     gcalCount: '{n} حصة أسبوعية في الجدول المحفوظ:',
     gcalNone: 'لا توجد حصص محفوظة بعد — افتح «جدولي» مرة واحدة والإنترنت يعمل، ثم ارجع هنا.',
-    gcalAdd: 'إضافة',
-    gcalOpened: 'فُتح تقويم Google — اضغط «حفظ» هناك لتبقى الحصة، ثم ارجع للتالية',
-    gcalEvery: 'كل حصة تتكرر أسبوعيًا تلقائيًا · التنبيه يأتي من تطبيق تقويم الهاتف نفسه — المنبّه الوحيد الذي يرنّ والتطبيق مغلق وبدون إنترنت',
-    gcalOr: 'أضف الحصص واحدة واحدة بدلًا من ذلك؟',
     gcalIcsBtn: 'ملف واحد بكل الحصص (.ics)',
     gcalIcsHintIos: 'آيفون: تُفتح قائمة المشاركة — انزل إلى «التقويم» ← «إضافة الكل». إن حفظته في «الملفات»: افتح الملفات ← اضغط الملف ← «إضافة الكل».',
     gcalIcsHintAnd: 'أندرويد: يُنزَّل الملف — افتحه من الإشعار (أو تطبيق الملفات) ويستورده تقويم Google دفعة واحدة.',
@@ -1178,6 +1174,8 @@ const T = {
     /* v1.8.0 — الطريقة اليدوية السهلة: ملف واحد بلا حسابات وبلا موافقات */
     calEasyBtn: 'أضف كل حصصي مرة واحدة — يفتح تطبيق التقويم',
     calEasyNote: 'بضغطة واحدة: يفتح تطبيق التقويم وكل حصصك جاهزة فيه — كل الأسابيع حتى نهاية الفصل، ولكل حصة وقت تذكيرها. اضغط «حفظ / إضافة الكل» هناك مرة واحدة وينتهي الأمر. بلا حساب، وبلا موافقات، ويعمل بدون إنترنت.',
+    calAddShort: 'أضف الكل إلى التقويم',
+    calRemoveShort: 'أزل الكل',
     calRemoveBtn: 'أزل كل منبّهات حصصي',
     calRemoveNote: 'يُنشئ ملف إزالة بنفس الحصص — استورده فتُحذف من التقويم. ملاحظة آيفون: إن أضفتها في تقويم «حصص RLS» الخاص، احذف ذلك التقويم كله بضغطة واحدة.',
     calRemoveDone: 'تم حفظ ملف الإزالة — افتحه (الملفات ← اضغط الملف ← إضافة/استيراد) فتُحذف الحصص من تقويمك',
@@ -1189,14 +1187,12 @@ const T = {
     icsRemind: 'تنبيه قبلها بـ {n} دقيقة (قاعدة المدرسة)',
     icsTerm: 'تتكرر أسبوعيًا حتى {d} — نهاية الفصل حسب إعدادات المدرسة',
     icsTermNoCfg: 'تتكرر أسبوعيًا لمدة {n} أسبوعًا',
-    gcalRemindNote: 'الإضافة السريعة تستخدم التنبيه الافتراضي لتقويمك (غالبًا 10 أو 30 دقيقة). زر الملف الواحد فقط هو الذي يحمل أوقات التنبيه الخاصة بك.',
     breakBefore: 'فسحة قبل هذه الحصة',
     comeEarly: 'احضر قبلها بـ {n} دقيقة',
     actCall: 'اتصال',
     actCopy: 'نسخ',
     copied: 'تم نسخ رقم الهاتف ✓',
     calling: 'جارٍ فتح الاتصال…',
-    multiNote: 'لديك {n} حصة — لكل حصة تذكيرها الخاص، واحد لكل حصة (لا تُدمج أبدًا).',
     phLbl: 'رقم هاتفي (ليتواصل معي قسم المدرسة)',
     phNote: 'يُطلب مرة واحدة مع كود المعلم. المدرسة تحفظه للاتصال بك — رقمك لا يظهر أبدًا داخل تذكيراتك؛ أرقام معلمي الصفوف تظهر للمعلم الخاص فقط.',
     phPh: 'مثال: 01001234567',
@@ -1234,6 +1230,8 @@ const T = {
     admSpecialErr: 'تعذّر الحفظ — تحقق من رمز الإدارة ورابط سيرفر الإشعارات',
     admSpecialRow: '{id} ← {c}',
     calRules: 'قاعدة التذكير: عادي {r} دقيقة قبل الحصة{brk} · أسبوعي حتى {d}',
+    calWeeks: 'يغطي {n} أسبوعًا — كل أسبوع دراسي حتى {d} (نهاية الفصل). بعدها: أضف مرة واحدة من جديد للفصل الجديد.',
+    calPushWeeks: 'إشعارات المدرسة: السيرفر يعيد جدولة كل أسبوع دراسي تلقائيًا — لا شيء تديره أنت؛ ملف التقويم يغطي الفصل كله دفعة واحدة.',
     diagIcsState: 'منبّهات التقويم: صُدِّر منها {n} من هذا الهاتف · مبنية على {f}',
     diagIcsFresh: 'الجدول الحالي',
     diagIcsStale: 'جدول أقدم — اضغط «حدّث منبّهات التقويم»',
@@ -5529,7 +5527,6 @@ function ttCacheClearIfTeacher(id) {
  * the OFFLINE backup. Re-armed on: app open, app foreground, timetable
  * refresh, notifications enabled/disabled. */
 const LS_TT_REM = 'rls_pwa_ttreminders_v1';
-const TT_REMIND_BEFORE = 10 * 60000;   /* remind 10 minutes before the class */
 let ttRemindTimers = [];
 
 function ttTriggersSupported() {
@@ -5562,7 +5559,11 @@ function ttBreakShort(a) {
 }
 function ttBuildReminders() {
   const cache = ttCacheGet();
-  if (!cache) return [];
+  /* v2.0.0: a SPECIAL teacher may have no own timetable at all — their
+   * duty classes must still remind. An empty cache no longer stops the
+   * build; only "no own days AND no duty classes" does. */
+  const ownDays = (cache && Array.isArray(cache.days)) ? cache.days : [];
+  if (!ownDays.length && !specialDutyList().length) return [];
   const now = Date.now();
   const base = new Date(); base.setHours(0, 0, 0, 0);
   const list = [];
@@ -5601,11 +5602,11 @@ function ttBuildReminders() {
       });
     });
   };
-  (cache.days || []).forEach((d) => {
+  ownDays.forEach((d) => {
     const dayNum = Number(d.dayNum);
     if (isNaN(dayNum)) return;
     (d.sessions || []).forEach((s) => {
-      const matched = calMatchFor(dayNum, s.time, s['class'] || '');
+      const matched = calMatchForSession(s, dayNum);
       ownKey[dayNum + '|' + String(s.time) + '|' + String(s['class'] || '')] = true;
       push(dayNum, s, matched, '', '');
     });
@@ -5843,6 +5844,7 @@ async function specialRefresh() {
       appLog('info', 'special classes: ' + (r.special ? (r.classes || []).length + ' class(es)' : 'not a special teacher'));
       try { renderSpecialCard(); } catch (eS0) {}
       try { ttScheduleLocalReminders(); } catch (eS1) {}
+      try { ttRepaintScheduleBoxes(); } catch (eS2) {}   /* v2.0.0: the merged schedule re-renders with the fresh duty list */
       return r;
     }
     if (r && r.error) appLog('info', 'special classes: server answered without data (' + String(r.error).slice(0, 80) + ')');
@@ -5874,6 +5876,62 @@ function specialDutyList() {
   });
   return out;
 }
+/* v2.0.0 — THE SPECIAL TEACHER'S OWN SCHEDULE VIEW: the duty classes are
+ * merged INTO the weekly schedule they see, exactly like a class
+ * teacher's list — same rows, same order — but every duty row carries
+ * the class teacher's name + phone (call / copy) under it. When two of
+ * their classes run in parallel the slot shows both, each with its own
+ * contact — "like a teacher with 3 sessions at the same time". A
+ * class+time the teacher ALSO teaches personally stays theirs. */
+function ttDaysWithDuty(days) {
+  const duty = specialDutyList();
+  const out = (days || []).map((d) => ({ dayNum: Number(d.dayNum) || 0, day: d.day || '',
+    sessions: (d.sessions || []).slice() }));
+  if (!duty.length) return out;
+  const idx = {};
+  out.forEach((d) => { idx[Number(d.dayNum)] = d; });
+  duty.forEach((s) => {
+    let d = idx[s.dayNum];
+    if (!d) { d = { dayNum: s.dayNum, day: '', sessions: [] }; idx[s.dayNum] = d; out.push(d); }
+    const key = String(s.time) + '|' + String(s.cls);
+    const dup = d.sessions.some((x) => String(x.time) + '|' + String(x['class'] || x.cls || '') === key);
+    if (dup) return;                       /* own session covers it */
+    /* the break rule rides ON the duty session (myspecial carries
+     * afterBreak / breakEarlyMin) — calmeta only lists the teacher's own
+     * classes, so the merged view must be self-sufficient */
+    d.sessions.push({ time: s.time, subject: s.subject, subjectAr: s.subjectAr || s.subject,
+      'class': s.cls, duty: { name: s.teacherName, phone: s.phone },
+      afterBreak: !!s.afterBreak, breakEarlyMin: Number(s.breakEarlyMin) || 0,
+      postBreakNote: String(s.postBreakNote || ''),
+      durationMinutes: Number(s.durationMinutes) || 45 });
+  });
+  out.forEach((d) => { d.sessions.sort((a, b) => _ttMin(a.time) - _ttMin(b.time)); });
+  out.sort((a, b) => a.dayNum - b.dayNum);
+  return out;
+}
+/* re-paint the two schedule surfaces (home modal + settings card) from
+ * the saved copy — called after the duty list refreshes. v2.0.0: a
+ * special teacher whose duty list just arrived but who has NO own
+ * timetable gets their duty schedule SAVED + shown right here — no
+ * manual refresh needed. */
+function ttRepaintScheduleBoxes() {
+  let c = ttCacheGet();
+  const id = notifTeacherId();
+  if ((!c || !Array.isArray(c.days) || !c.days.length || String(c.id || '') !== String(id || '')) && id) {
+    const dutyDays = ttDaysWithDuty([]);
+    if (dutyDays.length) {
+      ttCacheSet(id, dutyDays);
+      try { ttScheduleLocalReminders(); } catch (eR0) {}
+      c = ttCacheGet();
+    }
+  }
+  const paint = (el) => {
+    if (!el || !c || !Array.isArray(c.days) || !c.days.length) return;
+    el.innerHTML = myScheduleHtml(ttDaysWithDuty(c.days), { savedTs: c.ts });
+  };
+  try { paint($('msList')); } catch (e1) {}
+  try { paint($('myClList')); } catch (e2) {}
+}
 /* the special-teacher card — hidden for normal teachers, one row per
  * class with CALL (tel:) and COPY buttons next to the class teacher */
 function renderSpecialCard() {
@@ -5902,10 +5960,17 @@ function renderSpecialCard() {
            '</div>';
   }).join('');
   rowsEl.innerHTML = rows + '<div class="set-note" style="margin-top:6px">' + escapeHtml(t('spNote')) + '</div>';
-  Array.prototype.forEach.call(rowsEl.querySelectorAll('[data-spcopy]'), (b) => {
-    b.addEventListener('click', () => copyPhone(b.getAttribute('data-spcopy') || ''));
-  });
+  /* v2.0.0: copy buttons (here AND in the merged schedule rows) ride on
+   * ONE global delegated listener below — no per-render rebinding */
 }
+/* v2.0.0 — ONE delegated listener for every [data-spcopy] button on the
+ * page (special card + merged schedule rows): survives re-renders */
+document.addEventListener('click', (eSpCopy) => {
+  const bSp = eSpCopy.target && eSpCopy.target.closest ? eSpCopy.target.closest('[data-spcopy]') : null;
+  if (!bSp) return;
+  eSpCopy.preventDefault();
+  copyPhone(bSp.getAttribute('data-spcopy') || '');
+});
 /* term end — mirrors the school ICS engine (semesterStartDate + semesterWeeks;
  * sane fallback: {weeks} weeks from today, never 1970, never in the past) */
 function calTermEnd() {
@@ -5983,6 +6048,17 @@ function calMatchFor(dayNum, time, cls) {
   }
   return hit;
 }
+/* v2.0.0 — the rule-session for ONE displayed session. calmeta covers the
+ * teacher's OWN classes; a merged DUTY session (saved with duty contact)
+ * carries the school's break rule itself — so the 3/10 rule works for
+ * duty classes too, online and offline. */
+function calMatchForSession(s, dayNum) {
+  const m = calMatchFor(dayNum, s.time, s['class'] || '');
+  if (m || !s || (!s.duty && s.afterBreak === undefined)) return m;
+  return { afterBreak: !!s.afterBreak, breakEarlyMin: Number(s.breakEarlyMin) || 0,
+           postBreakNote: String(s.postBreakNote || ''),
+           durationMinutes: Number(s.durationMinutes) || 45 };
+}
 /* stable fingerprint of the alarm-relevant timetable (id + every slot) */
 function ttFingerprint(days, id) {
   const parts = [];
@@ -6026,12 +6102,14 @@ const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];   /* RRULE BYDAY co
  *    sees in “My schedule”) and enriched with the school's rule set ── */
 function ttAlarmSessions() {
   const cache = ttCacheGet();
-  if (!cache) return [];
+  /* v2.0.0: no saved timetable is no longer a hard stop — a special
+   * teacher with only duty classes still gets their calendar file. */
+  const ttId = String((cache ? cache.id : notifTeacherId()) || '');
   const now = new Date();
   const base = new Date(); base.setHours(0, 0, 0, 0);
   const term = calTermEnd();
   const list = [];
-  (cache.days || []).forEach((d) => {
+  ((cache && cache.days) || []).forEach((d) => {
     const dayNum = Number(d.dayNum);
     if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) return;
     (d.sessions || []).forEach((s) => {
@@ -6040,14 +6118,14 @@ function ttAlarmSessions() {
       const off = (dayNum - base.getDay() + 7) % 7;
       let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(mm[1]), Number(mm[2]), 0, 0);
       if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(mm[1]), Number(mm[2]), 0, 0);
-      const matched = calMatchFor(dayNum, s.time, s['class'] || '');
+      const matched = calMatchForSession(s, dayNum);
       const shift = calShiftFor(matched);
       const dur = matched && Number(matched.durationMinutes) > 0 ? Number(matched.durationMinutes) : 45;
       const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || (matched ? matched.subjectName : '') || '') : (s.subject || (matched ? matched.subjectName : '') || s.subjectAr || '');
       const cls = s['class'] || (matched ? matched.classId : '') || '';
       const breakNote = (matched && matched.afterBreak && matched.postBreakNote) ? String(matched.postBreakNote) : '';
       const dayCode = ICS_DAYS[dayNum];
-      const uid = 'tt-' + String(cache.id || 't').replace(/[^A-Za-z0-9_-]/g, '') + '-' +
+      const uid = 'tt-' + (ttId.replace(/[^A-Za-z0-9_-]/g, '') || 't') + '-' +
                   String(cls || 'x').replace(/[^A-Za-z0-9_-]/g, '') + '-' + dayCode + '-' +
                   Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
       list.push({ dayNum: dayNum, time: s.time, subj: subj, cls: cls, shift: shift, dur: dur,
@@ -6072,7 +6150,7 @@ function ttAlarmSessions() {
     const off = (s.dayNum - base.getDay() + 7) % 7;
     let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(mm[1]), Number(mm[2]), 0, 0);
     if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(mm[1]), Number(mm[2]), 0, 0);
-    const uid = 'sp-' + String(cache.id || 't').replace(/[^A-Za-z0-9_-]/g, '') + '-' +
+    const uid = 'sp-' + (ttId.replace(/[^A-Za-z0-9_-]/g, '') || 't') + '-' +
                 String(s.cls || 'x').replace(/[^A-Za-z0-9_-]/g, '') + '-' + ICS_DAYS[s.dayNum] + '-' +
                 Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
     const a = { dayNum: s.dayNum, time: s.time,
@@ -6202,7 +6280,9 @@ function ttExportIcs() {
   const ics = ttBuildIcsFrom(list);
   const n = list.length;
   const cache = ttCacheGet();
-  icsStateSet(list.map((a) => a.uid), ttFingerprint(cache.days, cache.id), cache.id);
+  icsStateSet(list.map((a) => a.uid),
+              cache ? ttFingerprint(cache.days, cache.id) : '',
+              cache ? cache.id : notifTeacherId());
   appLog('info', 'calendar alarms: file built (' + n + ' weekly classes · alert per school rule · until term end)');
   try { renderCalUpdBanner(); } catch (eB) {}
   icsDeliver(ics, 'rls-class-alarms.ics', detectIOS() ? t('gcalIosNoShare') : t('icsDone', { n: String(n) }));
@@ -6227,7 +6307,9 @@ function ttExportIcsUpdate() {
     const ccOnly = ccLines.slice(ccLines.indexOf('BEGIN:VEVENT'), ccLines.lastIndexOf('END:VCALENDAR'));
     ics = head.concat(evOnly, ccOnly, ['END:VCALENDAR']).join('\r\n') + '\r\n';
   }
-  icsStateSet(newUids, ttFingerprint(cache.days, cache.id), cache.id);
+  icsStateSet(newUids,
+              cache ? ttFingerprint(cache.days, cache.id) : '',
+              cache ? cache.id : notifTeacherId());
   appLog('info', 'calendar alarms UPDATED: ' + list.length + ' classes' + (gone.length ? ' · ' + gone.length + ' removed' : ''));
   try { renderCalUpdBanner(); } catch (eB) {}
   icsDeliver(ics, 'rls-class-alarms-update.ics', t('calUpdDone'));
@@ -6248,86 +6330,23 @@ function ttExportIcsRemove() {
   icsDeliver(ics, 'rls-class-alarms-remove.ics', t('calRemoveDone'));
 }
 
-/* ── v1.7.0 — REAL GOOGLE CALENDAR INTEGRATION ────────────────────────
- * The .ics file needs manual steps on a phone (download → find it →
- * import), so it felt like "nothing happens". Google Calendar supports a
- * PUBLIC event link with no login keys, no API and no OAuth verification:
- *   calendar.google.com/calendar/render?action=TEMPLATE&text=…&dates=…&recur=RRULE…
- * The link opens Google Calendar (the Calendar APP on Android, the
- * Calendar WEB view on iPhone) with the class prefilled — title, time,
- * WEEKLY repeat — and one SAVE tap puts it into the real calendar, where
- * it rings with the app closed and offline. One Add button per class.
- * The one-file .ics export stays as the bulk alternative. ── */
-function gcalNextOccurrence(dayNum, time) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(time || ''));
-  if (!m || isNaN(Number(dayNum))) return null;
-  const base = new Date(); base.setHours(0, 0, 0, 0);
-  const off = (((Number(dayNum) - base.getDay()) % 7) + 7) % 7;
-  let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(m[1]), Number(m[2]), 0, 0);
-  if (start.getTime() <= Date.now()) start = new Date(start.getTime() + 7 * 86400000);
-  return start;
-}
-function gcalEventUrl(dayNum, sess) {
-  const start = gcalNextOccurrence(dayNum, sess && sess.time);
-  if (!start) return '';
-  const matched = calMatchFor(dayNum, sess && sess.time, sess ? sess['class'] || '' : '');
-  const dur = matched && Number(matched.durationMinutes) > 0 ? Number(matched.durationMinutes) : 45;
-  const end = new Date(start.getTime() + dur * 60000);
-  const p2 = (n) => (n < 10 ? '0' : '') + n;
-  const f = (d) => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 'T' + p2(d.getHours()) + p2(d.getMinutes()) + '00';
-  const subj = (LANG === 'ar') ? (sess.subjectAr || sess.subject || (matched ? matched.subjectName : '') || '') : (sess.subject || (matched ? matched.subjectName : '') || sess.subjectAr || '');
-  const cls = sess['class'] || (matched ? matched.classId : '') || '';
-  const title = [subj, cls].filter(Boolean).join(' · ') || 'RLS class';
-  const brk = ttBreakShort(matched);
-  let tz = '';
-  try { tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (e) {}
-  return 'https://calendar.google.com/calendar/render?' + [
-    'action=TEMPLATE',
-    'text=' + encodeURIComponent(title),
-    'dates=' + f(start) + '/' + f(end),
-    'recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[dayNum]),
-    'details=' + encodeURIComponent([
-      (LANG === 'ar' ? 'حصة أسبوعية من RLS Uploader' : 'Weekly class from RLS Uploader') + (cls ? ' · ' + cls : ''),
-      brk ? '🔔 ' + brk : ''
-    ].filter(Boolean).join('\n')),
-    tz ? 'ctz=' + encodeURIComponent(tz) : ''
-  ].filter(Boolean).join('&');
-}
-/* v1.8.0 — the modal is reordered around the EASY WAY:
- *   1) ONE small file → all classes, school alert rule, term length —
- *      no account, no approval, no server trip (works offline);
- *   2) per-class quick-add links (honest note: Google uses the phone's
- *      DEFAULT alert there — often 30 min — not the school rule);
- *   3) update banner when the timetable changed + REMOVE button. */
+/* ── v2.0.0 — THE CALENDAR MODAL: direct-to-calendar only ──
+ * Everything here opens the PHONE'S calendar app (no accounts, no web
+ * import paths, no per-class quick-add):
+ *   1) ONE small file → every class, the school's alert rule (3 min /
+ *      10 min after a break), every week until term end — the calendar
+ *      app opens it with "Add All";
+ *   2) the "how many weeks" answer, in plain text;
+ *   3) REMOVE — one cancel-file deletes every alarm this phone exported;
+ *   4) an update banner when the timetable changed. ── */
 function gcalModal() {
   if ($('gcOv')) return;
-  const cache = ttCacheGet();
   const ov = document.createElement('div');
   ov.id = 'gcOv'; ov.className = 'ms-ov';
   const card = document.createElement('div');
   card.className = 'ms-card';
-  const names = TT_DAY_NAMES[LANG === 'ar' ? 'ar' : 'en'];
-  let rows = '', n = 0;
-  if (cache) {
-    (cache.days || []).slice().sort((a, b) => (Number(a.dayNum) || 0) - (Number(b.dayNum) || 0)).forEach((d) => {
-      const dayNum = Number(d.dayNum);
-      if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) return;
-      (d.sessions || []).slice().sort((a, b) => _ttMin(a.time) - _ttMin(b.time)).forEach((s) => {
-        const url = gcalEventUrl(dayNum, s);
-        if (!url) return;
-        n++;
-        const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
-        rows += '<div class="gc-row">' +
-                  '<span class="gc-when">' + escapeHtml(names[dayNum] || '') + ' · ' + escapeHtml(fmtTime12(s.time)) + '</span>' +
-                  '<span class="gc-sb">' + escapeHtml(subj) +
-                    (s['class'] ? ' <i class="cl">' + escapeHtml(s['class']) + '</i>' : '') + '</span>' +
-                  '<a class="btn2 gc-add" href="' + url + '" target="_blank" rel="noopener">' + escapeHtml(t('gcalAdd')) + '</a>' +
-                '</div>';
-      });
-    });
-  }
-  const hintKey = detectIOS() ? 'gcalIcsHintIos' : (detectAndroid() ? 'gcalIcsHintAnd' : 'gcalIcsHintPc');
   const alarm = ttAlarmSessions();
+  const n = alarm.length;
   const shifts = alarm.map((a) => a.shift);
   const baseShift = shifts.length ? Math.min.apply(null, shifts) : remLeadGet().normal;
   const hasBreakShift = shifts.some((s) => s !== baseShift);
@@ -6337,6 +6356,8 @@ function gcalModal() {
     brk: hasBreakShift ? ' + ' + t('breakBefore') : '',
     d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   }) : '';
+  const weeksLine = n ? t('calWeeks', { n: String(term.weeks), d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }) : '';
+  const hintKey = detectIOS() ? 'gcalIcsHintIos' : (detectAndroid() ? 'gcalIcsHintAnd' : 'gcalIcsHintPc');
   const stale = icsStale();
   card.innerHTML =
     '<div class="ms-hd">' +
@@ -6345,28 +6366,20 @@ function gcalModal() {
       '<button id="gcClose" class="bclose" type="button">✕</button>' +
     '</div>' +
     '<div class="ms-list">' +
-      /* 1) THE EASY WAY — one file, all classes, school rules */
       (n
         ? '<div class="gc-count">' + escapeHtml(t('gcalCount', { n: String(n) })) + '</div>' +
-          (n > 1 ? '<div class="set-note">' + escapeHtml(t('multiNote', { n: String(n) })) + '</div>' : '') +
           '<button id="gcEasy" class="btn2 primary" type="button" style="width:100%"><svg class="ic"><use href="#i-download"/></svg> ' + escapeHtml(t('calEasyBtn')) + '</button>' +
           '<div class="set-note">' + escapeHtml(t('calEasyNote')) + '</div>' +
           '<div class="set-note" style="font-weight:700">' + escapeHtml(rulesLine) + '</div>' +
+          '<div class="set-note">' + escapeHtml(weeksLine) + '</div>' +
+          '<div class="set-note">' + escapeHtml(t('calPushWeeks')) + '</div>' +
           (stale
             ? '<div id="gcUpdBanner" class="rb" style="display:flex;flex-direction:column;gap:8px;background:#92400e">' +
               '<div class="rb-t">⏰ ' + escapeHtml(t('calUpdBanner')) + '</div>' +
               '<button id="gcUpd" class="btn2" type="button">' + escapeHtml(t('calUpdBtn')) + '</button>' +
               '</div>'
             : '') +
-          '<div class="gc-or">' + escapeHtml(t('gcalOr')) + '</div>' +
-          /* 2) per-class quick-add — with the honest default-alert note */
-          '<div class="set-note">' + escapeHtml(t('gcalIntro')) + '</div>' +
-          rows +
-          '<div class="set-note">' + escapeHtml(t('gcalEvery')) + '</div>' +
-          '<div class="set-note">' + escapeHtml(t('gcalRemindNote')) + '</div>' +
-          '<div class="set-note">' + escapeHtml(t('gcalAfterChange')) + '</div>' +
           '<div class="gc-or">—</div>' +
-          /* 3) REMOVE — one cancel-file deletes them all */
           '<button id="gcRemove" class="btn2" type="button" style="width:100%"><svg class="ic"><use href="#i-trash"/></svg> ' + escapeHtml(t('calRemoveBtn')) + '</button>' +
           '<div class="set-note">' + escapeHtml(t('calRemoveNote')) + '</div>' +
           '<div class="set-note" id="gcIcsHint">' + escapeHtml(t(hintKey)) + '</div>'
@@ -6377,13 +6390,6 @@ function gcalModal() {
   document.body.appendChild(ov);
   $('gcClose').addEventListener('click', () => { try { ov.remove(); } catch (e) {} });
   ov.addEventListener('click', (eO) => { if (eO.target === ov) { try { ov.remove(); } catch (e) {} } });
-  /* every Add tap opens Google Calendar — tell the user what to do there */
-  card.addEventListener('click', (eC) => {
-    if (eC.target && eC.target.closest && eC.target.closest('a.gc-add')) {
-      toast(t('gcalOpened'), 'ok');
-      appLog('info', 'gcal: event link opened (weekly repeat included)');
-    }
-  });
   const easyBtn = $('gcEasy');
   if (easyBtn) easyBtn.addEventListener('click', () => { try { ttExportIcs(); } catch (eIc) {} });
   const updBtn = $('gcUpd');
@@ -6811,12 +6817,26 @@ function myScheduleHtml(days, opts) {
       const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || '');
       const badge = i === nowIdx ? '<span class="now">' + escapeHtml(t('myClNow')) + '</span>'
                   : i === nextIdx ? '<span class="next">' + escapeHtml(t('myClNext')) + '</span>' : '';
+      /* v2.0.0 — special-teacher DUTY row: under the class line, the class
+       * teacher's name + phone — one tap to CALL, one tap to COPY */
+      let dutyHtml = '';
+      if (s.duty) {
+        const dph = String(s.duty.phone || '').replace(/[^+\d]/g, '');
+        dutyHtml = '<div class="tt-duty">' +
+          (dph
+            ? '<a href="tel:' + escapeHtml(dph) + '" class="sp-tel" dir="ltr">📞 ' + escapeHtml(s.duty.phone) + '</a>' +
+              '<button class="btn2" data-spcopy="' + escapeHtml(dph) + '" type="button">⧉ ' + escapeHtml(t('actCopy')) + '</button>'
+            : '') +
+          (s.duty.name ? '<span class="subtext">' + escapeHtml(t('spContact')) + ': <b>' + escapeHtml(s.duty.name) + '</b></span>' : '') +
+          (!dph && !s.duty.name ? '<span class="subtext">' + escapeHtml(t('spNoPhone')) + '</span>' : '') +
+          '</div>';
+      }
       return '<div class="tt-row' + (i === nowIdx ? ' is-now' : i === nextIdx ? ' is-next' : '') + '">' +
              '<span class="tm">' + escapeHtml(fmtTime12(s.time)) + '</span>' +
              '<span class="sb">' + escapeHtml(subj) + '</span>' +
              badge +
              (s['class'] ? '<span class="cl">' + escapeHtml(s['class']) + '</span>' : '') +
-             '</div>';
+             '</div>' + dutyHtml;
     }).join('');
     return '<div class="tt-day' + (isToday ? ' today' : '') + '">' +
            '<div class="tt-day-hd"><span class="dname">' + escapeHtml(names[dayNum] || d.day || '') + '</span>' +
@@ -6853,7 +6873,8 @@ async function ttLoadInto(box, force) {
   const cache = ttCacheGet();
   const cacheMine = !!(cache && String(cache.id || '') === String(id || ''));
   if (cacheMine) {
-    box.innerHTML = myScheduleHtml(cache.days, { savedTs: cache.ts });
+    /* v2.0.0: the DUTY classes ride in the shown schedule */
+    box.innerHTML = myScheduleHtml(ttDaysWithDuty(cache.days), { savedTs: cache.ts });
     box.dataset.done = '1';
   } else {
     box.innerHTML = '<div class="empty">' + escapeHtml(t('myClLoading')) + '</div>';
@@ -6868,7 +6889,19 @@ async function ttLoadInto(box, force) {
     if (!r || !r.ok) throw new Error((r && r.error) || 'bad response');
     const days = (r && r.days) || [];
     if (!days.length) {
-      if (!cacheMine) box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
+      /* v2.0.0 — a special teacher with NO own timetable sees their duty
+       * classes AS their schedule (saved like any timetable, so the
+       * offline reminders and the calendar file work the same way). */
+      const dutyDays = ttDaysWithDuty([]);
+      if (dutyDays.length) {
+        ttCacheSet(id, dutyDays);
+        try { ttScheduleLocalReminders(); } catch (eDS1) {}
+        try { calMetaRefresh(); } catch (eDS2) {}
+        box.innerHTML = myScheduleHtml(dutyDays, { savedTs: Date.now() });
+        box.dataset.done = '1';
+      } else if (!cacheMine) {
+        box.innerHTML = '<div class="empty">' + escapeHtml(t('myClNone') + ((r && r.note) ? ' — ' + r.note : '')) + '</div>';
+      }
       return;
     }
     ttCacheSet(id, days);
@@ -6877,7 +6910,8 @@ async function ttLoadInto(box, force) {
     /* v1.8.0: refresh the school rules too (term/breaks may have moved with
        the timetable) — best-effort, never blocks the schedule painting */
     try { calMetaRefresh(); } catch (eTT2) {}
-    box.innerHTML = myScheduleHtml(days, { savedTs: Date.now() });
+    /* v2.0.0: the DUTY classes ride in the shown schedule */
+    box.innerHTML = myScheduleHtml(ttDaysWithDuty(days), { savedTs: Date.now() });
     box.dataset.done = '1';
   } catch (e) {
     if (!cacheMine) {
@@ -6910,8 +6944,11 @@ function myScheduleModal() {
       '<button id="msClose" class="bclose" type="button">✕</button>' +
     '</div>' +
     '<div id="msList" class="ms-list"><div class="empty">' + escapeHtml(t('myClLoading')) + '</div></div>' +
-    '<div class="ms-foot" style="margin-bottom:6px">' +
-      '<button id="msGcal" class="btn2 primary" type="button" style="width:100%"><svg class="ic"><use href="#i-cal"/></svg> ' + escapeHtml(t('gcalBtn')) + '</button>' +
+    /* v2.0.0: the two calendar buttons EVERY teacher asked to SEE —
+     * add-all and remove-all, one tap each, right on the schedule */
+    '<div class="ms-foot" style="margin-bottom:6px;display:flex;gap:8px">' +
+      '<button id="msAddAll" class="btn2 primary" type="button" style="flex:1.4"><svg class="ic"><use href="#i-cal"/></svg> ' + escapeHtml(t('calAddShort')) + '</button>' +
+      '<button id="msRemoveAll" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-trash"/></svg> ' + escapeHtml(t('calRemoveShort')) + '</button>' +
     '</div>' +
     '<div class="ms-foot">' +
       '<button id="msRefresh" class="btn2" type="button" style="flex:1"><svg class="ic"><use href="#i-refresh"/></svg> ' + escapeHtml(t('myClRefresh')) + '</button>' +
@@ -6923,8 +6960,10 @@ function myScheduleModal() {
   ov.addEventListener('click', (e2) => { if (e2.target === ov) { try { ov.remove(); } catch (e) {} } });
   $('msRefresh').addEventListener('click', () => loadMyScheduleBox(true));
   $('msTest').addEventListener('click', () => notifTestReminder('msTest'));
-  /* v1.7.0: real Google Calendar integration — one tap from the home modal */
-  $('msGcal').addEventListener('click', () => { try { ov.remove(); } catch (e) {} gcalModal(); });
+  /* v2.0.0: add-all / remove-all straight from the schedule — the same
+   * one-file engine the settings card and the calendar modal use */
+  $('msAddAll').addEventListener('click', () => { try { ttExportIcs(); } catch (eAa) {} });
+  $('msRemoveAll').addEventListener('click', () => { try { ttExportIcsRemove(); } catch (eRa) {} });
   loadMyScheduleBox(true);
 }
 /* home-screen button — one tap from the main view; asks for the teacher

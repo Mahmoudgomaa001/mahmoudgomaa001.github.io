@@ -796,11 +796,11 @@
   /* .dlg-card input must BEAT the global `select,input[type=text]` rule
      (that one gives the page's dark input background) — hence the
      class + element + attribute specificity here */
-  .dlg-card input[type=text]{width:100%;min-height:48px;box-sizing:border-box;
+  .dlg-card input[type=text],.dlg-card input[type=tel]{width:100%;min-height:48px;box-sizing:border-box;
     background:var(--b1);border:1px solid var(--bd2);color:var(--t0);
     padding:0 14px;font-size:16px;font-family:inherit;font-weight:500;border-radius:12px;
     outline:none;margin-top:12px;transition:.15s;-webkit-appearance:none;appearance:none}
-  .dlg-card input[type=text]:focus{border-color:var(--bl);box-shadow:var(--ring)}
+  .dlg-card input[type=text]:focus,.dlg-card input[type=tel]:focus{border-color:var(--bl);box-shadow:var(--ring)}
   .dlg-stat{font-size:12.5px;line-height:1.5;margin-top:8px;display:none;color:var(--t1)}
   .dlg-actions{display:flex;gap:8px;margin-top:12px}
   .dlg-actions .btn2{flex:1}
@@ -1069,6 +1069,11 @@
   .sp-tel{font-weight:800;font-size:15px;color:var(--bl);text-decoration:none;direction:ltr;
     padding:6px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--b3)}
   .sp-tel:hover{border-color:var(--bl)}
+  /* v2.0.0 — special-teacher duty contact line under a schedule row */
+  .tt-duty{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 12px 8px 12px;
+    margin-top:-2px}
+  .tt-duty .btn2{min-height:36px;padding:4px 12px;font-size:12.5px}
+  .tt-duty .sp-tel{font-size:13.5px;padding:5px 10px}
   .nq-row .chip{min-height:26px;padding:2px 10px;font-size:11px;margin-left:6px}
   .nq-row .subtext{margin-top:2px;word-break:break-word}
 </style>
@@ -1697,6 +1702,6 @@
 <div id="toasts"></div>
 
 <script src="/qr.js?v=1"></script>
-<script src="/app.js?v=52"></script>
+<script src="/app.js?v=53"></script>
 </body>
 </html>
