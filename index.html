@@ -554,6 +554,13 @@
     flex-direction:column;gap:14px;box-shadow:var(--sh2)}
   #settingsView::before{content:"";width:38px;height:4px;border-radius:99px;background:var(--bd2);
     display:block;margin:0 auto 4px}
+  .set-jump{position:sticky;top:48px;z-index:3;display:flex;gap:7px;overflow-x:auto;padding:7px 0 9px;background:var(--b1);scrollbar-width:none}
+  .set-jump::-webkit-scrollbar{display:none}
+  .set-jump button{flex:0 0 auto;min-height:40px;padding:8px 13px;border:1px solid var(--bd);border-radius:999px;background:var(--b2);color:var(--t0);font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+  .set-jump button:active{background:var(--acc-soft);border-color:var(--bl)}
+  #settingsView .set-card[id]{scroll-margin-top:112px}
+  .cal-term-box{margin-top:12px;padding:12px;border:1px solid var(--bd);border-radius:13px;background:var(--b1)}
+  .cal-term-box input,.cal-term-box select{width:100%;min-height:46px;margin-top:4px;font:inherit;font-size:16px}
   /* ── v1.5.1: sticky settings header — title + X pinned at the top ── */
   .set-top{position:sticky;top:-14px;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;
     margin:-14px -16px 4px;padding:20px 16px 10px;background:var(--b1);border-bottom:1px solid var(--bd2);
@@ -1459,8 +1466,14 @@
         <div class="set-top-t"><svg class="ic"><use href="#i-gear"/></svg><span id="setTopTitle">Settings</span></div>
         <button class="bclose" id="setCloseTop" type="button" title="Close">✕</button>
       </div>
+      <nav class="set-jump" aria-label="Settings shortcuts">
+        <button type="button" id="setJumpGeneral" data-setjump="setGeneralCard">General</button>
+        <button type="button" id="setJumpNotif" data-setjump="setNotifCard">Notifications</button>
+        <button type="button" id="setJumpClasses" data-setjump="setClassesCard">My classes &amp; alarms</button>
+        <button type="button" id="setJumpAdvanced" data-setjump="setAdvancedCard">Advanced</button>
+      </nav>
 
-      <div class="set-card">
+      <div class="set-card" id="setGeneralCard">
         <div class="set-hd"><svg class="ic"><use href="#i-monitor"/></svg><span id="setSrvHd">PCs / servers on the school Wi-Fi</span></div>
         <div class="srv-cols"><span id="srvColNm">Name</span><span id="srvColUrl">Address</span><span id="srvColFld">Folders</span></div>
         <div id="srvRows"></div>
@@ -1477,7 +1490,7 @@
         <div class="set-note" id="setNameNote">Teacher Files uploads go into your own folder with this name. Saved on this phone only.</div>
       </div>
 
-      <div class="set-card">
+      <div class="set-card" id="setNotifCard">
         <div class="set-hd"><svg class="ic"><use href="#i-bell"/></svg><span id="notifHd">Notifications</span></div>
         <div class="test-out" id="notifStatus" style="display:none"></div>
         <label class="nf-lbl" id="notifIdLbl" style="margin-top:8px">Teacher code</label>
@@ -1578,7 +1591,7 @@
       </div>
 
 
-      <div class="set-card">
+      <div class="set-card" id="setClassesCard">
         <div class="set-hd"><svg class="ic"><use href="#i-clock"/></svg><span id="myClHd">My classes — this week</span></div>
         <div id="myClList" class="subtext"></div>
         <div class="set-note" id="ttRemindLineS" style="display:none;margin-top:6px"></div>
@@ -1592,8 +1605,25 @@
         <div class="alarm-box" id="icsBox">
           <div class="alarm-hd"><svg class="ic"><use href="#i-cal"/></svg><span id="icsHd">Guaranteed phone alarm</span></div>
           <div class="set-note" id="icsNote" style="margin-top:4px"></div>
-          <!-- v1.9.0: the teacher manages the reminder times — 3 min normal,
-               10 min right after a break (prayer break) by default -->
+          <div class="cal-term-box">
+            <div class="nf-lbl" id="calTermHd">Calendar repeat range</div>
+            <label class="nf-lbl" id="calTermModeLbl" for="calTermMode">Choose how to set the end</label>
+            <select id="calTermMode" style="margin-top:4px;width:100%;min-height:46px">
+              <option value="date" id="calTermModeDateLbl">Until a date</option>
+              <option value="weeks" id="calTermModeWeeksLbl">Number of weeks</option>
+            </select>
+            <div id="calTermWeeksWrap" style="margin-top:8px;display:none">
+              <label class="nf-lbl" id="calTermWeeksLbl" for="calTermWeeks">Repeat for (weeks)</label>
+              <input type="number" id="calTermWeeks" min="1" max="52" step="1" value="7" inputmode="numeric" dir="ltr">
+            </div>
+            <div id="calTermDateWrap" style="margin-top:8px">
+              <label class="nf-lbl" id="calTermDateLbl" for="calTermDate">Last day</label>
+              <input type="date" id="calTermDate" value="2027-01-25" dir="ltr">
+            </div>
+            <button class="btn2" id="calTermSave" type="button" style="margin-top:8px;width:100%"><svg class="ic"><use href="#i-check"/></svg> <span id="calTermSaveLbl">Save calendar range</span></button>
+            <div class="set-note" id="calTermStat" style="display:none;margin-top:6px"></div>
+          </div>
+          <!-- Reminder defaults: 3 minutes for a normal class, 10 minutes after a break. -->
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)">
             <label class="nf-lbl" id="remLeadHdEl">Reminder before class</label>
             <div style="display:flex;gap:8px;margin-top:6px">
@@ -1626,7 +1656,7 @@
         <div class="set-note" id="myClNote">Your weekly sessions from the school timetable. With notifications on, a reminder arrives before each class.</div>
       </div>
 
-      <div class="set-card">
+      <div class="set-card" id="setAdvancedCard">
         <div class="set-hd"><svg class="ic"><use href="#i-key"/></svg><span id="setTokHd">PC bridge token</span></div>
         <input type="text" id="setToken" placeholder="RLS-MUIB-2026" autocomplete="off" spellcheck="false">
         <div class="set-note" id="setTokNote">Must match the token written at the top of bridge.ps1 on the PC.</div>

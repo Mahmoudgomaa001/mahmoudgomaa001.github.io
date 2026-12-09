@@ -625,6 +625,8 @@ const T = {
     remLeadSaved: 'Saved ✓ — the calendar file and this phone’s offline reminders now use these times. Already added your classes to the calendar? Tap “Add all” once more to refresh the alarms.',
     remLeadNote: 'You choose how early the alarm comes: normal classes {n} min before; right after a break (like the prayer break) {b} min before — or the school’s “come early” minutes when the school sets more.',
     remLeadBad: 'Enter whole minutes from 0 to 120',
+    setJumpGeneral: 'General', setJumpNotif: 'Notifications', setJumpClasses: 'My classes & alarms', setJumpAdvanced: 'Advanced',
+    calTermHd: 'Calendar repeat range', calTermModeLbl: 'Choose how to set the end', calTermModeWeeks: 'Number of weeks', calTermModeDate: 'Until a date', calTermWeeksLbl: 'Repeat for (weeks)', calTermDateLbl: 'Last day', calTermSave: 'Save calendar range', calTermSaved: 'Calendar range saved ✓', calTermBadWeeks: 'Choose between 1 and 52 weeks', calTermBadDate: 'Choose a valid end date',
     /* v1.9.0 — special teachers (responsible for several classes) */
     spHd: 'Special teacher — my classes',
     spNote: 'You are responsible for these classes. Tap a number to CALL the class teacher, or copy it — handy when a student is late or you need the class fast.',
@@ -1211,6 +1213,8 @@ const T = {
     remLeadSaved: 'تم الحفظ ✓ — ملف التقويم والتذكيرات دون إنترنت على هذا الهاتف تستخدم هذه الأوقات الآن. أضفت حصصك للتقويم من قبل؟ اضغط «أضف الكل» مرة أخرى لتحديث المنبّهات.',
     remLeadNote: 'أنت تختار مدى التبكير: الحصص العادية {n} دقيقة قبل الحصة؛ ما بعد الفسحة (كسفسحة الصلاة) {b} دقائق — أو دقائق «التبكير» التي تضعها المدرسة إن كانت أكثر.',
     remLeadBad: 'أدخل دقائق صحيحة من 0 إلى 120',
+    setJumpGeneral: 'عام', setJumpNotif: 'الإشعارات', setJumpClasses: 'حصصي والمنبّهات', setJumpAdvanced: 'إعدادات متقدمة',
+    calTermHd: 'مدة تكرار الحصص في التقويم', calTermModeLbl: 'اختر طريقة تحديد النهاية', calTermModeWeeks: 'عدد الأسابيع', calTermModeDate: 'حتى تاريخ محدد', calTermWeeksLbl: 'التكرار لمدة (أسابيع)', calTermDateLbl: 'آخر يوم', calTermSave: 'حفظ مدة التقويم', calTermSaved: 'تم حفظ مدة التقويم ✓', calTermBadWeeks: 'اختر عددًا من 1 إلى 52 أسبوعًا', calTermBadDate: 'اختر تاريخ نهاية صحيحًا',
     /* v1.9.0 — المعلم الخاص (المسؤول عن عدة صفوف) */
     spHd: 'معلم خاص — صفوفي',
     spNote: 'أنت المسؤول عن هذه الصفوف. اضغط الرقم للاتصال بمعلم الصف، أو انسخه — مفيد عند تأخر طالب أو حاجتك للصف سريعًا.',
@@ -4619,6 +4623,7 @@ function openSettings() {
   $('mask').style.display = 'block';
   $('settingsView').classList.add('open');
   renderSettings();
+  try { calTermUiLoad(); } catch (eCT0) {}
 }
 function closeSettings() {
   if (!settingsOpen) return;
@@ -4628,6 +4633,12 @@ function closeSettings() {
   applyMode();
   updateDestination();
 }
+document.addEventListener('click', (evSetJump) => {
+  const b = evSetJump.target && evSetJump.target.closest ? evSetJump.target.closest('[data-setjump]') : null;
+  if (!b || !settingsOpen) return;
+  const target = document.getElementById(b.getAttribute('data-setjump'));
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 $('settingsBtn').addEventListener('click', openSettings);
 $('mask').addEventListener('click', closeSettings);
 $('setCancel').addEventListener('click', closeSettings);
@@ -5973,24 +5984,70 @@ document.addEventListener('click', (eSpCopy) => {
 });
 /* term end — mirrors the school ICS engine (semesterStartDate + semesterWeeks;
  * sane fallback: {weeks} weeks from today, never 1970, never in the past) */
-function calTermEnd() {
-  const m = calMetaGet();
-  const now = new Date();
-  let weeks = m ? (Number(m.semesterWeeks) || 16) : 16;
-  if (!(weeks >= 1) || weeks > 52) weeks = 16;
-  let start = null;
-  const raw = m ? String(m.semesterStartDate || '').trim() : '';
-  const mm = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw);
-  if (mm) { start = new Date(+mm[1], +mm[2] - 1, +mm[3]); start.setHours(0, 0, 0, 0); if (isNaN(start.getTime())) start = null; }
-  let end;
-  if (start) { end = new Date(start.getTime() + weeks * 7 * 86400000); if (end.getTime() <= now.getTime()) end = new Date(now.getTime() + weeks * 7 * 86400000); }
-  else end = new Date(now.getTime() + weeks * 7 * 86400000);
-  /* Egypt has DST again: pure ms arithmetic can land on 23:00 of the day
-   * BEFORE the calendar date you meant. Renormalize to LOCAL midnight so
-   * the UNTIL date always matches the term end the school set. */
-  end = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  return { start: start, end: end, weeks: weeks };
+const LS_CALTERM = 'rls_pwa_calterm_v1';
+function calTermPrefs() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_CALTERM) || 'null');
+    if (v && (v.mode === 'weeks' || v.mode === 'date')) return v;
+  } catch (e) {}
+  return { mode: 'date', weeks: 7, date: '2027-01-25' };
 }
+function calTermUiLoad() {
+  const v = calTermPrefs();
+  const mode = $('calTermMode'), weeks = $('calTermWeeks'), date = $('calTermDate');
+  if (mode) mode.value = v.mode;
+  if (weeks) weeks.value = String(v.weeks || 7);
+  if (date) date.value = v.date || '2027-01-25';
+  calTermModeRender();
+}
+function calTermModeRender() {
+  const mode = $('calTermMode');
+  const isWeeks = mode && mode.value === 'weeks';
+  const w = $('calTermWeeksWrap'), d = $('calTermDateWrap');
+  if (w) w.style.display = isWeeks ? '' : 'none';
+  if (d) d.style.display = isWeeks ? 'none' : '';
+}
+function calTermSave() {
+  const mode = $('calTermMode') ? $('calTermMode').value : 'date';
+  const weeks = Math.round(Number(($('calTermWeeks') || {}).value || 7));
+  const date = String(($('calTermDate') || {}).value || '').trim();
+  if (mode === 'weeks' && (!isFinite(weeks) || weeks < 1 || weeks > 52)) {
+    toast(t('calTermBadWeeks'), 'warn'); return;
+  }
+  if (mode === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    toast(t('calTermBadDate'), 'warn'); return;
+  }
+  try { localStorage.setItem(LS_CALTERM, JSON.stringify({ mode: mode, weeks: weeks, date: date, ts: Date.now() })); } catch (e) {}
+  calTermModeRender();
+  try { renderCalUpdBanner(); } catch (e) {}
+  const st = $('calTermStat');
+  if (st) { st.style.display = 'block'; st.textContent = t('calTermSaved'); }
+  appLog('info', 'calendar term saved: ' + (mode === 'weeks' ? weeks + ' weeks' : date));
+}
+function calTermEnd() {
+  const prefs = calTermPrefs();
+  const now = new Date();
+  let end;
+  if (prefs.mode === 'weeks') {
+    const weeks = Math.max(1, Math.min(52, Math.round(Number(prefs.weeks) || 7)));
+    end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weeks * 7);
+  } else {
+    const raw = String(prefs.date || '2027-01-25');
+    const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    end = mm ? new Date(+mm[1], +mm[2] - 1, +mm[3]) : new Date(2027, 0, 25);
+    if (isNaN(end.getTime())) end = new Date(2027, 0, 25);
+    end.setHours(0, 0, 0, 0);
+    if (end.getTime() <= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) {
+      /* Keep the chosen month/day as the next upcoming date when a new
+       * school year rolls over; never silently create an expired term. */
+      end = new Date(now.getFullYear() + 1, end.getMonth(), end.getDate());
+    }
+  }
+  end = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  const weeks = Math.max(1, Math.ceil((end.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 604800000));
+  return { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: end, weeks: weeks };
+}
+
 /* ── v1.9.0 — REMINDER TIMES THE TEACHER CONTROLS ──
  * "3 minutes before a normal class, 10 minutes when there is a break
  * right before it" — and the teacher can change BOTH numbers in
@@ -6026,9 +6083,10 @@ function calShiftFor(matched) {
   const L = remLeadGet();
   let sh = Number(L.normal);
   if (matched && matched.afterBreak) {
-    const early = Number(matched.breakEarlyMin) || 0;
+    /* The teacher's explicit 3/10-minute rule is authoritative. The
+     * backend's generic reminderMinutes / breakEarlyMin (often 30) must
+     * not silently replace it. */
     if (Number(L.brk) > sh) sh = Number(L.brk);
-    if (early > sh) sh = early;
   }
   if (!isFinite(sh) || sh < 0) sh = 0;
   if (sh > 120) sh = 120;
@@ -7293,6 +7351,9 @@ $('remLeadSave').addEventListener('click', () => {
   appLog('info', 'reminder times saved: normal ' + n + ' min · after break ' + k + ' min');
 });
 
+$('calTermMode').addEventListener('change', calTermModeRender);
+$('calTermSave').addEventListener('click', calTermSave);
+
 /* ── v1.8.0: calendar-alarm banner + remove (Settings card) ── */
 $('calUpdBtn').addEventListener('click', () => { try { ttExportIcsUpdate(); } catch (eU) {} });
 $('calRemoveBtn').addEventListener('click', () => { try { ttExportIcsRemove(); } catch (eR) {} });
@@ -7596,6 +7657,20 @@ function notifApplyTexts() {
     $('remLeadNote').textContent = t('remLeadNote', { n: String(remLeadGet().normal), b: String(remLeadGet().brk) });
     remLeadUiLoad();
   } catch (eRL) {}
+  try {
+    $('setJumpGeneral').textContent = t('setJumpGeneral');
+    $('setJumpNotif').textContent = t('setJumpNotif');
+    $('setJumpClasses').textContent = t('setJumpClasses');
+    $('setJumpAdvanced').textContent = t('setJumpAdvanced');
+    $('calTermHd').textContent = t('calTermHd');
+    $('calTermModeLbl').textContent = t('calTermModeLbl');
+    $('calTermModeWeeksLbl').textContent = t('calTermModeWeeks');
+    $('calTermModeDateLbl').textContent = t('calTermModeDate');
+    $('calTermWeeksLbl').textContent = t('calTermWeeksLbl');
+    $('calTermDateLbl').textContent = t('calTermDateLbl');
+    $('calTermSaveLbl').textContent = t('calTermSave');
+    calTermUiLoad();
+  } catch (eCT) {}
   try { $('spHd').textContent = t('spHd'); } catch (eSp0) {}
   try { renderSpecialCard(); } catch (eSp1) {}
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
