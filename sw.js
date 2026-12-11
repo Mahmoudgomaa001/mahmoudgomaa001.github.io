@@ -1,4 +1,4 @@
-﻿/* RLS Uploader â€” Service Worker
+/* RLS Uploader — Service Worker
  * 1) Receives files shared from Android (WhatsApp / Files app) via Web Share Target
  * 2) Keeps an offline app shell for the PWA
  * Note: it NEVER touches cross-origin requests (Google Apps Script / Drive),
@@ -7,15 +7,15 @@
 
 const SHARE_DB_NAME = 'watodrive-share-db';   // same DB as previous version -> pending shares survive updates
 const SHARE_STORE   = 'pending-files';
-const CACHE_NAME    = 'rls-pwa-shell-v55';
+const CACHE_NAME    = 'rls-pwa-shell-v54';
 
 /* v1.1: OneSignal web-push handler lives INSIDE our service worker (one worker
  * for the whole origin scope). IMPORTANT: this must be OneSignalSDK.sw.js
- * (the service-worker build) â€” OneSignalSDK.page.js is the main-thread SDK
+ * (the service-worker build) — OneSignalSDK.page.js is the main-thread SDK
  * and does nothing inside a worker. Wrapped in try/catch so the offline
  * shell still installs if the OneSignal CDN is unreachable. */
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); }
-catch (e) { /* offline or CDN blocked â€” push handlers just won't register */ }
+catch (e) { /* offline or CDN blocked — push handlers just won't register */ }
 
 const SHELL_ASSETS = [
   '/',
@@ -26,7 +26,7 @@ const SHELL_ASSETS = [
   '/icon-192.png',
   '/icon-512.png',
   '/icon.svg',
-  /* v1.5: the legal pages â€” cached so the privacy policy / terms are
+  /* v1.5: the legal pages — cached so the privacy policy / terms are
      reachable even offline (app-store & OAuth reviewers expect them up) */
   '/privacy.html',
   '/terms.html'
@@ -76,13 +76,13 @@ async function saveSharedLink(text) {
 }
 
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€ v1.6.0 â€” RELIABLE REMINDER ENGINE (service-worker side) â”€â”€â”€â”€â”€â”€â”€â”€â”€
+/* ───────── v1.6.0 — RELIABLE REMINDER ENGINE (service-worker side) ─────────
  * A web app has no real alarm clock, so the worker keeps its OWN copy of the
  * upcoming reminders in IndexedDB and fires anything that is due the moment
  * it gets a chance to run: a push from the school server, a periodic
  * background sync, the app opening, or a notification tap. Nothing here
  * needs internet. Every event is written to a small log the page merges
- * into Settings â†’ Diagnostics. */
+ * into Settings → Diagnostics. */
 const STATE_DB = 'rls-sw-state';
 function stateDB() {
   return new Promise((resolve, reject) => {
@@ -122,26 +122,26 @@ async function swLog(kind, msg) {
       const tx = db.transaction('log', 'readwrite');
       const st = tx.objectStore('log');
       st.add({ ts: Date.now(), k: kind, m: 'sw: ' + String(msg).slice(0, 240) });
-      /* keep the worker log tiny â€” the page drains it on every open */
+      /* keep the worker log tiny — the page drains it on every open */
       const c = st.count();
       c.onsuccess = () => { if (c.result > 80) { const cur = st.openCursor(); cur.onsuccess = () => { if (cur.result) cur.result.delete(); }; } };
       tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
     });
   } catch (e) {}
 }
-/* page â†’ worker: the list of upcoming reminders [{ts,title,body,late}] */
+/* page → worker: the list of upcoming reminders [{ts,title,body,late}] */
 async function swCheckDue(why) {
   const list = (await kvGet('rem')) || [];
   const shown = (await kvGet('shown')) || [];
   const now = Date.now();
   const due = list.filter((r) => r && r.ts <= now && r.ts >= now - 30 * 60000 && shown.indexOf(r.ts) === -1);
   if (!due.length) return 0;
-  /* v1.8.0: EVERY due class gets its OWN notification â€” a teacher with 3
+  /* v1.8.0: EVERY due class gets its OWN notification — a teacher with 3
    * classes sees 3 notifications, one per class, never merged into one. */
   for (const r of due.slice(0, 6)) {
     try {
       const opts = {
-        body: (now - r.ts > 90000 && r.late ? r.late + ' â€” ' : '') + (r.body || ''),
+        body: (now - r.ts > 90000 && r.late ? r.late + ' — ' : '') + (r.body || ''),
         tag: 'rls-class-' + r.ts,
         renotify: false,
         requireInteraction: false,
@@ -152,8 +152,8 @@ async function swCheckDue(why) {
       };
       if (r.phone) {
         opts.actions = [
-          { action: 'call', title: 'ًں“‍ Call' },
-          { action: 'copy', title: 'â§‰ Copy' }
+          { action: 'call', title: '📞 Call' },
+          { action: 'copy', title: '⧉ Copy' }
         ];
       }
       await self.registration.showNotification(r.title || 'Class reminder', opts);
@@ -191,7 +191,7 @@ self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'rls-reminders') event.waitUntil(swLog('info', 'periodic sync wake-up').then(() => swCheckDue('periodicsync')));
 });
 self.addEventListener('push', (event) => {
-  /* OneSignal's own push handler runs too â€” this only adds the due-check */
+  /* OneSignal's own push handler runs too — this only adds the due-check */
   event.waitUntil(swCheckDue('push'));
 });
 self.addEventListener('activate', (event) => { event.waitUntil(swLog('info', 'service worker activated (' + CACHE_NAME + ')')); });
@@ -213,14 +213,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/* v1.5.2: OUR notifications â€” offline class reminders (tag "rls-class-*")
+/* v1.5.2: OUR notifications — offline class reminders (tag "rls-class-*")
  * and the Settings self-test (tag "rls-test").
- * v1.8.0: reminders that carry a phone number get CALL and COPY buttons â€”
- *   â€¢ Call  â†’ opens the phone dialer (tel:) â€” Android fires it directly,
+ * v1.8.0: reminders that carry a phone number get CALL and COPY buttons —
+ *   • Call  → opens the phone dialer (tel:) — Android fires it directly,
  *     iPhone falls back to opening the app which forwards to tel:;
- *   â€¢ Copy  â†’ the number lands on the clipboard (via the open app, or a
+ *   • Copy  → the number lands on the clipboard (via the open app, or a
  *     tiny deep-link /#copy=<number> when no window was open);
- *   â€¢ plain tap â†’ open/focus the app, as before.
+ *   • plain tap → open/focus the app, as before.
  * OneSignal's imported SDK handles its own push notifications and ignores
  * ours, and we ignore its: early-return on any tag that is not one of ours. */
 self.addEventListener('notificationclick', (event) => {
@@ -232,13 +232,13 @@ self.addEventListener('notificationclick', (event) => {
   const action = String(event.action || '');
   notif.close();
   event.waitUntil((async () => {
-    /* CALL â†’ dialer (the one tap the school asked for) */
+    /* CALL → dialer (the one tap the school asked for) */
     if (action === 'call' && phone) {
       await swLog('info', 'notification action CALL ' + phone);
       try { await self.clients.openWindow('tel:' + phone); } catch (eT) {}
       return;
     }
-    /* COPY â†’ clipboard through the open app; deep-link when none exists */
+    /* COPY → clipboard through the open app; deep-link when none exists */
     if (action === 'copy' && phone) {
       await swLog('info', 'notification action COPY ' + phone);
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -254,10 +254,10 @@ self.addEventListener('notificationclick', (event) => {
       try { await self.clients.openWindow('/#copy=' + encodeURIComponent(phone)); } catch (eO) {}
       return;
     }
-    /* plain tap â€” tel: numbers in the body are still long-press-copyable */
+    /* plain tap — tel: numbers in the body are still long-press-copyable */
     await swLog('info', 'notification tapped (' + tag + ')');
     if (action === '' && phone && /Android/i.test(navigator.userAgent || '')) {
-      /* nothing extra â€” tapping opens the app where the number is visible */
+      /* nothing extra — tapping opens the app where the number is visible */
     }
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) {
@@ -271,8 +271,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // â”€â”€ Share target: POST / (manifest v2.9, PairDrop-style) or POST /share-receiver
-  //    (kept for PWAs installed with the previous manifest) â”€â”€
+  // ── Share target: POST / (manifest v2.9, PairDrop-style) or POST /share-receiver
+  //    (kept for PWAs installed with the previous manifest) ──
   if (req.method === 'POST' && (url.pathname === '/' || url.pathname === '/share-receiver')) {
     event.respondWith(
       (async () => {
@@ -297,7 +297,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return; // let GAS/Drive requests pass untouched
 
-  // â”€â”€ Navigations: network first, offline fallback to cached shell â”€â”€
+  // ── Navigations: network first, offline fallback to cached shell ──
   if (req.mode === 'navigate') {
     event.waitUntil(swCheckDue('open'));
     event.respondWith(
@@ -312,9 +312,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // â”€â”€ Static assets: stale-while-revalidate â”€â”€
+  // ── Static assets: stale-while-revalidate ──
   // ignoreSearch: the page requests "/app.js?v=32" but the cache stores
-  // "/app.js" â€” without it the app shell could never load app.js offline.
+  // "/app.js" — without it the app shell could never load app.js offline.
   // The fresh response is stored under the BARE path: if it went under the
   // full "?v=" URL the original shell entry would win every ignoreSearch
   // match forever and the app would never actually update.
@@ -339,4 +339,3 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
-

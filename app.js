@@ -625,6 +625,8 @@ const T = {
     remLeadSaved: 'Saved ✓ — the calendar file and this phone’s offline reminders now use these times. Already added your classes to the calendar? Tap “Add all” once more to refresh the alarms.',
     remLeadNote: 'You choose how early the alarm comes: normal classes {n} min before; right after a break (like the prayer break) {b} min before — or the school’s “come early” minutes when the school sets more.',
     remLeadBad: 'Enter whole minutes from 0 to 120',
+    setJumpGeneral: 'General', setJumpNotif: 'Notifications', setJumpClasses: 'My classes & alarms', setJumpAdvanced: 'Advanced',
+    calTermHd: 'Calendar repeat range', calTermModeLbl: 'Choose how to set the end', calTermModeWeeks: 'Number of weeks', calTermModeDate: 'Until a date', calTermWeeksLbl: 'Repeat for (weeks)', calTermDateLbl: 'Last day', calTermSave: 'Save calendar range', calTermSaved: 'Calendar range saved ✓', calTermBadWeeks: 'Choose between 1 and 52 weeks', calTermBadDate: 'Choose a valid end date',
     /* v1.9.0 — special teachers (responsible for several classes) */
     spHd: 'Special teacher — my classes',
     spNote: 'You are responsible for these classes. Tap a number to CALL the class teacher, or copy it — handy when a student is late or you need the class fast.',
@@ -1211,6 +1213,8 @@ const T = {
     remLeadSaved: 'تم الحفظ ✓ — ملف التقويم والتذكيرات دون إنترنت على هذا الهاتف تستخدم هذه الأوقات الآن. أضفت حصصك للتقويم من قبل؟ اضغط «أضف الكل» مرة أخرى لتحديث المنبّهات.',
     remLeadNote: 'أنت تختار مدى التبكير: الحصص العادية {n} دقيقة قبل الحصة؛ ما بعد الفسحة (كسفسحة الصلاة) {b} دقائق — أو دقائق «التبكير» التي تضعها المدرسة إن كانت أكثر.',
     remLeadBad: 'أدخل دقائق صحيحة من 0 إلى 120',
+    setJumpGeneral: 'عام', setJumpNotif: 'الإشعارات', setJumpClasses: 'حصصي والمنبّهات', setJumpAdvanced: 'إعدادات متقدمة',
+    calTermHd: 'مدة تكرار الحصص في التقويم', calTermModeLbl: 'اختر طريقة تحديد النهاية', calTermModeWeeks: 'عدد الأسابيع', calTermModeDate: 'حتى تاريخ محدد', calTermWeeksLbl: 'التكرار لمدة (أسابيع)', calTermDateLbl: 'آخر يوم', calTermSave: 'حفظ مدة التقويم', calTermSaved: 'تم حفظ مدة التقويم ✓', calTermBadWeeks: 'اختر عددًا من 1 إلى 52 أسبوعًا', calTermBadDate: 'اختر تاريخ نهاية صحيحًا',
     /* v1.9.0 — المعلم الخاص (المسؤول عن عدة صفوف) */
     spHd: 'معلم خاص — صفوفي',
     spNote: 'أنت المسؤول عن هذه الصفوف. اضغط الرقم للاتصال بمعلم الصف، أو انسخه — مفيد عند تأخر طالب أو حاجتك للصف سريعًا.',
@@ -4618,8 +4622,8 @@ function openSettings() {
   editServers = loadServers().slice(0, 8);
   $('mask').style.display = 'block';
   $('settingsView').classList.add('open');
-  try { buildSettingsHub(); } catch(e){ console.warn('settings hub', e); }
   renderSettings();
+  try { calTermUiLoad(); } catch (eCT0) {}
 }
 function closeSettings() {
   if (!settingsOpen) return;
@@ -4629,114 +4633,12 @@ function closeSettings() {
   applyMode();
   updateDestination();
 }
-
-let _settingsHubBuilt = false;
-function buildSettingsHub(){
-  const view = $('settingsView'); if(!view) return;
-  const cards = Array.from(view.querySelectorAll(':scope > .set-card'));
-  if(!cards.length) return;
-  // create hub container once
-  let hub = view.querySelector('#setHubAuto');
-  if(!hub){
-    hub = document.createElement('div');
-    hub.id='setHubAuto';
-    hub.className='set-card';
-    hub.innerHTML = '<div class="set-hd"><svg class="ic"><use href="#i-gear"/></svg><span>'+(LANG==='ar'?'الإعدادات':'Settings')+'</span></div>'
-      + '<div class="set-note" style="margin-top:0">'+(LANG==='ar'?'اختر قسمًا. كل قسم يفتح في نافذة منفصلة بدون تمرير طويل.':'Choose a section. Each opens in its own window (no long scrolling).')+'</div>'
-       + '<div id="setHubGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px"></div>';
-    const top = view.querySelector('.set-top');
-    if(top && top.nextSibling) view.insertBefore(hub, top.nextSibling); else view.prepend(hub);
-  }
-  const grid = hub.querySelector('#setHubGrid'); if(!grid) return;
-  grid.innerHTML = '';
-
-  const titleFor = (card, idx) => {
-    const h = card.querySelector('.set-hd span, .set-hd'); 
-    let txt = h ? (h.textContent||'').trim() : '';
-    if(!txt) txt = (LANG==='ar'?('قسم '+(idx+1)):('Section '+(idx+1)));
-    return txt.replace(/\s+/g,' ').trim();
-  };
-  const iconFor = (card) => {
-    const use = card.querySelector('.set-hd use');
-    return use ? (use.getAttribute('href')||'#i-gear') : '#i-gear';
-  };
-
-  const openCardModal = (card, title) => {
-    // Move card into modal and back on close
-    const ph = document.createElement('div'); ph.style.display='none'; card.parentNode.insertBefore(ph, card);
-    const ov = document.createElement('div'); ov.className='ms-ov';
-    const modal = document.createElement('div'); modal.className='ms-card'; modal.style.maxWidth='760px';
-    const head = document.createElement('div'); head.className='ms-hd';
-    head.innerHTML = '<b style="flex:1">'+escapeHtml(title)+'</b><button class="bclose" type="button" aria-label="Close">✕</button>';
-    const body = document.createElement('div'); body.className='ms-list set-modal-body'; body.style.maxHeight='min(78dvh,760px)'; body.style.overflowY='auto';
-    card.style.display='block';
-    body.appendChild(card);
-    modal.append(head,body); ov.appendChild(modal); document.body.appendChild(ov);
-    const close = ()=>{
-      try{ ph.parentNode.insertBefore(card, ph); ph.remove(); }catch(e){}
-      card.style.display='none';
-      try{ ov.remove(); }catch(e){}
-      try{ renderSettings(); }catch(e){}
-      try{ remLeadUiLoad(); }catch(e){}
-    };
-    head.querySelector('button').addEventListener('click', close);
-    ov.addEventListener('click', (e)=>{ if(e.target===ov) close(); });
-    try{ remLeadUiLoad(); }catch(e){}
-  };
-
-  cards.forEach((card, idx)=>{
-    if(card.id === 'setHubAuto') return;
-    // hide cards in the main sheet (they will be opened via modal)
-    card.style.display='none';
-    const title = titleFor(card, idx);
-    const btn = document.createElement('button');
-    btn.type='button'; btn.className='btn2'; btn.style.justifyContent='flex-start'; btn.style.minHeight='52px'; btn.style.textAlign='start';
-    btn.innerHTML = '<svg class="ic"><use href="'+iconFor(card)+'"/></svg><span style="font-weight:800">'+escapeHtml(title)+'</span>';
-    btn.addEventListener('click', ()=> openCardModal(card, title));
-    grid.appendChild(btn);
-  });
-
-  // also add quick actions for admin phone/special (own modals) even if their cards hidden
-  const extra = [
-    {id:'hubPhonesAuto', icon:'#i-call', ar:'أرقام هواتف المعلمين (مشرف)', en:'Teachers’ Phones (Admin)', fn:()=>{ try{ $('notifPhonesBtn').click(); }catch(e){ try{ notifPhonesView(); }catch(_){}} }},
-    {id:'hubSpecialAuto', icon:'#i-user', ar:'المعلمون الخاصون (مشرف)', en:'Special Teachers (Admin)', fn:()=>{ try{ $('notifSpecialBtn').click(); }catch(e){ try{ notifSpecialAdmin(); }catch(_){}} }}
-  ];
-  extra.forEach(x=>{
-    if(grid.querySelector('#'+x.id)) return;
-    const btn=document.createElement('button'); btn.id=x.id; btn.type='button'; btn.className='btn2'; btn.style.justifyContent='flex-start'; btn.style.minHeight='52px';
-    btn.innerHTML='<svg class="ic"><use href="'+x.icon+'"/></svg><span style="font-weight:800">'+escapeHtml(LANG==='ar'?x.ar:x.en)+'</span>';
-    btn.addEventListener('click', ()=>{ 
-      // open admin output in focused modal
-      openAdminQuickModal(LANG==='ar'?x.ar:x.en, x.fn);
-    });
-    // avoid duplicate if a same-titled button exists
-    grid.appendChild(btn);
-  });
-
-  _settingsHubBuilt = true;
-}
-
-function openAdminQuickModal(title, runFn){
-  const ov=document.createElement('div'); ov.className='ms-ov';
-  const card=document.createElement('div'); card.className='ms-card'; card.style.maxWidth='760px';
-  const head=document.createElement('div'); head.className='ms-hd';
-  head.innerHTML='<b style="flex:1">'+escapeHtml(title)+'</b><button class="bclose" type="button">✕</button>';
-  const body=document.createElement('div'); body.className='ms-list set-modal-body'; body.style.maxHeight='min(78dvh,760px)'; body.style.overflowY='auto';
-  // token field
-  const tok=document.createElement('div'); tok.style.marginBottom='10px';
-  tok.innerHTML='<label class="nf-lbl" style="display:block;margin-bottom:6px">'+escapeHtml(LANG==='ar'?'رمز المشرف':'Admin token')+'</label><input type="text" id="adminQuickToken" dir="ltr" autocomplete="off" spellcheck="false" placeholder="Admin token" style="width:100%">';
-  body.appendChild(tok);
-  const mount=document.createElement('div'); body.appendChild(mount);
-  card.append(head,body); ov.appendChild(card); document.body.appendChild(ov);
-  const out=$('notifOut'); const home = out? {p:out.parentNode,n:out.nextSibling}:null;
-  if(out){ mount.appendChild(out); out.style.display='block'; out.innerHTML=''; }
-  const srcTok=$('notifToken'); const inp=tok.querySelector('#adminQuickToken'); if(srcTok&&inp) inp.value=srcTok.value||'';
-  if(inp&&srcTok) inp.addEventListener('input', ()=>{ srcTok.value = inp.value; });
-  const close=()=>{ if(inp&&srcTok) srcTok.value=inp.value; if(out&&home&&home.p){ try{home.p.insertBefore(out,home.n);}catch(e){} out.style.display='none'; out.innerHTML=''; } try{ov.remove();}catch(e){} };
-  head.querySelector('button').addEventListener('click', close);
-  ov.addEventListener('click',(e)=>{ if(e.target===ov) close(); });
-  try{ runFn(); }catch(e){ if(out) out.innerHTML='<div style="color:#b3261e">'+escapeHtml(String(e&&e.message||e))+'</div>'; }
-}
+document.addEventListener('click', (evSetJump) => {
+  const b = evSetJump.target && evSetJump.target.closest ? evSetJump.target.closest('[data-setjump]') : null;
+  if (!b || !settingsOpen) return;
+  const target = document.getElementById(b.getAttribute('data-setjump'));
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 $('settingsBtn').addEventListener('click', openSettings);
 $('mask').addEventListener('click', closeSettings);
 $('setCancel').addEventListener('click', closeSettings);
@@ -5682,18 +5584,21 @@ function ttBuildReminders() {
    * is the CLASS teacher's number. Same class+time the teacher teaches
    * is enriched, never doubled. */
   const ownKey = {};
-  const push = (dayNum, s, matched, contact, contactPhone, ctx) => {
-    const tm = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
-    if (!tm) return;
+  const push = (dayNum, s, matched, contact, contactPhone) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
+    if (!m) return;
     dayNum = Number(dayNum);
     if (isNaN(dayNum)) return;
-    const shift = calShiftFor(matched, ctx);
-    const shiftMin = shift * 60000;
+    const shiftMin = calShiftFor(matched) * 60000;
     const brk = ttBreakShort(matched) || (matched && matched.postBreakNote ? String(matched.postBreakNote) : '');
     const off0 = (dayNum - base.getDay() + 7) % 7;
+    /* this week AND the next two: the list never runs dry after the last
+     * class of the week, and it works for a phone that is not opened for
+     * days. Built with the local-time Date constructor (not +24h maths)
+     * so a daylight-saving change cannot shift a class by an hour. */
     [0, 7, 14].forEach((extra) => {
       const cls = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off0 + extra,
-                           Number(tm[1]), Number(tm[2]), 0, 0);
+                           Number(m[1]), Number(m[2]), 0, 0);
       const ts = cls.getTime() - shiftMin;
       if (ts < now - TT_GRACE) return;
       list.push({
@@ -5701,33 +5606,25 @@ function ttBuildReminders() {
         time: s.time,
         subject: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
         cls: s['class'] || s.cls || '',
-        name: contact || '',
-        phone: contactPhone || '',
+        name: contact || '',        /* the CLASS teacher (special duty only) */
+        phone: contactPhone || '',  /* class teacher's phone — special duty only */
         brk: brk || '',
-        shift: shift
+        shift: calShiftFor(matched)
       });
     });
   };
   ownDays.forEach((d) => {
     const dayNum = Number(d.dayNum);
     if (isNaN(dayNum)) return;
-    const sess = (d.sessions || []).slice().sort((a,b)=>_ttMin(a.time)-_ttMin(b.time));
-    sess.forEach((s, idx) => {
+    (d.sessions || []).forEach((s) => {
       const matched = calMatchForSession(s, dayNum);
-      const next = sess[idx + 1];
-      const nextMatched = next ? calMatchForSession(next, dayNum) : null;
-      const beforeBreak = !!(nextMatched && nextMatched.afterBreak);
-      const ctx = { beforeBreak: beforeBreak };
       ownKey[dayNum + '|' + String(s.time) + '|' + String(s['class'] || '')] = true;
-      push(dayNum, s, matched, '', '', ctx);
+      push(dayNum, s, matched, '', '');
     });
   });
-  /* special teachers: one reminder per duty class */
-  const duty = specialDutyList();
-  const dutyByDay = {};
-  duty.forEach((s)=>{ const k=Number(s.dayNum); (dutyByDay[k]=dutyByDay[k]||[]).push(s); });
-  Object.keys(dutyByDay).forEach(k=>dutyByDay[k].sort((a,b)=>_ttMin(a.time)-_ttMin(b.time)));
-  duty.forEach((s) => {
+  /* v1.9.0 — SPECIAL TEACHERS: one reminder per DUTY class at that
+   * class's own time, carrying the class teacher's name + phone. */
+  specialDutyList().forEach((s) => {
     if (ownKey[s.dayNum + '|' + s.time + '|' + s.cls]) {
       list.forEach((r) => {
         if (r.time === s.time && r.cls === s.cls && !r.phone) {
@@ -5737,11 +5634,7 @@ function ttBuildReminders() {
       });
       return;
     }
-    const arr = dutyByDay[Number(s.dayNum)] || [];
-    const idx = arr.findIndex(x => x.time===s.time && x.cls===s.cls && x.subject===s.subject);
-    const next = idx >= 0 ? arr[idx+1] : null;
-    const beforeBreak = !!(next && next.afterBreak);
-    push(s.dayNum, s, { afterBreak: s.afterBreak, breakEarlyMin: s.breakEarlyMin, postBreakNote: s.postBreakNote }, s.teacherName, s.phone, { beforeBreak });
+    push(s.dayNum, s, { afterBreak: s.afterBreak, breakEarlyMin: s.breakEarlyMin, postBreakNote: s.postBreakNote }, s.teacherName, s.phone);
   });
   return list.sort((a, b) => a.ts - b.ts).slice(0, 40);
 }
@@ -6089,35 +5982,72 @@ document.addEventListener('click', (eSpCopy) => {
   eSpCopy.preventDefault();
   copyPhone(bSp.getAttribute('data-spcopy') || '');
 });
-/* term end: local override (Settings > Reminders & Calendar) wins.
- * Default is 2027-01-25 (editable). Fallback mirrors school calmeta. */
+/* term end — mirrors the school ICS engine (semesterStartDate + semesterWeeks;
+ * sane fallback: {weeks} weeks from today, never 1970, never in the past) */
+const LS_CALTERM = 'rls_pwa_calterm_v1';
+function calTermPrefs() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_CALTERM) || 'null');
+    if (v && (v.mode === 'weeks' || v.mode === 'date')) return v;
+  } catch (e) {}
+  return { mode: 'date', weeks: 7, date: '2027-01-25' };
+}
+function calTermUiLoad() {
+  const v = calTermPrefs();
+  const mode = $('calTermMode'), weeks = $('calTermWeeks'), date = $('calTermDate');
+  if (mode) mode.value = v.mode;
+  if (weeks) weeks.value = String(v.weeks || 7);
+  if (date) date.value = v.date || '2027-01-25';
+  calTermModeRender();
+}
+function calTermModeRender() {
+  const mode = $('calTermMode');
+  const isWeeks = mode && mode.value === 'weeks';
+  const w = $('calTermWeeksWrap'), d = $('calTermDateWrap');
+  if (w) w.style.display = isWeeks ? '' : 'none';
+  if (d) d.style.display = isWeeks ? 'none' : '';
+}
+function calTermSave() {
+  const mode = $('calTermMode') ? $('calTermMode').value : 'date';
+  const weeks = Math.round(Number(($('calTermWeeks') || {}).value || 7));
+  const date = String(($('calTermDate') || {}).value || '').trim();
+  if (mode === 'weeks' && (!isFinite(weeks) || weeks < 1 || weeks > 52)) {
+    toast(t('calTermBadWeeks'), 'warn'); return;
+  }
+  if (mode === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    toast(t('calTermBadDate'), 'warn'); return;
+  }
+  try { localStorage.setItem(LS_CALTERM, JSON.stringify({ mode: mode, weeks: weeks, date: date, ts: Date.now() })); } catch (e) {}
+  calTermModeRender();
+  try { renderCalUpdBanner(); } catch (e) {}
+  const st = $('calTermStat');
+  if (st) { st.style.display = 'block'; st.textContent = t('calTermSaved'); }
+  appLog('info', 'calendar term saved: ' + (mode === 'weeks' ? weeks + ' weeks' : date));
+}
 function calTermEnd() {
-  const m = calMetaGet();
+  const prefs = calTermPrefs();
   const now = new Date();
-  const o = termEndGet();
-  const om = /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})$/.exec(String(o || '').trim());
-  if (om) {
-    let end = new Date(+om[1], +om[2] - 1, +om[3]);
+  let end;
+  if (prefs.mode === 'weeks') {
+    const weeks = Math.max(1, Math.min(52, Math.round(Number(prefs.weeks) || 7)));
+    end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weeks * 7);
+  } else {
+    const raw = String(prefs.date || '2027-01-25');
+    const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    end = mm ? new Date(+mm[1], +mm[2] - 1, +mm[3]) : new Date(2027, 0, 25);
+    if (isNaN(end.getTime())) end = new Date(2027, 0, 25);
     end.setHours(0, 0, 0, 0);
-    if (!isNaN(end.getTime())) {
-      const base = new Date(); base.setHours(0,0,0,0);
-      let weeks = Math.max(1, Math.round((end.getTime() - base.getTime()) / (7 * 86400000)));
-      if (weeks > 60) weeks = 60;
-      return { start: null, end: end, weeks: weeks, source: 'local' };
+    if (end.getTime() <= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) {
+      /* Keep the chosen month/day as the next upcoming date when a new
+       * school year rolls over; never silently create an expired term. */
+      end = new Date(now.getFullYear() + 1, end.getMonth(), end.getDate());
     }
   }
-  let weeks = m ? (Number(m.semesterWeeks) || 16) : 16;
-  if (!(weeks >= 1) || weeks > 52) weeks = 16;
-  let start = null;
-  const raw = m ? String(m.semesterStartDate || '').trim() : '';
-  const mm = /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})$/.exec(raw);
-  if (mm) { start = new Date(+mm[1], +mm[2] - 1, +mm[3]); start.setHours(0, 0, 0, 0); if (isNaN(start.getTime())) start = null; }
-  let end;
-  if (start) { end = new Date(start.getTime() + weeks * 7 * 86400000); if (end.getTime() <= now.getTime()) end = new Date(now.getTime() + weeks * 7 * 86400000); }
-  else end = new Date(now.getTime() + weeks * 7 * 86400000);
   end = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  return { start: start, end: end, weeks: weeks, source: 'school' };
+  const weeks = Math.max(1, Math.ceil((end.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 604800000));
+  return { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: end, weeks: weeks };
 }
+
 /* ── v1.9.0 — REMINDER TIMES THE TEACHER CONTROLS ──
  * "3 minutes before a normal class, 10 minutes when there is a break
  * right before it" — and the teacher can change BOTH numbers in
@@ -6125,72 +6055,42 @@ function calTermEnd() {
  * the offline reminders both use them. After a break the SCHOOL's
  * "come early" minutes still win when the school sets more. */
 const LS_REMLEAD = 'rls_pwa_remlead_v1';
-const LS_TERM_END = 'rls_pwa_term_end_v1';
-function defaultTermEndIso() { return '2027-01-25'; }
 function remLeadGet() {
-  let n = 3, b = 3, p = 10;
+  let n = 3, b = 10;
   try {
     const v = JSON.parse(localStorage.getItem(LS_REMLEAD) || 'null');
     if (v && isFinite(Number(v.normal)) && Number(v.normal) >= 0 && Number(v.normal) <= 120) n = Math.round(Number(v.normal));
     if (v && isFinite(Number(v.brk)) && Number(v.brk) >= 0 && Number(v.brk) <= 120) b = Math.round(Number(v.brk));
-    if (v && isFinite(Number(v.beforeBreak)) && Number(v.beforeBreak) >= 0 && Number(v.beforeBreak) <= 120) p = Math.round(Number(v.beforeBreak));
-    // migrate old 2-value setting (default was normal 3 / after-break 10) to new 3-value defaults
-    if (v && v.beforeBreak === undefined && b === 10 && n === 3) { b = 3; p = 10; }
   } catch (e) {}
-  return { normal: n, brk: b, beforeBreak: p };
+  return { normal: n, brk: b };
 }
-function remLeadSet(normal, brk, beforeBreak) {
-  try { localStorage.setItem(LS_REMLEAD, JSON.stringify({ normal: Math.round(Number(normal) || 0), brk: Math.round(Number(brk) || 0), beforeBreak: Math.round(Number(beforeBreak) || 0), ts: Date.now() })); } catch (e) {}
-}
-function termEndGet() {
-  try {
-    const v = String(localStorage.getItem(LS_TERM_END) || '').trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-  } catch (e) {}
-  return defaultTermEndIso();
-}
-function termEndSet(iso) {
-  try {
-    const v = String(iso || '').trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) localStorage.setItem(LS_TERM_END, v);
-    else localStorage.removeItem(LS_TERM_END);
-  } catch (e) {}
+function remLeadSet(normal, brk) {
+  try { localStorage.setItem(LS_REMLEAD, JSON.stringify({ normal: Math.round(Number(normal) || 0), brk: Math.round(Number(brk) || 0), ts: Date.now() })); } catch (e) {}
 }
 function remLeadUiLoad() {
   try {
     const L = remLeadGet();
-    const a = $('remLeadNormal'), b = $('remLeadBrk'), c = $('remLeadBeforeBreak');
+    const a = $('remLeadNormal'), b = $('remLeadBrk');
     if (a) a.value = String(L.normal);
     if (b) b.value = String(L.brk);
-    if (c) c.value = String(L.beforeBreak);
-    const te = $('remTermEnd');
-    if (te) te.value = termEndGet();
   } catch (e) {}
 }
-/* Alert rule for one class (teacher-controlled, saved on this phone):
- * - normal class: 3 min before (default)
- * - session after break: 3 min before (default)
- * - session before prayer/break: 10 min before (default)
- * School "come early" minutes win when larger. */
-function calShiftFor(matched, ctx) {
+/* the alert rule for ONE class — the teacher's own choice (Settings →
+ * My classes → "Reminder before class"): 3 min before a normal class,
+ * 10 min when the class sits right after a break (prayer break etc.),
+ * or the school's "come early" minutes when the school sets more. */
+function calShiftFor(matched) {
   const L = remLeadGet();
-  ctx = ctx || {};
   let sh = Number(L.normal);
-  if (ctx.beforeBreak) sh = Math.max(sh, Number(L.beforeBreak));
   if (matched && matched.afterBreak) {
-    const early = Number(matched.breakEarlyMin) || 0;
+    /* The teacher's explicit 3/10-minute rule is authoritative. The
+     * backend's generic reminderMinutes / breakEarlyMin (often 30) must
+     * not silently replace it. */
     if (Number(L.brk) > sh) sh = Number(L.brk);
-    if (early > sh) sh = early;
   }
   if (!isFinite(sh) || sh < 0) sh = 0;
   if (sh > 120) sh = 120;
   return Math.round(sh);
-}
-function calShiftReason(matched, ctx) {
-  ctx = ctx || {};
-  if (matched && matched.afterBreak) return 'after_break';
-  if (ctx.beforeBreak) return 'before_break';
-  return 'normal';
 }
 /* match a saved-timetable session to the school's rule session (day + time,
  * prefer the same class) — this is how breaks / real durations ride along */
@@ -6212,12 +6112,8 @@ function calMatchFor(dayNum, time, cls) {
  * duty classes too, online and offline. */
 function calMatchForSession(s, dayNum) {
   const m = calMatchFor(dayNum, s.time, s['class'] || '');
-  if (m) {
-    if (s && s.beforeBreak) return Object.assign({}, m, { beforeBreak: true });
-    return m;
-  }
-  if (!s || (!s.duty && s.afterBreak === undefined && s.beforeBreak === undefined)) return m;
-  return { afterBreak: !!s.afterBreak, beforeBreak: !!s.beforeBreak, breakEarlyMin: Number(s.breakEarlyMin) || 0,
+  if (m || !s || (!s.duty && s.afterBreak === undefined)) return m;
+  return { afterBreak: !!s.afterBreak, breakEarlyMin: Number(s.breakEarlyMin) || 0,
            postBreakNote: String(s.postBreakNote || ''),
            durationMinutes: Number(s.durationMinutes) || 45 };
 }
@@ -6264,7 +6160,8 @@ const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];   /* RRULE BYDAY co
  *    sees in “My schedule”) and enriched with the school's rule set ── */
 function ttAlarmSessions() {
   const cache = ttCacheGet();
-  /* no saved timetable is no longer a hard stop — a special teacher with only duty classes still gets their calendar file. */
+  /* v2.0.0: no saved timetable is no longer a hard stop — a special
+   * teacher with only duty classes still gets their calendar file. */
   const ttId = String((cache ? cache.id : notifTeacherId()) || '');
   const now = new Date();
   const base = new Date(); base.setHours(0, 0, 0, 0);
@@ -6273,19 +6170,14 @@ function ttAlarmSessions() {
   ((cache && cache.days) || []).forEach((d) => {
     const dayNum = Number(d.dayNum);
     if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) return;
-    const sess = (d.sessions || []).slice().sort((a,b)=>_ttMin(a.time)-_ttMin(b.time));
-    sess.forEach((s, idx) => {
+    (d.sessions || []).forEach((s) => {
       const mm = /^(\d{1,2}):(\d{2})$/.exec(String(s.time || ''));
       if (!mm) return;
       const off = (dayNum - base.getDay() + 7) % 7;
       let start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, Number(mm[1]), Number(mm[2]), 0, 0);
       if (start.getTime() <= now.getTime()) start = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off + 7, Number(mm[1]), Number(mm[2]), 0, 0);
       const matched = calMatchForSession(s, dayNum);
-      const next = sess[idx + 1];
-      const nextMatched = next ? calMatchForSession(next, dayNum) : null;
-      const beforeBreak = !!(nextMatched && nextMatched.afterBreak);
-      const ctx = { beforeBreak };
-      const shift = calShiftFor(matched, ctx);
+      const shift = calShiftFor(matched);
       const dur = matched && Number(matched.durationMinutes) > 0 ? Number(matched.durationMinutes) : 45;
       const subj = (LANG === 'ar') ? (s.subjectAr || s.subject || (matched ? matched.subjectName : '') || '') : (s.subject || (matched ? matched.subjectName : '') || s.subjectAr || '');
       const cls = s['class'] || (matched ? matched.classId : '') || '';
@@ -6294,20 +6186,17 @@ function ttAlarmSessions() {
       const uid = 'tt-' + (ttId.replace(/[^A-Za-z0-9_-]/g, '') || 't') + '-' +
                   String(cls || 'x').replace(/[^A-Za-z0-9_-]/g, '') + '-' + dayCode + '-' +
                   Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
-      const exportStart = new Date(start.getTime() - (shift * 60000));
-      list.push({ dayNum, time: s.time, actualTime: s.time, subj, cls, shift, dur,
-                  breakNote, breakEarly: matched && matched.afterBreak ? Number(matched.breakEarlyMin) || 0 : 0,
-                  start, exportStart, uid, contact: '', contactPhone: '', beforeBreak, afterBreak: !!(matched && matched.afterBreak) });
+      list.push({ dayNum: dayNum, time: s.time, subj: subj, cls: cls, shift: shift, dur: dur,
+                  breakNote: breakNote, breakEarly: matched && matched.afterBreak ? Number(matched.breakEarlyMin) || 0 : 0,
+                  start: start, uid: uid, contact: '', contactPhone: '' });
     });
   });
-  /* special teacher duty classes: same rules, class teacher contact in description */
+  /* v1.9.0 — the special teacher's DUTY classes ride in the calendar file
+   * too: same alarm rules, class teacher's name + phone in the description.
+   * A class+time the teacher already teaches is enriched, never duplicated. */
   const ownIdx = {};
   list.forEach((a) => { ownIdx[a.dayNum + '|' + a.time + '|' + a.cls] = a; });
-  const duty = specialDutyList();
-  const dutyByDay = {};
-  duty.forEach((s)=>{ const k=Number(s.dayNum); (dutyByDay[k]=dutyByDay[k]||[]).push(s); });
-  Object.keys(dutyByDay).forEach(k=>dutyByDay[k].sort((a,b)=>_ttMin(a.time)-_ttMin(b.time)));
-  duty.forEach((s) => {
+  specialDutyList().forEach((s) => {
     const hit = ownIdx[s.dayNum + '|' + s.time + '|' + s.cls];
     if (hit) {
       if (s.teacherName && !hit.contact) hit.contact = s.teacherName;
@@ -6322,20 +6211,14 @@ function ttAlarmSessions() {
     const uid = 'sp-' + (ttId.replace(/[^A-Za-z0-9_-]/g, '') || 't') + '-' +
                 String(s.cls || 'x').replace(/[^A-Za-z0-9_-]/g, '') + '-' + ICS_DAYS[s.dayNum] + '-' +
                 Number(mm[1]) + '-' + Number(mm[2]) + '@rls-uploader';
-    const arr = dutyByDay[Number(s.dayNum)] || [];
-    const idx = arr.findIndex(x => x.time===s.time && x.cls===s.cls && x.subject===s.subject);
-    const next = idx >= 0 ? arr[idx+1] : null;
-    const beforeBreak = !!(next && next.afterBreak);
-    const shift = calShiftFor({ afterBreak: s.afterBreak, breakEarlyMin: s.breakEarlyMin }, { beforeBreak });
-    const exportStart = new Date(start.getTime() - (shift * 60000));
-    const a = { dayNum: s.dayNum, time: s.time, actualTime: s.time,
+    const a = { dayNum: s.dayNum, time: s.time,
                 subj: (LANG === 'ar') ? (s.subjectAr || s.subject || '') : (s.subject || s.subjectAr || ''),
                 cls: s.cls,
-                shift,
+                shift: calShiftFor({ afterBreak: s.afterBreak, breakEarlyMin: s.breakEarlyMin }),
                 dur: s.durationMinutes || 45,
                 breakNote: s.postBreakNote || '', breakEarly: s.afterBreak ? (s.breakEarlyMin || 0) : 0,
-                start, exportStart, uid,
-                contact: s.teacherName || '', contactPhone: s.phone || '', beforeBreak, afterBreak: !!s.afterBreak };
+                start: start, uid: uid,
+                contact: s.teacherName || '', contactPhone: s.phone || '' };
     list.push(a);
     ownIdx[s.dayNum + '|' + s.time + '|' + s.cls] = a;
   });
@@ -6385,43 +6268,38 @@ function ttBuildIcsFrom(list) {
   if (!list || !list.length) return '';
   const now = new Date();
   const term = calTermEnd();
-  /* UNTIL = term end, 23:59 local - clean UTC */
+  /* UNTIL = term end, 23:59 local → clean UTC (exclusive-safe for the last week) */
   const until = icsUtc(new Date(term.end.getTime() + (23 * 60 + 59) * 60000));
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
                'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes'),
                'X-WR-TIMEZONE:Africa/Cairo'];
   list.forEach((a) => {
-    // WORKAROUND: Google Calendar often ignores VALARM / applies default 30-min.
-    // Export the event shifted earlier by `shift` minutes (NO VALARM).
-    // Real class time is shown in title/description.
-    const start = a.exportStart || new Date(a.start.getTime() - ((a.shift||0) * 60000));
-    const end = new Date(start.getTime() + (a.dur || 45) * 60000);
-    const actual = a.actualTime || a.time;
-    const actualDt = a.start;
-    const title = [a.subj, a.cls, '(' + fmtTime12(actual) + ')'].filter(Boolean).join(' · ') || 'RLS class';
-    const reason = a.beforeBreak
-      ? (LANG === 'ar' ? 'قبل الفسحة/الصلاة' : 'before break/prayer')
-      : (a.afterBreak ? (LANG === 'ar' ? 'بعد فسحة' : 'after break') : (LANG === 'ar' ? 'عادي' : 'normal'));
+    const end = new Date(a.start.getTime() + a.dur * 60000);
+    const title = [a.subj, a.cls].filter(Boolean).join(' · ') || 'RLS class';
+    /* v1.9.0: the teacher's OWN name and phone stay out of the events —
+       only a special teacher's DUTY class carries the class teacher. */
     const desc = [
-      (LANG === 'ar' ? 'وقت الحصة الفعلي: ' : 'Actual class time: ') + fmtTime12(actualDt || actual) + (a.cls ? ' · ' + a.cls : ''),
-      (LANG === 'ar' ? 'وقت حدث التقويم المُصدَّر (حل Google): ' : 'Exported calendar event time (Google workaround): ') + fmtTime12(start) + (LANG === 'ar' ? ` (قبل ${a.shift||0} دقيقة — ${reason})` : ` (${a.shift||0} min before — ${reason})`),
-      (LANG === 'ar' ? 'ملاحظة: قد يضيف Google تنبيه 30 دقيقة افتراضيًا. عطّله من إعدادات إشعارات هذا التقويم إن ظهر.' : 'Note: Google Calendar may add its own default 30-min notification. Turn it off in this calendar\'s notification settings if it appears.'),
-      a.breakNote ? '⚠ ' + a.breakNote : '',
-      a.contact ? ((LANG === 'ar' ? 'معلم الفصل: ' : 'Class teacher: ') + a.contact) : '',
-      a.contactPhone ? '☎ ' + a.contactPhone : '',
+      fmtTime12(a.time) + (a.cls ? ' · ' + a.cls : ''),
+      t('icsRemind', { n: String(a.shift) }),
+      a.breakNote ? '🔔 ' + a.breakNote : '',
+      a.contact ? ((LANG === 'ar' ? 'معلم الصف: ' : 'Class teacher: ') + a.contact) : '',
+      a.contactPhone ? '📞 ' + a.contactPhone : '',
       t('icsTerm', { d: term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) })
     ].filter(Boolean);
     [
       'BEGIN:VEVENT',
       'UID:' + a.uid,
       'DTSTAMP:' + icsUtc(now),
-      'DTSTART:' + icsStamp(start),
+      'DTSTART:' + icsStamp(a.start),
       'DTEND:' + icsStamp(end),
       'RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAYS[a.dayNum] + ';UNTIL=' + until,
       'SUMMARY:' + icsEsc(title),
-      'DESCRIPTION:' + icsEsc(desc.join('\\n')),
+      'DESCRIPTION:' + icsEsc(desc.join('\n')),
       a.cls ? 'LOCATION:' + icsEsc(a.cls) : '',
       'STATUS:CONFIRMED',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT' + a.shift + 'M',
+        'DESCRIPTION:' + icsEsc(title + (a.breakNote ? ' — ' + a.breakNote : '')),
+      'END:VALARM',
       'END:VEVENT'
     ].forEach((l) => { if (l) out.push(l); });
   });
@@ -6453,101 +6331,34 @@ async function icsDeliver(text, filename, okMsg) {
     appLog('err', 'calendar file failed: ' + (e && e.message));
   }
 }
-function _calRuleSummary() {
-  const L = remLeadGet();
-  const term = calTermEnd();
-  const end = term.end.toLocaleDateString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  return { L, term, end };
-}
-
-function calExportPreviewModal(kind) {
-  if ($('calPrevOv')) return;
+/* THE EASY WAY — one file, all classes, school rules, no accounts */
+function ttExportIcs() {
   const list = ttAlarmSessions();
-  const st = icsStateGet();
-  const { L, term, end } = _calRuleSummary();
-  const newUids = list.map((a) => a.uid);
-  const gone = (st && Array.isArray(st.uids)) ? st.uids.filter((u) => newUids.indexOf(u) === -1) : [];
-  const removeUids = (kind === 'remove')
-    ? ((st && st.uids && st.uids.length) ? st.uids.slice() : newUids)
-    : gone;
-  const count = (kind === 'remove') ? removeUids.length : list.length;
-  if (kind !== 'remove' && !list.length) { toast(t('icsNone'), 'warn'); appLog('warn', 'calendar alarms: no saved timetable yet'); return; }
-  if (kind === 'remove' && !removeUids.length) { toast(t('calRemoveNone'), 'warn'); return; }
-
-  const ov = document.createElement('div'); ov.id = 'calPrevOv'; ov.className = 'ms-ov';
-  const card = document.createElement('div'); card.className = 'ms-card'; card.style.maxWidth = '640px';
-  const h = document.createElement('div'); h.className = 'ms-h';
-  h.textContent = kind === 'remove' ? t('calRemoveBtn') : (kind === 'update' ? t('calUpdBtn') : (LANG === 'ar' ? 'تأكيد إضافة المنبهات للتقويم' : 'Confirm calendar reminders'));
-  const body = document.createElement('div'); body.className = 'ms-body';
-
-  const ex = list[0] || null;
-  const exText = ex
-    ? ((LANG === 'ar' ? 'مثال: وقت الحصة الفعلي ' : 'Example: actual class time ') + fmtTime12(ex.actualTime || ex.time) +
-       (LANG === 'ar' ? ' ← وقت حدث التقويم المُصدَّر ' : ' -> exported calendar event time ') +
-       fmtTime12(ex.exportStart || new Date(ex.start.getTime() - ((ex.shift||0)*60000))) +
-       (LANG === 'ar' ? ` (قبل ${ex.shift} دقيقة)` : ` (${ex.shift} min before)`))
-    : '';
-
-  const note = (kind === 'remove')
-    ? (LANG === 'ar'
-        ? `سيتم تنزيل ملف إزالة يحذف منبهات حصصك (${count}) من التقويم (بنفس المعرفات).`
-        : `This will download a removal file that cancels ${count} class reminder event(s) (same IDs).`)
-    : (LANG === 'ar'
-        ? 'حل مشكلة Google: يتم تصدير وقت الحدث أبكر حسب دقائق التنبيه (بدون VALARM) لأن Google قد يتجاهل VALARM ويضيف 30 دقيقة افتراضيًا. وقت الحصة الحقيقي يظهر في العنوان والوصف.'
-        : 'Google workaround: event time is exported earlier by reminder minutes (no VALARM) because Google may ignore VALARM and apply its own 30-min default. Real class time is shown in title/description.');
-
-  const rows = [];
-  rows.push(`<div class="m-note" style="margin-top:0"><b>${escapeHtml(note)}</b></div>`);
-  rows.push(`<div class="m-kv"><span>${escapeHtml(LANG==='ar'?'عدد الحصص الأسبوعية':'Weekly classes')}</span><b>${count}</b></div>`);
-  rows.push(`<div class="m-kv"><span>${escapeHtml(LANG==='ar'?'نهاية الترم (حتى)':'Term end (UNTIL)')}</span><b>${escapeHtml(end)}</b></div>`);
-  rows.push(`<div class="m-kv"><span>${escapeHtml(LANG==='ar'?'قبل الحصة العادية':'Before normal class')}</span><b>${L.normal} ${escapeHtml(LANG==='ar'?'دقيقة':'min')}</b></div>`);
-  rows.push(`<div class="m-kv"><span>${escapeHtml(LANG==='ar'?'قبل حصة بعد الفسحة':'Before class after break')}</span><b>${L.brk} ${escapeHtml(LANG==='ar'?'دقيقة':'min')}</b></div>`);
-  rows.push(`<div class="m-kv"><span>${escapeHtml(LANG==='ar'?'قبل حصة قبل الفسحة/الصلاة':'Before class before prayer/break')}</span><b>${L.beforeBreak} ${escapeHtml(LANG==='ar'?'دقيقة':'min')}</b></div>`);
-  if (exText) rows.push(`<div class="set-note" style="margin-top:10px">${escapeHtml(exText)}</div>`);
-  if (kind === 'update' && gone.length) rows.push(`<div class="set-note" style="margin-top:8px">${escapeHtml(LANG==='ar'?`سيتم أيضًا إزالة ${gone.length} حصة قديمة لم تعد في جدولك.`:`This will also remove ${gone.length} old class(es) no longer in your timetable.`)}</div>`);
-  rows.push(`<div class="set-note" style="margin-top:8px">${escapeHtml(LANG==='ar'?'لو ظهر تنبيه 30 دقيقة من Google: افتح إعدادات إشعارات هذا التقويم وأوقف الافتراضي.':'If Google shows a 30-min alert: open that calendar\'s notification settings and turn off the default.')}</div>`);
-
-  body.innerHTML = rows.join('');
-  const ok = document.createElement('button'); ok.className = 'm-btn send'; ok.type = 'button';
-  ok.textContent = kind === 'remove' ? t('calRemoveBtn') : (kind === 'update' ? t('calUpdBtn') : (LANG==='ar'?'تأكيد وتنزيل ملف التقويم':'Confirm & export calendar file'));
-  const cancel = document.createElement('button'); cancel.className = 'm-btn cancel'; cancel.type = 'button'; cancel.textContent = t('cancel');
-  const actions = document.createElement('div'); actions.className = 'm-act'; actions.append(ok, cancel);
-  card.append(h, body, actions); ov.appendChild(card); document.body.appendChild(ov);
-  const close = () => { try{ov.remove();}catch(e){} };
-  cancel.addEventListener('click', close);
-  ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
-  ok.addEventListener('click', () => {
-    close();
-    if (kind === 'remove') _ttExportIcsRemoveConfirmed(removeUids);
-    else if (kind === 'update') _ttExportIcsUpdateConfirmed(list, gone);
-    else _ttExportIcsConfirmed(list);
-  });
-}
-
-/* THE EASY WAY — one file, all classes, no VALARM, shifted-time workaround */
-function ttExportIcs() { calExportPreviewModal('add'); }
-function ttExportIcsUpdate() { calExportPreviewModal('update'); }
-function ttExportIcsRemove() { calExportPreviewModal('remove'); }
-
-function _ttExportIcsConfirmed(list) {
+  if (!list.length) { toast(t('icsNone'), 'warn'); appLog('warn', 'calendar alarms: no saved timetable yet'); return; }
   const ics = ttBuildIcsFrom(list);
   const n = list.length;
   const cache = ttCacheGet();
   icsStateSet(list.map((a) => a.uid),
               cache ? ttFingerprint(cache.days, cache.id) : '',
               cache ? cache.id : notifTeacherId());
-  appLog('info', 'calendar alarms: file built (' + n + ' weekly classes, shifted-time workaround, no VALARM, until term end)');
+  appLog('info', 'calendar alarms: file built (' + n + ' weekly classes · alert per school rule · until term end)');
   try { renderCalUpdBanner(); } catch (eB) {}
   icsDeliver(ics, 'rls-class-alarms.ics', detectIOS() ? t('gcalIosNoShare') : t('icsDone', { n: String(n) }));
 }
-function _ttExportIcsUpdateConfirmed(list, gone) {
+/* after a timetable change: ONE file that updates changed classes and
+ * deletes the removed ones (fresh events + cancelled old UIDs, one import) */
+function ttExportIcsUpdate() {
+  const list = ttAlarmSessions();
+  const st = icsStateGet();
   if (!list.length) { toast(t('icsNone'), 'warn'); return; }
   const cache = ttCacheGet();
   const newUids = list.map((a) => a.uid);
+  const gone = (st && Array.isArray(st.uids)) ? st.uids.filter((u) => newUids.indexOf(u) === -1) : [];
   const head = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RLS Schools//Uploader//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
                 'X-WR-CALNAME:' + icsEsc(LANG === 'ar' ? 'حصص RLS' : 'RLS classes'), 'X-WR-TIMEZONE:Africa/Cairo'];
   let ics = ttBuildIcsFrom(list);
-  if (gone && gone.length) {
+  if (gone.length) {
+    /* merge at the LINE level: everything from the first VEVENT of each part */
     const evLines = ttBuildIcsFrom(list).split('\r\n');
     const evOnly = evLines.slice(evLines.indexOf('BEGIN:VEVENT'), evLines.lastIndexOf('END:VCALENDAR'));
     const ccLines = calCancelStubs(gone).split('\r\n');
@@ -6557,12 +6368,19 @@ function _ttExportIcsUpdateConfirmed(list, gone) {
   icsStateSet(newUids,
               cache ? ttFingerprint(cache.days, cache.id) : '',
               cache ? cache.id : notifTeacherId());
-  appLog('info', 'calendar alarms UPDATED: ' + list.length + ' classes' + ((gone && gone.length) ? ' + ' + gone.length + ' removed' : ''));
+  appLog('info', 'calendar alarms UPDATED: ' + list.length + ' classes' + (gone.length ? ' · ' + gone.length + ' removed' : ''));
   try { renderCalUpdBanner(); } catch (eB) {}
   icsDeliver(ics, 'rls-class-alarms-update.ics', t('calUpdDone'));
 }
-function _ttExportIcsRemoveConfirmed(uids) {
-  if (!uids || !uids.length) { toast(t('calRemoveNone'), 'warn'); return; }
+/* REMOVE — one file that deletes every alarm this phone exported */
+function ttExportIcsRemove() {
+  const st = icsStateGet();
+  let uids = (st && st.uids && st.uids.length) ? st.uids.slice() : [];
+  if (!uids.length) {
+    /* never exported? still allow removing what the CURRENT timetable would have created */
+    uids = ttAlarmSessions().map((a) => a.uid);
+  }
+  if (!uids.length) { toast(t('calRemoveNone'), 'warn'); return; }
   const ics = calCancelStubs(uids);
   icsStateSet([], '', '');
   appLog('info', 'calendar alarms REMOVE file: ' + uids.length + ' class(es)');
@@ -7515,34 +7333,28 @@ $('notifPhone').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { 
 
 /* ── v1.9.0: reminder times — the teacher manages the 3 / 10 minutes ── */
 $('remLeadSave').addEventListener('click', () => {
-  const a = $('remLeadNormal'), b = $('remLeadBrk'), c = $('remLeadBeforeBreak'), st = $('remLeadStat');
-  const termEl = $('remTermEnd');
-  const show = (txt, ok) => { if (!st) return; st.style.display = 'block'; st.textContent = txt; st.style.color = ok ? 'var(--gn)' : 'var(--rd)'; };
-  const n = Math.round(Number(a && a.value));
-  const brk = Math.round(Number(b && b.value));
-  const before = Math.round(Number(c && c.value));
-  const termVal = termEl ? String(termEl.value || '').trim() : '';
-  if (!isFinite(n) || n < 0 || n > 120 || !isFinite(brk) || brk < 0 || brk > 120 || !isFinite(before) || before < 0 || before > 120) {
-    show(LANG === 'ar' ? 'أدخل أرقامًا بين 0 و 120 دقيقة.' : 'Enter minutes between 0 and 120.', false);
-    return;
-  }
-  if (termVal && !/^\d{4}-\d{2}-\d{2}$/.test(termVal)) {
-    show(LANG === 'ar' ? 'تاريخ نهاية الترم غير صحيح.' : 'Invalid term end date.', false);
-    return;
-  }
-  remLeadSet(n, brk, before);
-  termEndSet(termVal || defaultTermEndIso());
-  try { localStorage.removeItem(LS_TT_ICS); localStorage.removeItem(LS_TT_ICS_ST); } catch (eX) {}
-  try { remLeadUiLoad(); } catch (eL) {}
-  try { ttRender(); } catch (eR) {}
-  try { ttScheduleLocalReminders(); } catch (eS) {}
-  try { renderCalUpdBanner(); } catch (eB) {}
-  show((LANG === 'ar'
-    ? `تم الحفظ ✓ — العادي ${n} د، بعد الفسحة ${brk} د، قبل الفسحة/الصلاة ${before} د. نهاية الترم: ${termEndGet()}. أعد تصدير ملف التقويم لتطبيق التغيير.`
-    : `Saved ✓ — Normal ${n} min, after break ${brk} min, before prayer/break ${before} min. Term end: ${termEndGet()}. Re-export the calendar file to apply.`), true);
-  appLog('info', 'reminder lead saved: normal=' + n + ' min, after-break=' + brk + ' min, before-break=' + before + ' min, termEnd=' + termEndGet());
+  const a = $('remLeadNormal'), b = $('remLeadBrk'), st = $('remLeadStat');
+  const n = Math.round(Number(String(a.value || '').trim()));
+  const k = Math.round(Number(String(b.value || '').trim()));
+  const show = (txt, kind) => {
+    if (!st) return;
+    st.style.display = 'block';
+    st.textContent = txt;
+    st.style.color = kind === 'ok' ? 'var(--gn)' : kind === 'er' ? 'var(--rd)' : 'var(--t1)';
+  };
+  if (!(isFinite(n) && n >= 0 && n <= 120) || !(isFinite(k) && k >= 0 && k <= 120)) { show(t('remLeadBad'), 'er'); return; }
+  remLeadSet(n, k);
+  show(t('remLeadSaved'), 'ok');
+  try { $('remLeadNote').textContent = t('remLeadNote', { n: String(n), b: String(k) }); } catch (eN) {}
+  try { ttScheduleLocalReminders(); } catch (eR0) {}
+  try { renderCalUpdBanner(); } catch (eR1) {}
+  appLog('info', 'reminder times saved: normal ' + n + ' min · after break ' + k + ' min');
 });
 
+$('calTermMode').addEventListener('change', calTermModeRender);
+$('calTermSave').addEventListener('click', calTermSave);
+
+/* ── v1.8.0: calendar-alarm banner + remove (Settings card) ── */
 $('calUpdBtn').addEventListener('click', () => { try { ttExportIcsUpdate(); } catch (eU) {} });
 $('calRemoveBtn').addEventListener('click', () => { try { ttExportIcsRemove(); } catch (eR) {} });
 
@@ -7845,6 +7657,20 @@ function notifApplyTexts() {
     $('remLeadNote').textContent = t('remLeadNote', { n: String(remLeadGet().normal), b: String(remLeadGet().brk) });
     remLeadUiLoad();
   } catch (eRL) {}
+  try {
+    $('setJumpGeneral').textContent = t('setJumpGeneral');
+    $('setJumpNotif').textContent = t('setJumpNotif');
+    $('setJumpClasses').textContent = t('setJumpClasses');
+    $('setJumpAdvanced').textContent = t('setJumpAdvanced');
+    $('calTermHd').textContent = t('calTermHd');
+    $('calTermModeLbl').textContent = t('calTermModeLbl');
+    $('calTermModeWeeksLbl').textContent = t('calTermModeWeeks');
+    $('calTermModeDateLbl').textContent = t('calTermModeDate');
+    $('calTermWeeksLbl').textContent = t('calTermWeeksLbl');
+    $('calTermDateLbl').textContent = t('calTermDateLbl');
+    $('calTermSaveLbl').textContent = t('calTermSave');
+    calTermUiLoad();
+  } catch (eCT) {}
   try { $('spHd').textContent = t('spHd'); } catch (eSp0) {}
   try { renderSpecialCard(); } catch (eSp1) {}
   try { $('notifTeacherId').placeholder = t('notifIdPh'); } catch (e7a) {}
